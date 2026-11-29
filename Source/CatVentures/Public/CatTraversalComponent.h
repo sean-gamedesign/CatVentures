@@ -5,6 +5,11 @@
 #include "CatTraversalComponent.generated.h"
 
 class ACatBase;
+class UInstancedStaticMeshComponent;
+class UStaticMeshComponent;
+class UStaticMesh;
+class UMaterialInterface;
+class UMaterialInstanceDynamic;
 
 /** Traversal verb currently owning the character (the JumpPhase pattern — one enum,
  *  one owner). Mantle first; wall bounce / scramble / fence trot / curtain climb
@@ -685,6 +690,143 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Traversal|Balance", meta = (ClampMin = "10.0", ClampMax = "120.0"))
 	float FenceAxisProbeRadius = 30.0f;
 
+	// ── Pounce (verb 7 — the charged standstill jump, PROTOTYPE 2026-11-10) ──
+	// A playtester's idea (Playtest 1, 2026-10-10): TAP = today's jump; HOLD from a
+	// standstill = the cat crouches and charges, an arc shows where it will land, and
+	// RELEASE flies that arc. It rides the existing standstill anticipation coil: a hold
+	// that outlasts the coil (+ PounceChargeDelay) becomes a charge instead of a launch,
+	// so taps and running jumps are untouched.
+	// v1 rules (Sean, 2026-11-10): standstill only; the CAMERA aims (yaw); charging buys
+	// DISTANCE, not height — the apex stays at today's held jump (~240) so the 360
+	// scramble walls and the roof route still need their own verbs (Docs/world-metrics.md).
+	// The arc must be HONEST, so the flight is a pure parabola: constant gravity
+	// (PounceGravityScale, none of the rising/apex/falling ramp), no air control, no
+	// lateral air friction. A ledge at the end of the arc is caught by the mantle as usual,
+	// a wall face by the cling. MP: the owner charges and aims locally; the launch VELOCITY
+	// rides ACatBase::Server_Pounce (clamped server-side to these knobs) and both machines
+	// run the same flight overrides. The arc and the charge crouch are owner-only cosmetics.
+
+	/** Master switch. Off = a held standstill jump launches at the end of the coil, as before. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Traversal|Pounce")
+	bool bEnablePounce = true;
+
+	/** Seconds the button must stay down AFTER the 0.12 s coil before the hold counts as a
+	 *  charge. Keeps a slightly-long tap a tap: released inside this window it fires the
+	 *  ordinary deferred jump (tap height). The arc appears when the charge begins. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Traversal|Pounce", meta = (ClampMin = "0.0", ClampMax = "0.5"))
+	float PounceChargeDelay = 0.10f;
+
+	/** Seconds from the start of the charge to full power (linear). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Traversal|Pounce", meta = (ClampMin = "0.1", ClampMax = "3.0"))
+	float PounceChargeTime = 0.8f;
+
+	/** Capsule apex height (uu above the launch spot) at zero / full charge. Both default to
+	 *  today's held-jump apex (~240): charge buys distance, not height. Raise Max to test
+	 *  the pounce as a new way UP — note apex ≳ 290 reaches the 360 wall tops via the mantle. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Traversal|Pounce", meta = (ClampMin = "50.0", ClampMax = "800.0"))
+	float PounceApexHeightMin = 240.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Traversal|Pounce", meta = (ClampMin = "50.0", ClampMax = "800.0"))
+	float PounceApexHeightMax = 240.0f;
+
+	/** Horizontal launch speed (cm/s) at zero / full charge. With the defaults' 0.88 s
+	 *  flight that is ~1.3 m at the weakest charge and ~8 m at full on flat ground. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Traversal|Pounce", meta = (ClampMin = "0.0", ClampMax = "2000.0"))
+	float PounceHorizontalSpeedMin = 150.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Traversal|Pounce", meta = (ClampMin = "0.0", ClampMax = "2000.0"))
+	float PounceHorizontalSpeedMax = 900.0f;
+
+	/** CONSTANT gravity scale for the whole flight (the jump's own ramp is 2.0 → 3.4 → 5.5).
+	 *  One value is what makes the arc a predictable parabola. Higher = snappier, shorter
+	 *  hang; the launch speed is derived from it, so the apex height holds either way. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Traversal|Pounce", meta = (ClampMin = "0.5", ClampMax = "8.0"))
+	float PounceGravityScale = 2.5f;
+
+	/** CMC AirControl during the flight. 0 = the cat lands exactly where the arc said;
+	 *  anything above it trades arc honesty for steering. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Traversal|Pounce", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float PounceAirControl = 0.0f;
+
+	/** Body turn rate (deg/s) toward the camera yaw while charging. The LAUNCH always goes
+	 *  exactly along the camera yaw (so arc and flight agree); this only sets how fast the
+	 *  crouched body swings round to face it. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Traversal|Pounce", meta = (ClampMin = "60.0", ClampMax = "2000.0"))
+	float PounceAimTurnRate = 720.0f;
+
+	/** Cosmetic mesh drop (cm) at full charge — the crouch sinks as the charge builds.
+	 *  Owner-only (proxies don't know the charge yet). 0 disables. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Traversal|Pounce", meta = (ClampMin = "0.0", ClampMax = "12.0"))
+	float PounceCrouchMaxDrop = 4.0f;
+
+	/** Failsafe (s): a flight that has neither landed nor been taken over ends here. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Traversal|Pounce", meta = (ClampMin = "0.5", ClampMax = "10.0"))
+	float PounceMaxFlightTime = 4.0f;
+
+	/** Draw the trajectory arc + landing ring while charging (owner only). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Traversal|Pounce")
+	bool bShowPounceArc = true;
+
+	/** Prediction horizon (s of flight). An arc with no hit inside it shows no landing ring. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Traversal|Pounce", meta = (ClampMin = "0.5", ClampMax = "5.0"))
+	float PounceArcMaxTime = 2.5f;
+
+	/** Arc-length spacing (uu) between trajectory dots. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Traversal|Pounce", meta = (ClampMin = "10.0", ClampMax = "200.0"))
+	float PounceArcDotSpacing = 45.0f;
+
+	/** Dot diameter (uu). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Traversal|Pounce", meta = (ClampMin = "1.0", ClampMax = "40.0"))
+	float PounceArcDotSize = 7.0f;
+
+	/** Arc colour + glow (the shrine beacon's additive M_Beacon material). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Traversal|Pounce")
+	FLinearColor PounceArcColor = FLinearColor(1.0f, 0.75f, 0.3f);
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Traversal|Pounce", meta = (ClampMin = "0.0", ClampMax = "50.0"))
+	float PounceArcIntensity = 4.0f;
+
+	/** Called by ACatBase when the standstill coil expires with the button still down.
+	 *  Returns true if the hold became a (pending) charge — the caller then skips the
+	 *  launch. Local owner only. */
+	bool BeginPounceCharge();
+
+	/** Called by ACatBase on every jump release. Returns true if a pending/charging
+	 *  pounce consumed it (a pending one fires the ordinary tap jump; a charging one
+	 *  launches the pounce). Local owner only. */
+	bool HandleJumpReleased();
+
+	/** Called from ACatBase::Landed on every machine that simulates the cat — records
+	 *  the real touchdown spot (before the landing slide) and ends a live flight. */
+	void NotifyLanded();
+
+	/** Pending OR charging — the coil pose holds (ABP Launch state at the coil frame). */
+	bool IsPounceCoiled() const { return PounceState == EPounceState::Pending || PounceState == EPounceState::Charging; }
+
+	/** Charging proper (past PounceChargeDelay): input suppressed, the body aims, the arc shows. */
+	bool IsPounceCharging() const { return PounceState == EPounceState::Charging; }
+
+	/** 0..1 charge power (0 while pending or idle). */
+	float GetPounceChargeAlpha() const;
+
+	/** The pounce flight overrides are live (owner + server). */
+	bool IsPounceFlying() const { return PounceState == EPounceState::Flight; }
+
+	/** Launched but the CMC has not left the ground yet — on the server that can take a
+	 *  frame or more (the launch applies on the next ServerMove), and the jump SM's
+	 *  "grounded while in Launch" safety must not cancel the phase in that window. */
+	bool IsPounceAwaitingLiftoff() const { return PounceState == EPounceState::Flight && !bPounceSeenAirborne; }
+
+	/** Launch velocity for a charge level and aim yaw — the one formula the arc, the owner's
+	 *  launch and the server's clamp all share. */
+	FVector ComputePounceLaunchVelocity(float Alpha, float AimYaw) const;
+
+	/** Server-side validation of a client's launch: clamp to the knobs' own envelope. */
+	FVector ClampPounceLaunchVelocity(const FVector& InVelocity) const;
+
+	/** Applies the launch + flight overrides. Owner (at release) and server (RPC mirror). */
+	void DoPounceLaunch(const FVector& LaunchVelocity);
+
 	/** Begin a wall attach. RiseSpeed/RiseTime are the SCRAMBLE parameters (0/0 = cling):
 	 *  vertical velocity eases RiseSpeed → 0 across RiseTime, then the catch, then the
 	 *  slide. Owner on detection; server via ACatBase::Server_SetWallAttach. */
@@ -903,4 +1045,64 @@ private:
 	 *  the rise budget must be tuned against (the intended figure is arithmetic, the
 	 *  achieved one is what gravity and the CMC actually delivered). */
 	float   AttachStartZ = 0.0f;
+
+	// ── Pounce state ────────────────────────────────────────────────────
+	// Pending/Charging exist on the OWNER only (input is local); Flight exists on the
+	// owner and the server (the RPC mirror), the wall-bounce model.
+	enum class EPounceState : uint8 { None, Pending, Charging, Flight };
+	EPounceState PounceState = EPounceState::None;
+
+	/** Seconds since the coil ended (Pending counts toward PounceChargeDelay). */
+	float PounceChargeElapsed = 0.0f;
+
+	float PounceFlightElapsed = 0.0f;
+	bool  bPounceSeenAirborne = false;
+	float PounceLaunchAlpha   = 0.0f;
+	FVector PounceLaunchLocation = FVector::ZeroVector;
+
+	/** Owner: where the arc said the capsule would touch down (set at release), so the
+	 *  landing log can report the arc's honesty in cm — the number this prototype lives on. */
+	FVector PouncePredictedLanding = FVector::ZeroVector;
+	bool    bPounceHasPrediction   = false;
+
+	/** Advance charge (owner) and flight (owner + server); runs at the top of the tick. */
+	void DrivePounce(float DeltaTime);
+
+	/** Drop a pending/charging pounce without launching (owner). */
+	void CancelPounceCharge(const TCHAR* Reason);
+
+	/** Restore the flight overrides and log the outcome. No-op unless in flight. */
+	void EndPounceFlight(const TCHAR* Reason);
+
+	/** Sweep the cat's capsule along the launch parabola. Fills the dot positions
+	 *  (arc-length spaced) and returns true with the touchdown if it hits something
+	 *  inside PounceArcMaxTime. */
+	bool PredictPounceArc(const FVector& Start, const FVector& Velocity, TArray<FVector>& OutDots,
+		FVector& OutLandingCenter, FHitResult& OutLandingHit) const;
+
+	void EnsurePounceArcComponents();
+	void UpdatePounceArcVisual(float Alpha);
+	void HidePounceArc();
+
+	/** "SRV" / "CLI" for log lines — owner and server both log a flight. */
+	const TCHAR* PounceRoleTag() const;
+
+	// Owner-only visuals, created on the first charge.
+	UPROPERTY(Transient)
+	TObjectPtr<UInstancedStaticMeshComponent> PounceArcDots;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> PounceLandingMarker;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> PounceArcMID;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> PounceDotMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> PounceMarkerMesh;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> PounceArcMaterial;
 };

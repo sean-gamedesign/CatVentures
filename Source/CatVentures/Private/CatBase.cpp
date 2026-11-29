@@ -1027,6 +1027,13 @@ void ACatBase::Move(const FInputActionValue& Value)
 			return;
 		}
 
+		// Pounce charge (prototype 2026-11-10): the cat is crouched and aiming with the
+		// camera — WASD would walk it out of its own aim. Same contract as the coil above.
+		if (Traversal && Traversal->IsPounceCharging())
+		{
+			return;
+		}
+
 		// During a traversal takeover the component owns the capsule; CMC input
 		// would fight the curve (Flying mode + AddMovementInput = drift). The wall
 		// attach zeroes horizontal velocity every frame anyway, but suppressing here
@@ -1954,6 +1961,14 @@ void ACatBase::Server_WallBounce_Implementation(FVector_NetQuantizeNormal WallNo
 	}
 }
 
+void ACatBase::Server_Pounce_Implementation(FVector_NetQuantize10 LaunchVelocity)
+{
+	if (Traversal)
+	{
+		Traversal->DoPounceLaunch(Traversal->ClampPounceLaunchVelocity(LaunchVelocity));
+	}
+}
+
 void ACatBase::Server_WallTransfer_Implementation(FVector_NetQuantize InStart, FVector_NetQuantize InTarget,
 	FVector_NetQuantizeNormal InTargetNormal, bool bKickRight, float OwnerYaw)
 {
@@ -2078,7 +2093,8 @@ void ACatBase::UpdateTurnInPlace()
 	const bool bCanTurn = (SpeedType == ECatMoveType::Idle)
 		&& (MovementStage == ECatMovementStage::OnGround)
 		&& (Speed < TurnEngageMaxSpeed)
-		&& !bIsPivoting;   // pivot owns the body + footwork (its SpeedType=Turn also gates this)
+		&& !bIsPivoting    // pivot owns the body + footwork (its SpeedType=Turn also gates this)
+		&& !(Traversal && Traversal->IsPounceCharging());   // the pounce aim owns the body yaw
 
 	// Hysteresis: a deliberate offset (TurnInPlaceThreshold) engages the turn; it stays
 	// engaged until the body is nearly aligned, so it neither quits short nor chatters at
@@ -3119,6 +3135,13 @@ void ACatBase::UpdateCosmeticInterpolation(float DeltaTime)
 			JumpRiseProgress = CoilShare
 				* (1.0f - JumpAnticipationTimer / FMath::Max(JumpAnticipationDuration, 0.01f));
 		}
+		else if (JumpPhase == ECatJumpPhase::None && Traversal && Traversal->IsPounceCoiled())
+		{
+			// Pounce charge: hold the fully loaded coil frame (the charge's extra sink is a
+			// mesh drop in UpdateLandCushion §B2, not more clip).
+			bJumpRiseTracking = false;
+			JumpRiseProgress = CoilShare;
+		}
 		else
 		{
 			if (bJumpRiseTracking && JumpPhase == ECatJumpPhase::Apex)
@@ -3623,6 +3646,13 @@ void ACatBase::UpdateLandCushion(float DeltaTime)
 					{ 0.00f, 1.88f, 3.75f, 4.50f, 4.20f, 3.80f, 3.20f, 2.00f, 0.80f, 0.15f, 0.00f };
 				DropTarget = -SampleDropTable(StartCrouchDrop, StartProgress) * StartCrouchScale;
 				bCurveDrop = true;
+			}
+			else if (Traversal && Traversal->IsPounceCharging() && Traversal->PounceCrouchMaxDrop > 0.0f)
+			{
+				// Pounce charge (prototype): the crouch sinks as the charge builds. Interp, not
+				// a curve — the engage speed smooths it, and the upward-only foot IK keeps the
+				// paws planted so the legs read as compressing (the landing-cushion pattern).
+				DropTarget = -Traversal->GetPounceChargeAlpha() * Traversal->PounceCrouchMaxDrop;
 			}
 			else if (SpeedType == ECatMoveType::Turn)
 			{
@@ -4232,6 +4262,13 @@ void ACatBase::OnJumpInputReleased()
 {
 	bJumpInputHeld = false;
 	StopJumping();
+	// Pounce (prototype 2026-11-10): a release during a pending charge fires the ordinary
+	// tap jump; during a charge it launches the pounce. StopJumping above runs first either
+	// way — the PR-01 order FireDeferredJump expects.
+	if (Traversal)
+	{
+		Traversal->HandleJumpReleased();
+	}
 }
 
 void ACatBase::FireDeferredJump()
@@ -4270,6 +4307,12 @@ void ACatBase::Landed(const FHitResult& Hit)
 {
 	bFallPending = false;
 	FallTransitionHoldTimer = 0.0f;
+	// Pounce: end the flight HERE, at the real touchdown — a tick later the cat has
+	// already slid ~15 cm, which would pollute the arc-honesty number in the log.
+	if (Traversal)
+	{
+		Traversal->NotifyLanded();
+	}
 	Super::Landed(Hit);
 
 	// A landing ends the kick anim window — the SM funnels WallKick → Jump_Land.
@@ -4362,6 +4405,15 @@ void ACatBase::UpdateJumpGravity()
 	// Simulated proxies receive replicated position/velocity.
 	if (!HasAuthority() && !IsLocallyControlled()) return;
 
+	// Pounce flight (prototype 2026-11-10): ONE constant gravity for the whole arc — the
+	// rising/apex/falling ramp below would bend it away from the arc the player was shown.
+	if (Traversal && Traversal->IsPounceFlying())
+	{
+		GravityScaleInterp = Traversal->PounceGravityScale;
+		CMC->GravityScale  = GravityScaleInterp;
+		return;
+	}
+
 	// On ground phases — snap the interpolator back to Rising so the next
 	// airborne jump starts from the correct baseline, not a stale fall value.
 	if (JumpPhase == ECatJumpPhase::None || JumpPhase == ECatJumpPhase::Land)
@@ -4443,15 +4495,26 @@ void ACatBase::UpdateJumpPhase(float DeltaTime)
 		if (JumpAnticipationTimer <= 0.0f)
 		{
 			JumpAnticipationTimer = 0.0f;
-			FireDeferredJump();
+			// Pounce (prototype 2026-11-10): the button is still down at the end of the coil
+			// → the hold becomes a (pending) charge instead of a launch. The buffer is spent:
+			// this press is now the pounce's, and the retry below must not fire it as a jump.
+			if (bJumpInputHeld && Traversal && Traversal->BeginPounceCharge())
+			{
+				JumpBufferTimer = 0.0f;
+			}
+			else
+			{
+				FireDeferredJump();
+			}
 		}
 	}
 
 	// Per-frame buffer retry: a buffered press keeps trying until the jump is legal
 	// (covers taps eaten by a same-frame release, land-recovery, and cooldown). OnJumped
 	// clears the buffer on success, so exactly one jump fires per press. Held off while
-	// the anticipation coil is playing.
-	if (JumpBufferTimer > 0.0f && JumpAnticipationTimer <= 0.0f && IsLocallyControlled())
+	// the anticipation coil (or a pounce charge) is playing.
+	if (JumpBufferTimer > 0.0f && JumpAnticipationTimer <= 0.0f && IsLocallyControlled()
+		&& !(Traversal && Traversal->IsPounceCoiled()))
 	{
 		// Wall bounce gets the same buffer grace as a landing: a press made just before
 		// the cat reaches the wall still kicks. Tried first — CanJump() is false while
@@ -4557,8 +4620,11 @@ void ACatBase::UpdateJumpPhase(float DeltaTime)
 				SetJumpPhase(ECatJumpPhase::Fall);
 			}
 		}
-		// Safety: landed on a ledge while still rising
-		if (bIsOnGround && JumpPhase == ECatJumpPhase::Launch)
+		// Safety: landed on a ledge while still rising. Not while a pounce is still waiting
+		// to leave the ground — on the server its launch applies on the next ServerMove,
+		// which can be a frame or more after the RPC set Launch.
+		if (bIsOnGround && JumpPhase == ECatJumpPhase::Launch
+			&& !(Traversal && Traversal->IsPounceAwaitingLiftoff()))
 		{
 			bFallPending = false;
 			FallTransitionHoldTimer = 0.0f;
@@ -4652,7 +4718,9 @@ void ACatBase::UpdateJumpPhase(float DeltaTime)
 	// Anticipation coil: the ABP enters Jump_Launch during the pre-launch crouch so the
 	// authored anticipation frames play before the physics jump fires (gameplay JumpPhase
 	// stays None until the real Jump()).
-	if (JumpPhase == ECatJumpPhase::None && JumpAnticipationTimer > 0.0f)
+	// A pounce charge holds that same coil pose for as long as the button stays down.
+	if (JumpPhase == ECatJumpPhase::None
+		&& (JumpAnticipationTimer > 0.0f || (Traversal && Traversal->IsPounceCoiled())))
 	{
 		AnimJumpPhase = ECatJumpPhase::Launch;
 	}

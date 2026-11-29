@@ -5,12 +5,28 @@
 #include "CatVenturesLog.h"
 #include "PawPrintSubsystem.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GeometryCollection/GeometryCollectionComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "UObject/ConstructorHelpers.h"
 
 UCatTraversalComponent::UCatTraversalComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
+
+	// Pounce arc visuals (owner-only, built on the first charge). The glow is the shrine
+	// beacon's additive material — /Game/Materials is in DirectoriesToAlwaysCook (PR-07),
+	// so a constructor-only reference still cooks.
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> DotMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> MarkerMesh(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> ArcMat(TEXT("/Game/Materials/M_Beacon.M_Beacon"));
+	if (DotMesh.Succeeded())    PounceDotMesh     = DotMesh.Object;
+	if (MarkerMesh.Succeeded()) PounceMarkerMesh  = MarkerMesh.Object;
+	if (ArcMat.Succeeded())     PounceArcMaterial = ArcMat.Object;
 }
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -240,6 +256,10 @@ void UCatTraversalComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 
 	CooldownTimer           = FMath::Max(CooldownTimer - DeltaTime, 0.0f);
 	WallBounceCooldownTimer = FMath::Max(WallBounceCooldownTimer - DeltaTime, 0.0f);
+
+	// Pounce charge/flight. Runs before the state drives below, which return early —
+	// the flight has to notice a mantle/cling taking over and hand back its overrides.
+	DrivePounce(DeltaTime);
 
 	// Rebound window closes on its own timer, or early once the cat is back on the
 	// ground (lateral air friction is meaningless there, and leaving it overridden
@@ -1080,6 +1100,14 @@ void UCatTraversalComponent::EndWallAttach(EWallAttachEnd Reason)
 
 void UCatTraversalComponent::AbortAllTraversal()
 {
+	// The pounce first: a charge just stops (no launch), a flight hands back its gravity /
+	// air-control / lateral-friction overrides before anything else restores the CMC.
+	if (IsPounceCoiled())
+	{
+		CancelPounceCharge(TEXT("aborted"));
+	}
+	EndPounceFlight(TEXT("aborted"));
+
 	// The live takeover first — each End* restores its own movement mode and clears its
 	// own anim flags. The three states are mutually exclusive, so this is one branch.
 	switch (TraversalState)
@@ -1267,6 +1295,10 @@ void UCatTraversalComponent::DoWallBounce(const FVector& WallNormal, bool bKickR
 	{
 		return;
 	}
+
+	// A bounce off a wall the pounce flew into: the pounce's overrides go first, so the
+	// rebound window below owns lateral friction and the gravity snap owns gravity.
+	EndPounceFlight(TEXT("wall bounce"));
 
 	// Kicking off is a deliberate departure — whatever face was spent is forgiven, which
 	// is what keeps a chimney (alternating normals) working after any timeout.
@@ -2193,5 +2225,523 @@ void UCatTraversalComponent::EndMantle(bool bCompleted)
 		UE_LOG(LogCatVentures, Log, TEXT("[%s] Mantle %s — ledge %.0f uu in %.2f s"),
 			*Cat->GetName(), bCompleted ? TEXT("END") : TEXT("ABORT"),
 			MantleTarget.Z - MantleStart.Z, MantleElapsed);
+	}
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// ── Pounce (verb 7 — the charged standstill jump, PROTOTYPE 2026-11-10) ───
+// ══════════════════════════════════════════════════════════════════════════
+//
+// Hold jump from a standstill: the 0.12 s coil plays as always, then (button still
+// down) a short PENDING window, then CHARGING — input suppressed, the body swings to
+// the camera, a dotted arc + landing ring show the exact flight. Release launches it.
+// The flight is a pure parabola (constant gravity, no air control, no lateral air
+// friction) so the arc cannot lie; the [Pounce] END line logs how far off it was.
+
+const TCHAR* UCatTraversalComponent::PounceRoleTag() const
+{
+	const ACatBase* Cat = GetCat();
+	return (Cat && Cat->HasAuthority()) ? TEXT("SRV") : TEXT("CLI");
+}
+
+float UCatTraversalComponent::GetPounceChargeAlpha() const
+{
+	if (PounceState != EPounceState::Charging)
+	{
+		return 0.0f;
+	}
+	return FMath::Clamp((PounceChargeElapsed - PounceChargeDelay) / FMath::Max(PounceChargeTime, 0.01f), 0.0f, 1.0f);
+}
+
+FVector UCatTraversalComponent::ComputePounceLaunchVelocity(float Alpha, float AimYaw) const
+{
+	const UWorld* World = GetWorld();
+	const float G = FMath::Abs(World ? World->GetGravityZ() : -980.0f) * PounceGravityScale;
+	const float A = FMath::Clamp(Alpha, 0.0f, 1.0f);
+
+	// Height is set by the APEX, not by an angle: Vz = sqrt(2 g h) puts the capsule exactly
+	// h above the launch spot whatever the gravity knob says. Distance comes from the
+	// horizontal speed alone — so with Min == Max apex, charging flattens the angle and
+	// stretches the leap without ever lifting it (the v1 "distance, not height" rule).
+	const float Apex  = FMath::Lerp(PounceApexHeightMin, PounceApexHeightMax, A);
+	const float Vz    = FMath::Sqrt(2.0f * G * FMath::Max(Apex, 1.0f));
+	const float Horiz = FMath::Lerp(PounceHorizontalSpeedMin, PounceHorizontalSpeedMax, A);
+	const FVector Dir = FRotator(0.0f, AimYaw, 0.0f).Vector();
+	return Dir * Horiz + FVector::UpVector * Vz;
+}
+
+FVector UCatTraversalComponent::ClampPounceLaunchVelocity(const FVector& InVelocity) const
+{
+	// The velocity is the one value the server can't derive (it depends on the client's
+	// charge time and camera), so it crosses the wire — bounded by the knobs' envelope
+	// plus 5% for quantisation, so a client can't fire itself across the map.
+	const UWorld* World = GetWorld();
+	const float G = FMath::Abs(World ? World->GetGravityZ() : -980.0f) * PounceGravityScale;
+	const float MaxVz = FMath::Sqrt(2.0f * G * FMath::Max(FMath::Max(PounceApexHeightMin, PounceApexHeightMax), 1.0f)) * 1.05f;
+	const float MaxH  = FMath::Max(PounceHorizontalSpeedMin, PounceHorizontalSpeedMax) * 1.05f;
+
+	FVector H(InVelocity.X, InVelocity.Y, 0.0f);
+	if (H.Size() > MaxH)
+	{
+		H = H.GetSafeNormal() * MaxH;
+	}
+	return H + FVector::UpVector * FMath::Clamp(InVelocity.Z, 0.0f, MaxVz);
+}
+
+bool UCatTraversalComponent::BeginPounceCharge()
+{
+	ACatBase* Cat = GetCat();
+	if (!Cat || !bEnablePounce || !Cat->IsLocallyControlled() || PounceState != EPounceState::None)
+	{
+		return false;
+	}
+	const UCharacterMovementComponent* CMC = Cat->GetCharacterMovement();
+	if (!CMC || !CMC->IsMovingOnGround() || Cat->IsGrabbing()
+		|| TraversalState != ECatTraversalState::None
+		|| (Cat->ImpactResponse && Cat->ImpactResponse->IsStaggerSuppressing()))
+	{
+		return false;   // the caller fires the ordinary deferred jump instead
+	}
+
+	PounceState = EPounceState::Pending;
+	PounceChargeElapsed = 0.0f;
+	return true;
+}
+
+bool UCatTraversalComponent::HandleJumpReleased()
+{
+	ACatBase* Cat = GetCat();
+	if (!Cat)
+	{
+		return false;
+	}
+
+	if (PounceState == EPounceState::Pending)
+	{
+		// A long-ish tap: released inside the grace window, so it is an ordinary jump. The
+		// button is already up, so FireDeferredJump arms the tap release (PR-01) — tap height.
+		PounceState = EPounceState::None;
+		Cat->FireDeferredJump();
+		return true;
+	}
+
+	if (PounceState != EPounceState::Charging)
+	{
+		return false;
+	}
+
+	const float Alpha   = GetPounceChargeAlpha();
+	const float Held    = PounceChargeElapsed - PounceChargeDelay;
+	const float AimYaw  = Cat->GetControlRotation().Yaw;
+	const FVector Velocity = ComputePounceLaunchVelocity(Alpha, AimYaw);
+
+	// Final prediction from the exact launch state — the landing log measures against it.
+	TArray<FVector> Dots;
+	FHitResult LandHit;
+	bPounceHasPrediction = PredictPounceArc(Cat->GetActorLocation(), Velocity, Dots, PouncePredictedLanding, LandHit);
+	HidePounceArc();
+
+	PounceState = EPounceState::None;   // DoPounceLaunch moves it to Flight
+	PounceLaunchAlpha = Alpha;
+	UE_LOG(LogCatVentures, Log, TEXT("[Pounce] %s %s release — charge %.2f (held %.2f s), predicted touchdown %s"),
+		PounceRoleTag(), *Cat->GetName(), Alpha, Held,
+		bPounceHasPrediction
+			? *FString::Printf(TEXT("%.0f cm away, %+.0f cm height"),
+				FVector::Dist2D(Cat->GetActorLocation(), PouncePredictedLanding),
+				PouncePredictedLanding.Z - Cat->GetActorLocation().Z)
+			: TEXT("none inside the horizon"));
+
+	DoPounceLaunch(Velocity);
+	if (!Cat->HasAuthority())
+	{
+		Cat->Server_Pounce(Velocity);   // mirror RPC: the owner already launched (wall-bounce model)
+	}
+	return true;
+}
+
+void UCatTraversalComponent::DoPounceLaunch(const FVector& LaunchVelocity)
+{
+	ACatBase* Cat = GetCat();
+	UCharacterMovementComponent* CMC = Cat ? Cat->GetCharacterMovement() : nullptr;
+	if (!CMC)
+	{
+		return;
+	}
+	if (TraversalState != ECatTraversalState::None)
+	{
+		// Server only, in practice: the owner refuses to charge during a takeover, so this
+		// is a lagging server copy still finishing one. Launching into a mantle's Flying
+		// mode would fight its curve — drop it and let the CMC correct the client.
+		UE_LOG(LogCatVentures, Warning, TEXT("[Pounce] %s %s launch REFUSED — traversal state %d still live"),
+			PounceRoleTag(), *Cat->GetName(), static_cast<int32>(TraversalState));
+		return;
+	}
+
+	PounceState          = EPounceState::Flight;
+	PounceFlightElapsed  = 0.0f;
+	bPounceSeenAirborne  = false;
+	PounceLaunchLocation = Cat->GetActorLocation();
+
+	// Face the launch line on both machines (the server never saw the owner's aim turn —
+	// a client's SetActorRotation at zero accel stays local, the turn-in-place lesson).
+	// Orient-to-movement can't undo it in the air: AirControl 0 means zero acceleration.
+	const FVector Horizontal(LaunchVelocity.X, LaunchVelocity.Y, 0.0f);
+	if (!Horizontal.IsNearlyZero())
+	{
+		Cat->SetActorRotation(FRotator(0.0f, Horizontal.Rotation().Yaw, 0.0f));
+	}
+
+	// The flight overrides — the three things that make the arc honest. Gravity is also
+	// held every tick by UpdateJumpGravity's pounce branch; AirControl and lateral friction
+	// are re-asserted in DrivePounce. EndPounceFlight restores all three.
+	CMC->GravityScale          = PounceGravityScale;
+	Cat->GravityScaleInterp    = PounceGravityScale;
+	CMC->AirControl            = PounceAirControl;
+	CMC->FallingLateralFriction = 0.0f;
+
+	Cat->LaunchCharacter(LaunchVelocity, /*bXYOverride=*/true, /*bZOverride=*/true);
+
+	// Jump-SM bookkeeping — what OnJumped does for an engine jump (this launch never goes
+	// through Jump(), so nothing else will): no buffer, no coyote, Launch phase, clip scrub
+	// from the rise start.
+	Cat->JumpBufferTimer         = 0.0f;
+	Cat->JumpAnticipationTimer   = 0.0f;
+	Cat->CoyoteTimer             = 0.0f;
+	Cat->bLeftGroundByJumping    = true;
+	Cat->bFallPending            = false;
+	Cat->FallTransitionHoldTimer = 0.0f;
+	Cat->JumpAirTime             = 0.0f;
+	Cat->SetJumpPhase(ECatJumpPhase::Launch);
+
+	const float G = FMath::Abs(GetWorld() ? GetWorld()->GetGravityZ() : -980.0f) * PounceGravityScale;
+	UE_LOG(LogCatVentures, Log,
+		TEXT("[Pounce] %s %s LAUNCH — %.0f cm/s horizontal, %.0f up (%.0f deg), apex %.0f, flat-ground reach %.0f cm in %.2f s"),
+		PounceRoleTag(), *Cat->GetName(), Horizontal.Size(), LaunchVelocity.Z,
+		FMath::RadiansToDegrees(FMath::Atan2(LaunchVelocity.Z, FMath::Max(Horizontal.Size(), 1.0f))),
+		FMath::Square(LaunchVelocity.Z) / (2.0f * G),
+		Horizontal.Size() * 2.0f * LaunchVelocity.Z / G, 2.0f * LaunchVelocity.Z / G);
+}
+
+void UCatTraversalComponent::NotifyLanded()
+{
+	EndPounceFlight(TEXT("landed"));
+}
+
+void UCatTraversalComponent::CancelPounceCharge(const TCHAR* Reason)
+{
+	if (!IsPounceCoiled())
+	{
+		return;
+	}
+	const bool bWasCharging = IsPounceCharging();
+	PounceState = EPounceState::None;
+	HidePounceArc();
+	if (bWasCharging)
+	{
+		if (const ACatBase* Cat = GetCat())
+		{
+			UE_LOG(LogCatVentures, Log, TEXT("[Pounce] %s %s charge CANCELLED — %s"),
+				PounceRoleTag(), *Cat->GetName(), Reason);
+		}
+	}
+}
+
+void UCatTraversalComponent::EndPounceFlight(const TCHAR* Reason)
+{
+	if (PounceState != EPounceState::Flight)
+	{
+		return;
+	}
+	PounceState = EPounceState::None;
+
+	ACatBase* Cat = GetCat();
+	if (!Cat)
+	{
+		return;
+	}
+	if (UCharacterMovementComponent* CMC = Cat->GetCharacterMovement())
+	{
+		CMC->AirControl = Cat->JumpAirControl;
+		// Don't stomp a live rebound window (a bounce ends the pounce first, then opens it).
+		CMC->FallingLateralFriction = IsRebounding() ? WallBounceReboundLateralFriction
+		                                             : Cat->MovementFallingLateralFriction;
+		// Gravity needs no restore: UpdateJumpGravity owns it again from the next tick
+		// (snapping on ground phases, ramping from the pounce value in the air).
+	}
+
+	const FVector Here = Cat->GetActorLocation();
+	const bool bLanded = FCString::Strcmp(Reason, TEXT("landed")) == 0;
+	FString Honesty;
+	if (bLanded && bPounceHasPrediction && Cat->IsLocallyControlled())
+	{
+		Honesty = FString::Printf(TEXT(", %.0f cm from the predicted touchdown (%+.0f height)"),
+			FVector::Dist2D(Here, PouncePredictedLanding), Here.Z - PouncePredictedLanding.Z);
+	}
+	UE_LOG(LogCatVentures, Log, TEXT("[Pounce] %s %s END — %s after %.2f s, travelled %.0f cm (%+.0f height)%s"),
+		PounceRoleTag(), *Cat->GetName(), Reason, PounceFlightElapsed,
+		FVector::Dist2D(PounceLaunchLocation, Here), Here.Z - PounceLaunchLocation.Z, *Honesty);
+	bPounceHasPrediction = false;
+}
+
+void UCatTraversalComponent::DrivePounce(float DeltaTime)
+{
+	if (PounceState == EPounceState::None)
+	{
+		return;
+	}
+	ACatBase* Cat = GetCat();
+	UCharacterMovementComponent* CMC = Cat ? Cat->GetCharacterMovement() : nullptr;
+	if (!CMC)
+	{
+		return;
+	}
+
+	if (IsPounceCoiled())
+	{
+		// Charge (owner only). Anything that takes the cat off its feet or its paws busy
+		// drops the charge without a launch.
+		const TCHAR* CancelReason = nullptr;
+		if (!bEnablePounce)                                  CancelReason = TEXT("disabled");
+		else if (!CMC->IsMovingOnGround())                   CancelReason = TEXT("left the ground");
+		else if (Cat->IsGrabbing())                          CancelReason = TEXT("grabbing");
+		else if (TraversalState != ECatTraversalState::None) CancelReason = TEXT("traversal took over");
+		else if (Cat->ImpactResponse && Cat->ImpactResponse->IsStaggerSuppressing()) CancelReason = TEXT("staggered");
+		if (CancelReason)
+		{
+			CancelPounceCharge(CancelReason);
+			return;
+		}
+
+		PounceChargeElapsed += DeltaTime;
+		if (PounceState == EPounceState::Pending && PounceChargeElapsed >= PounceChargeDelay)
+		{
+			PounceState = EPounceState::Charging;
+			UE_LOG(LogCatVentures, Log, TEXT("[Pounce] %s %s charge START"), PounceRoleTag(), *Cat->GetName());
+		}
+		if (PounceState == EPounceState::Charging)
+		{
+			// Aim: the launch goes along the camera yaw exactly; the body swings to it.
+			const float AimYaw = Cat->GetControlRotation().Yaw;
+			const float CurYaw = Cat->GetActorRotation().Yaw;
+			const float NewYaw = FMath::FixedTurn(CurYaw, AimYaw, PounceAimTurnRate * DeltaTime);
+			Cat->SetActorRotation(FRotator(0.0f, NewYaw, 0.0f));
+
+			const float Alpha = GetPounceChargeAlpha();
+			UpdatePounceArcVisual(Alpha);
+			if (Cat->PawPrint)
+			{
+				static const FName ChCharge(TEXT("PounceCharge"));
+				Cat->PawPrint->SampleChannel(ChCharge, Alpha);
+			}
+		}
+		return;
+	}
+
+	// Flight (owner + server).
+	PounceFlightElapsed += DeltaTime;
+	Cat->CoyoteTimer          = 0.0f;   // a pounce is a jump: no ledge-walk grace mid-air
+	Cat->bLeftGroundByJumping = true;
+	if (CMC->IsFalling())
+	{
+		bPounceSeenAirborne = true;
+	}
+
+	if (TraversalState != ECatTraversalState::None)
+	{
+		EndPounceFlight(TraversalState == ECatTraversalState::Mantle   ? TEXT("mantle caught a ledge")
+		              : TraversalState == ECatTraversalState::WallAttach ? TEXT("clung to a wall")
+		                                                                 : TEXT("wall transfer"));
+	}
+	else if (bPounceSeenAirborne && CMC->IsMovingOnGround())
+	{
+		EndPounceFlight(TEXT("landed"));   // backstop — NotifyLanded normally ends it first
+	}
+	else if (!bPounceSeenAirborne && PounceFlightElapsed > 0.5f)
+	{
+		EndPounceFlight(TEXT("never left the ground"));
+	}
+	else if (PounceFlightElapsed > PounceMaxFlightTime)
+	{
+		EndPounceFlight(TEXT("timeout"));
+	}
+	else
+	{
+		CMC->AirControl             = PounceAirControl;
+		CMC->FallingLateralFriction = 0.0f;
+	}
+}
+
+bool UCatTraversalComponent::PredictPounceArc(const FVector& Start, const FVector& Velocity,
+	TArray<FVector>& OutDots, FVector& OutLandingCenter, FHitResult& OutLandingHit) const
+{
+	OutDots.Reset();
+	const ACatBase* Cat = GetCat();
+	UWorld* World = GetWorld();
+	const UCapsuleComponent* Capsule = Cat ? Cat->GetCapsuleComponent() : nullptr;
+	if (!Capsule || !World)
+	{
+		return false;
+	}
+
+	// Sweep the CAT'S OWN capsule with its own collision responses — the same shape and
+	// channel the CMC moves with, so the ring lands where the capsule will (intact props
+	// block, Layer-1 debris doesn't). The CMC integrates falling with the velocity
+	// midpoint, which is exact for constant gravity, so this IS the flight path; the
+	// chord-vs-curve error at 1/30 s steps is ~0.3 cm.
+	const float Gz = World->GetGravityZ() * PounceGravityScale;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(CatPounceArc), false, Cat);
+	FCollisionResponseParams Response;
+	Capsule->InitSweepCollisionParams(Params, Response);
+	const FCollisionShape Shape = Capsule->GetCollisionShape();
+	const ECollisionChannel Channel = Capsule->GetCollisionObjectType();
+
+	constexpr float Step = 1.0f / 30.0f;
+	constexpr int32 MaxDots = 64;
+	FVector Prev = Start;
+	float ArcLen = 0.0f;
+	float NextDotAt = PounceArcDotSpacing;   // skip the first gap so no dot sits inside the cat
+	for (float T = Step; T <= PounceArcMaxTime + KINDA_SMALL_NUMBER; T += Step)
+	{
+		const FVector P = Start + Velocity * T + FVector(0.0f, 0.0f, 0.5f * Gz * T * T);
+		FHitResult Hit;
+		const bool bHit = World->SweepSingleByChannel(Hit, Prev, P, FQuat::Identity, Channel, Shape, Params, Response);
+		const FVector SegEnd = (bHit && !Hit.bStartPenetrating) ? Hit.Location : P;
+
+		// Arc-length-spaced dots along this segment.
+		const float SegLen = FVector::Dist(Prev, SegEnd);
+		while (OutDots.Num() < MaxDots && ArcLen + SegLen >= NextDotAt && SegLen > KINDA_SMALL_NUMBER)
+		{
+			OutDots.Add(FMath::Lerp(Prev, SegEnd, (NextDotAt - ArcLen) / SegLen));
+			NextDotAt += PounceArcDotSpacing;
+		}
+		ArcLen += SegLen;
+
+		if (bHit && !Hit.bStartPenetrating)
+		{
+			OutLandingCenter = Hit.Location;
+			OutLandingHit    = Hit;
+			return true;
+		}
+		Prev = P;
+	}
+	return false;
+}
+
+void UCatTraversalComponent::EnsurePounceArcComponents()
+{
+	ACatBase* Cat = GetCat();
+	if (PounceArcDots || !Cat || !Cat->IsLocallyControlled())
+	{
+		return;
+	}
+	if (!PounceDotMesh || !PounceMarkerMesh || !PounceArcMaterial)
+	{
+		static bool bWarned = false;
+		if (!bWarned)
+		{
+			UE_LOG(LogCatVentures, Warning, TEXT("[Pounce] arc assets missing (sphere/cylinder/M_Beacon) — no arc will draw"));
+			bWarned = true;
+		}
+		return;
+	}
+
+	PounceArcMID = UMaterialInstanceDynamic::Create(PounceArcMaterial, this);
+	PounceArcMID->SetVectorParameterValue(TEXT("Color"), PounceArcColor);
+	PounceArcMID->SetScalarParameterValue(TEXT("Intensity"), PounceArcIntensity);
+
+	// World-space components hung off the cat for lifetime only: absolute transforms at
+	// the origin, so instance transforms ARE world transforms.
+	auto SetupVisual = [Cat](UStaticMeshComponent* Comp)
+	{
+		Comp->SetupAttachment(Cat->GetRootComponent());
+		Comp->SetUsingAbsoluteLocation(true);
+		Comp->SetUsingAbsoluteRotation(true);
+		Comp->SetUsingAbsoluteScale(true);
+		Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Comp->SetGenerateOverlapEvents(false);
+		Comp->SetCastShadow(false);
+		Comp->SetCanEverAffectNavigation(false);
+		Comp->SetVisibility(false);
+	};
+
+	PounceArcDots = NewObject<UInstancedStaticMeshComponent>(Cat, TEXT("PounceArcDots"));
+	SetupVisual(PounceArcDots.Get());
+	PounceArcDots->SetStaticMesh(PounceDotMesh);
+	PounceArcDots->SetMaterial(0, PounceArcMID);
+	PounceArcDots->RegisterComponent();
+	PounceArcDots->SetWorldTransform(FTransform::Identity);
+
+	PounceLandingMarker = NewObject<UStaticMeshComponent>(Cat, TEXT("PounceLandingMarker"));
+	SetupVisual(PounceLandingMarker.Get());
+	PounceLandingMarker->SetStaticMesh(PounceMarkerMesh);
+	PounceLandingMarker->SetMaterial(0, PounceArcMID);
+	PounceLandingMarker->RegisterComponent();
+	PounceLandingMarker->SetWorldScale3D(FVector(0.5f, 0.5f, 0.02f));   // engine cylinder is 100 × 100 → a 50 cm disc
+}
+
+void UCatTraversalComponent::UpdatePounceArcVisual(float Alpha)
+{
+	ACatBase* Cat = GetCat();
+	if (!Cat || !bShowPounceArc)
+	{
+		HidePounceArc();
+		return;
+	}
+	EnsurePounceArcComponents();
+	if (!PounceArcDots || !PounceLandingMarker)
+	{
+		return;
+	}
+
+	const FVector Velocity = ComputePounceLaunchVelocity(Alpha, Cat->GetControlRotation().Yaw);
+	TArray<FVector> Dots;
+	FVector LandingCenter;
+	FHitResult LandingHit;
+	const bool bHit = PredictPounceArc(Cat->GetActorLocation(), Velocity, Dots, LandingCenter, LandingHit);
+
+	// Live-tunable look: keep the MID in step with the knobs.
+	if (PounceArcMID)
+	{
+		PounceArcMID->SetVectorParameterValue(TEXT("Color"), PounceArcColor);
+		PounceArcMID->SetScalarParameterValue(TEXT("Intensity"), PounceArcIntensity);
+	}
+
+	const FVector DotScale(PounceArcDotSize / 100.0f);   // engine sphere is 100 uu across
+	TArray<FTransform> Transforms;
+	Transforms.Reserve(Dots.Num());
+	for (const FVector& D : Dots)
+	{
+		Transforms.Emplace(FQuat::Identity, D, DotScale);
+	}
+	PounceArcDots->ClearInstances();
+	if (Transforms.Num() > 0)
+	{
+		PounceArcDots->AddInstances(Transforms, /*bShouldReturnIndices=*/false);
+	}
+	PounceArcDots->SetVisibility(true);
+
+	if (bHit)
+	{
+		const FVector N = LandingHit.ImpactNormal.GetSafeNormal();
+		PounceLandingMarker->SetWorldLocationAndRotation(LandingHit.ImpactPoint + N * 1.5f,
+			FRotationMatrix::MakeFromZ(N).Rotator());
+		PounceLandingMarker->SetVisibility(true);
+	}
+	else
+	{
+		PounceLandingMarker->SetVisibility(false);
+	}
+}
+
+void UCatTraversalComponent::HidePounceArc()
+{
+	if (PounceArcDots)
+	{
+		PounceArcDots->ClearInstances();
+		PounceArcDots->SetVisibility(false);
+	}
+	if (PounceLandingMarker)
+	{
+		PounceLandingMarker->SetVisibility(false);
 	}
 }

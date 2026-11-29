@@ -1164,6 +1164,14 @@ protected:
 	UFUNCTION(Server, Reliable)
 	void Server_WallBounce(FVector_NetQuantizeNormal WallNormal, bool bKickRight);
 
+	/** Client → Server: mirror a pounce launch (PROTOTYPE 2026-11-10). Unlike the bounce the
+	 *  VELOCITY crosses the wire — it depends on the owner's charge time and camera yaw,
+	 *  which the server can't derive — and the server clamps it to the pounce knobs'
+	 *  envelope (UCatTraversalComponent::ClampPounceLaunchVelocity). Reliable: a dropped
+	 *  launch would desync the whole flight. A MIRROR RPC: the owner already launched. */
+	UFUNCTION(Server, Reliable)
+	void Server_Pounce(FVector_NetQuantize10 LaunchVelocity);
+
 	/** Client → Server: mirror a chimney wall-transfer takeover. The server drives its
 	 *  own copy deterministically from the same start/target/normal — the mantle model,
 	 *  no progress streaming. Reliable: a dropped transfer would teleport-desync.
