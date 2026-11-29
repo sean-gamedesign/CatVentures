@@ -43,3 +43,10 @@ From the full code + Blueprint review on `feat/convergence-loop` (`1bceac2`). ID
 - **PR-17 / PR-18 (PLAUSIBLE, proxy-side feel):** remote cats may run crabwise 10–30° after a turn (server yaw chase), and a quick Shift tap can flip gait back + fire a false start coil (`bIsSprinting` replicating back to the owner).
 - **PR-19 (architectural):** braking/accel/jump-gravity changes aren't in saved moves → expect net corrections at pivot/stop/burst edges on clients. The long-term fix is custom saved-move flags.
 - `MovementBrakingFriction` does nothing outside stops (`bUseSeparateBrakingFriction` is only on during a stop) — the header presents it as a live knob.
+
+## Open findings — 2026-11-16 project review (NOT fixed)
+
+IDs are **RV-xx** in `Saved/.Aura/plans/project-review-2026-11-16.md`. PR-13, 17, 18 and 19 above were re-checked and are still present; the pounce adds gravity, air control, lateral friction and its launch to PR-19's "not in saved moves" set.
+
+- **RV-25 (LOW)** `UpdateWeightyStart`'s eligibility gate excludes a jump coil (`JumpAnticipationTimer`) but not a pounce charge, and `Move()` keeps the input "fresh" before its pounce return — so W + Shift (either order) while charging runs the start coil and burst: the start-step crouch table replaces the pounce crouch (a pop) and `MaxAcceleration` stays boosted for up to 0.6 s.
+- **RV-22 (design consequence of the pounce, Sean's call)** the standing held jump is gone: from rest the jump is the 119 tap or the 240 pounce, the 136–165 partial holds are unreachable, and a hold always travels ≥ 1.3 m along the camera yaw with no air control. The jump tuning values in this doc are unchanged; what changed is which of them a standing player can reach. `Docs/traversal.md` → *Pounce*.

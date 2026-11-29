@@ -55,3 +55,10 @@ Seven pack clips retargeted to `/Game/Drafts/Impact` (stubs by the M5 doctrine; 
 From the full code + Blueprint review on `feat/convergence-loop` (`1bceac2`). IDs are **PR-xx** in `Saved/.Aura/plans/project-review-2026-09-22.md` (file:line, evidence tag, fix sketch). Nothing below has been fixed yet — check that file for status before re-deriving.
 
 - `CatImpactTypes.h` still says "v1 implements Flinch only" (Stagger shipped).
+
+## Open findings — 2026-11-16 project review (NOT fixed)
+
+IDs are **RV-xx** in `Saved/.Aura/plans/project-review-2026-11-16.md`. The component is still frozen at step 2; nothing below was changed.
+
+- **RV-16 (MED, verified statically — not yet seen in a log) — the Measured path cannot fire for Geometry-Collection props.** `OnCapsuleHit` computes `ImpactorSpeed` from `OtherComp->GetComponentVelocity()`. `UGeometryCollectionComponent::GetBodyInstance()` returns nullptr, so that call falls back to the scene component's velocity — which is 0, because a GC's component never moves (only its physics does; the same fact behind `GetPropWorldLocation`). `MassSpeed` is 0 and every hit dies at the noise gate. So a hurled **intact** S/M/L/ambient prop can never flinch or stagger a cat; the 09-12 thresholds were validated on plain physics bodies (the 25 kg spheres), which do report velocity. This sits beside the *Gotchas* entry on debris: debris is excluded by design, intact props are excluded by accident. It matters to the design read — "ragdolling a rival is always indirect via launched props" is the cat-vs-cat path, and with every breakable in the game being a GC it does not exist yet. Fix shape when unfrozen: read the root particle's velocity from the physics proxy (the `CatShatter::PieceWorldCOM` access pattern) for GC impactors. The `GetMass()` watch item in the same block stands.
+- **RV-21** a pounce release that reaches the server just after a stagger overrides the stagger launch there (`Server_Pounce` checks no state) — `Docs/traversal.md` → *Open findings — 2026-11-16*. The stagger's own gates (PR-02) are intact.

@@ -1,0 +1,56 @@
+# Game Direction — what the game is
+
+**Stated by Sean on 2026-11-28, in a talk-only session. Nothing on this page is built, and no code was touched.** This page owns *what the game is*; the system docs own how things work. Where a system doc describes the chaos match as the game's loop, this page is the newer statement. Everything here is labelled as Sean's words, Claude's read, or open — keep it that way.
+
+## 1. The pitch (Sean's wording)
+
+> Cats break out of the pound they've been locked up in and cross a Japanese town to reach Cat Island. There's no timer and no score. Every space is a physical problem that one cat can solve and more cats solve faster. Breaking things is part of the experience but is not always required to make forward progress.
+
+Quote it, don't reword it. (One typo corrected from what he typed: "Japense".) He introduced it with: "that does sound like the game i want to make witha few minor corrections" — answering whether this was the game he wants to make in place of the chaos match.
+
+## 2. Why (Sean, same session)
+
+- On the loop that is built: "i dont think the loop is compelling right now and i even think its a bit overally complicated. all of the latest indie hits have been simple mechanics, simple graphcis but easy fun multiplayer hooks. we have a multiplayer cat game but we dont have that main hook that keeps people coming back. i think destruction is a part of it but i dont know what else".
+- His reference was Big Walk (House House, released 2026-08-04, co-op for 2–12 players; he has not played it). What he likes about it: "the togtherness and the absence of a match and pressure".
+- Asked what two cats would go and do with no meter and no timer: "figure out how to break out of the room".
+
+## 3. The route
+
+**Sean's:** the first room → "a bigger more complicated room" → "now the cats are outside and need to cross the busy street" → "i dunno more stuff" → "cat island where all cats can live in peace together". The pound as the starting place came with the pitch.
+
+**Claude's fill, not agreed:** town → harbour → ferry → island. Japan has real cat islands (Aoshima, Tashirojima), which fits the suburb setting already chosen for `JPN_UrbanCity`.
+
+## 4. The one worked example (Sean's)
+
+The first room: "getting out of the first room required power to a gate or something, a cat has to mouth grab a power cable and plug it into the socket or something, both cats pulling on it makes it faster to pull."
+
+This is the shape the pitch's third sentence describes: one cat can do it, more cats do it faster. Claude's notes, unchecked against the code: the plug could be an ordinary carried prop under the prop sync, the cable itself could be purely visual, and the Shrine already scales its damage with the number of cats.
+
+## 5. What it does to what is built
+
+**Claude's read. Sean did not object to it, and he has not ruled on the code.**
+
+| | What | State |
+|---|---|---|
+| Keeps | `ACatBase` and every verb, the mouth grab and spring carry, server-authoritative props (`UCatPropSyncComponent`), the Geometry Collection shatter, impact response, Steam sessions | all usable as they are |
+| No longer the spine | the match phase machine, the Chaos Meter, the Shrine as a finale, the scoreboard, the rematch gate | **the code is untouched and is still what runs.** Shelve, delete or keep as a mode: undecided. RV-01, RV-02 and RV-05 live in this layer |
+| New | the spaces themselves; a save of how far the cats have got | not designed |
+
+Claude also described the pitch as a journey that players finish with friends, where the built loop is a match that players repeat. That framing is Claude's; Sean went on to affirm the pitch.
+
+## 6. Standing rulings this does not change
+
+- **Multiplayer stays** (2026-11-25).
+- **Feel comes first** (2026-11-28): no real levels until the cat feels good. One grey-box pound room with the cable and the gate was offered as a test chamber for this idea; whether and when to build it is Sean's call.
+- **Steam Next Fest June 2027** is still the target (`Docs/multiplayer-steam.md`).
+- **The four pillars are still DRAFT.** The pitch's third sentence says nearly the same thing as draft pillar 4, *Funnier with another cat, fine alone*.
+
+## 7. Open — nothing below is decided
+
+1. What happens to the match code, and to the Playtest 1 build that is live on Steam.
+2. How many spaces the game has, and which of them make the demo (Claude suggested the pound rooms plus the street).
+3. What the second room asks of the cats.
+4. What a car does to a cat on the busy street. Claude suggested a comic knock-back to the kerb, grown from the impact-response system, so the street stays inside "no pressure".
+5. How progress is saved, and whether a friend can join a journey that is already under way (the `PreLogin` gate refuses late joiners today — PR-03).
+6. Whether a space has one answer to work out or several physical ways through. The pitch says "physical problem"; Claude leaned toward several ways through because it replays.
+7. The art route, open since August.

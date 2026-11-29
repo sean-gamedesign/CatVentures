@@ -51,6 +51,8 @@
 
 **The vertical ladder rule (C-1, 2026-09-18):** every exterior tier is a multiple of **180**. **+180 = a tap-jump hop, +360 = a sprint-scramble where there is runway, any two tall faces 240 apart = a kick chain.** The card's original "roof eave 540" was approved under the 480 ceiling; ceiling 600 pushes an *enterable* eave to 720, so 540 is now the low-roof tier (engawa roofs, carports, sheds). House floors sit at **90** (= the engawa), so interior heights are measured from 90.
 
+**Scramble tagging (2026-10-03, `8dc6a0a`):** until then the generator never tagged any wall, so only the utility poles were `Scrambleable` in JPN_UrbanCity. `block_wall_x/_y` now tag every segment and both vending machines carry the tag; the four **backdrop ring walls opt out** (`scramble=False`) because the map edge must not be climbable — 6 m gaps between the backdrop masses lead out of bounds. Poles keep their tag (Sean). PIE: 4/4 sprint scrambles climbed 151–213 and vaulted the 360 top.
+
 ## 4. Cat interaction bands (why the heights above work — verify new numbers against these)
 
 | Verb | Band | Source |
@@ -64,6 +66,7 @@
 | Wall transfer | gap ≤ 250; climb ≈ gap + 3% per crossing | `WallTransferMaxGap` |
 | Wall bounce | 420 lateral / 620 up | `WallBounce*Speed` |
 | Balance assist | surfaces ≤ 60 wide get centreline help | `FenceMaxSurfaceWidth` |
+| Pounce (PROTOTYPE 2026-11-10) | standstill hold-and-release: apex **240 at every charge**, flat-ground reach **~130 → ~800** over a 0.8 s charge (0.88 s flight); dropping off a height reaches further | `PounceApexHeightMin/Max` / `PounceHorizontalSpeedMin/Max` (`Docs/traversal.md` → *Pounce*) — not a ruled band yet |
 | Camera boom | 150 | `PrimeCatBase` |
 
 ## 5. Breakable prop bands (placeholders = `BP_Destructible_S/M/L`, `GC_Cylinder` at 0.5 / 1.0 / 1.6)
@@ -82,6 +85,8 @@ Plan 3× applies to exteriors too: **street 1440**, **alley 540**, **lot 3240 ×
 
 **What the block contains (first pass, Sean: "feels pretty good", 2026-09-18):** 2 × 3 lots, streets on four sides, a N–S alley between columns 2 and 3, a backdrop ring beyond the streets. **S2 = HERO** (X 3240–6480, middle of the S street): gate → yard → engawa 90 under a 540 roof → main roof 720; enterable — LDK, washitsu, bedroom, study, hall, solid bath block; front + back doors, one bedroom window (sill 180); furniture at the card heights; 9 S / 8 M / 2 L props. **S1 = the roof route:** hero roof 720 → carport 540 (225 gap, −180) → wing 720 → bulkhead 900 → 2-story 1080 → down its engawa roof. **N2 = the kick chimney:** house + kura, both 1080, exactly 240 apart. S3 coin parking + shed 540; N1/N3 2-story masses; poles tagged `Scrambleable`, vending 360, AC units 180, bins, bikes. PlayerStarts ×4 on the S street facing the hero gate. Deliberately absent: pitched roofs, more windows, neighbour interiors, real props (C-2).
 
+**Drawing this block top-down (2026-11-25).** Unreal's axes are left-handed, so a true top-down with **+Y up the page has +X running to the LEFT** (spawn street at the bottom; the player's right is the page's right). The script's `W` / `E` names (`Backdrop_WallW_0`, …) are therefore mirrored against a real compass — on a plan, label X by number, not by compass word. Two plans were drawn that day (the whole block and the hero lot) by a throwaway script that copied this file's numbers into SVG; they exist only on the claude.ai page "CatVentures Tackle List", not in the repo. If level top-downs become real docs (Sean wants them), the generator belongs under `Tools/` next to the blockout script, reading the same numbers, so plan and map cannot drift. What the plans showed about prop placement: `Docs/match-destruction.md` → *Playtest 1 read*.
+
 ## 7. Where these were tested
 
 `/Game/Maps/ScaleCalibration`: round 1 (`Cell_1.0x…2.5x`, uniform) → exterior heights; round 2 (`R2_plan3.0x/3.5x/4.0x`, heights 2×, ceilings 480/600/720) → plan + ceiling; `R2_plan3.0x_furnished` (now at ceiling 600, door/hall 180) → furniture, counter 170/200/220, 17 S/M/L stubs. Keep the map — it is the prop test arena.
@@ -97,3 +102,11 @@ Plan 3× applies to exteriors too: **street 1440**, **alley 540**, **lot 3240 ×
 From the full code + Blueprint review on `feat/convergence-loop` (`1bceac2`). IDs are **PR-xx** in `Saved/.Aura/plans/project-review-2026-09-22.md` (file:line, evidence tag, fix sketch). Nothing below has been fixed yet — check that file for status before re-deriving.
 
 This doc holds C-0 rulings; nothing here changes them. One **design question (not a ruling)** from the review's design read, for Sean to weigh at C-2: at plan 3.0× the hero house holds 19 breakables — cats want dense clutter (shelves of knick-knacks), so props per room may matter more to the fun than room size. Worth watching in the playtest: how much time is spent running between breakables vs breaking them. Full design read: §6 of the review file.
+
+## Open findings — 2026-11-16 project review (NOT fixed)
+
+IDs are **RV-xx** in `Saved/.Aura/plans/project-review-2026-11-16.md`. Read from the saved `JPN_UrbanCity` in the editor (338 actors: 147 mesh, 127 labels, 19 orange + 32 blue props, 4 PlayerStarts, the shrine; 25 `Scrambleable` tags).
+
+- **RV-03 (HIGH) — the map is open at all four corners.** `Backdrop_WallW_0` and `Backdrop_WallE_0` span Y 0..7440 only, but `Street_S` (Y −1440..0) and `Street_N` (Y 7440..8880) run on to X −1440 and X 11700. Each street end is a 1440-wide opening with nothing across it, onto bare ground that ends at the `Ground` slab's edge (X −2880..13140, Y −2880..10320). The PlayerStarts are on `Street_S`, so ~71 m west along the spawn street walks out of the map. World `KillZ` is the engine default (−1,048,575) and no code handles a cat that falls out — it is gone for the match, and the shrine's presence rule then cuts everyone else's damage. The fix belongs in `Tools/Blockout/jpn_c1_blockout.py` (extend the W/E ring walls to Y −1470..8910, or add corner pieces) plus a kill plane with a return-to-start; **the 2026-10-03 note above ("the map edge must not be climbable") assumed the ring was closed.**
+- **RV-19 / RV-22 — the pounce changes two rows of this card if it ships as built:** a pounce ≥ ~40% charge scrambles any `Scrambleable` 360 wall with no run-up (§3's "+360 = a sprint-scramble where there is runway" stops being true), and "held-jump mantle" (bookshelf 240, fence 240) can no longer be taken from a standstill as a straight-up jump — a standing hold is now a pounce that travels ≥ 1.3 m. Both are open design calls in `Docs/traversal.md`.
+- LOW: only 4 PlayerStarts; the blockout script does not None-check its asset loads (a failed load throws after the wipe but before the save, so it is recoverable).
