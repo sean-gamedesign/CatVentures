@@ -44,3 +44,20 @@ enum class ECatJumpPhase : uint8
 	Fall,		// Descending                            (AnimX: JumpFall)
 	Land		// Just touched ground, in recovery      (AnimX: JumpLand)
 };
+
+// ── Head Look ─────────────────────────────────────────────────────────────
+
+/** What the head-look additive aims at. The two live modes are the AnimX pack's own
+ *  (its E_Aim "Aim" and "AtCamara"), rules decoded from CharBP_Base's Aim graph
+ *  2026-11-29. Cosmetic and owner-local: proxies keep a neutral head. */
+UENUM(BlueprintType)
+enum class ECatHeadLook : uint8
+{
+	Off,
+	/** Pack default ("Aim"): the head follows where the camera LOOKS, through the full
+	 *  sweep, and goes neutral once the camera comes round in front of the cat. */
+	CameraDirection,
+	/** Pack "AtCamara": a standing cat turns its head toward the camera ITSELF; off
+	 *  while moving and while the camera is directly behind. */
+	AtCamera
+};

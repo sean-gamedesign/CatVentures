@@ -154,6 +154,9 @@ void ACatBase::BeginPlay()
 		CameraBaseFOV = FollowCamera->FieldOfView;
 	}
 
+	// Mouse-wheel zoom starts from the authored boom length.
+	CameraZoomTarget = CameraBoom->TargetArmLength;
+
 	// Landing cushion: remember the mesh's authored relative Z — the spring offsets from it.
 	if (const USkeletalMeshComponent* MeshComp = GetMesh())
 	{
@@ -934,6 +937,13 @@ void ACatBase::Tick(float DeltaTime)
 	{
 		UpdateCameraWeight(DeltaTime);
 
+		// Mouse-wheel zoom: ease the boom toward the wheel's target length.
+		if (CameraBoom && CameraZoomTarget > 0.0f)
+		{
+			CameraBoom->TargetArmLength = FMath::FInterpTo(
+				CameraBoom->TargetArmLength, CameraZoomTarget, DeltaTime, CameraZoomInterpSpeed);
+		}
+
 		if (APlayerController* PC = Cast<APlayerController>(Controller))
 		{
 			FRotator ControlRot = PC->GetControlRotation();
@@ -974,6 +984,12 @@ void ACatBase::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 
 		EnhancedInput->BindAction(SprintAction, ETriggerEvent::Started,   this, &ACatBase::OnSprintPressed);
 		EnhancedInput->BindAction(SprintAction, ETriggerEvent::Completed, this, &ACatBase::OnSprintReleased);
+
+		// Camera zoom (mouse wheel). Optional asset: a Blueprint that leaves it empty simply has no zoom.
+		if (ZoomAction)
+		{
+			EnhancedInput->BindAction(ZoomAction, ETriggerEvent::Triggered, this, &ACatBase::Zoom);
+		}
 	}
 }
 
@@ -1040,6 +1056,18 @@ void ACatBase::Move(const FInputActionValue& Value)
 			return;
 		}
 
+		// Turn, then go (free orbit, 2026-11-28): a standing cat pushed in a direction it
+		// faces well away from turns on the spot first. Same suppression contract as the
+		// pivot and the coil: the direction cache above stays live (it is the turn's
+		// target) and nothing reaches the CMC, so orient-to-movement has nothing to
+		// swing and the cat never slides one way while facing the other. LAST in the
+		// chain: every takeover above outranks it, and it can only engage when none of
+		// them returned first.
+		if (WorldInput.SizeSquared() > KINDA_SMALL_NUMBER && ShouldTurnBeforeMoving())
+		{
+			return;
+		}
+
 		// Input envelopes — both ease CMC acceleration in by scaling input magnitude.
 		// Post-plant re-acceleration ramp: right after a weighty stop's plant, a fresh
 		// press scales 0→1 over the remaining window instead of instantly cancelling
@@ -1100,6 +1128,23 @@ void ACatBase::Look(const FInputActionValue& Value)
 		AddControllerYawInput(LookInput.X * LookSensitivity);
 		AddControllerPitchInput(LookInput.Y * LookSensitivity);
 	}
+}
+
+void ACatBase::Zoom(const FInputActionValue& Value)
+{
+	// Wheel up (+1 per notch) pulls the camera in. Only the TARGET moves here; the tick
+	// eases the boom toward it, so a spin of the wheel reads as one smooth dolly.
+	const float Axis = Value.Get<float>();
+	if (!CameraBoom || FMath::IsNearlyZero(Axis))
+	{
+		return;
+	}
+	if (CameraZoomTarget <= 0.0f)
+	{
+		CameraZoomTarget = CameraBoom->TargetArmLength;
+	}
+	CameraZoomTarget = FMath::Clamp(CameraZoomTarget - Axis * CameraZoomStep,
+		FMath::Min(CameraZoomMin, CameraZoomMax), FMath::Max(CameraZoomMin, CameraZoomMax));
 }
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -1376,6 +1421,32 @@ void ACatBase::UpdateMovingPivot()
 
 			if (bForwardDominant && PivotSustainTimer >= PivotSweepStallTime)
 			{
+				// 2026-11-29 (feel audit, hard 180): a release at a STANDSTILL with a big angle
+				// left hands to the on-the-spot turn instead of the rollout. The rollout runs
+				// the cat out along its nose — fine while it still carries speed, but from 0
+				// with ~140 deg to go it launched the cat nearly backwards before it had turned
+				// (8 of 8 releases in the 2026-11-29 round: Speed 0, 123-151 deg left). The turn
+				// reuses the turn-then-go: Move() keeps holding the input back, UpdateTurnInPlace
+				// (later this tick) turns the body with the BS1_Cat_Turn footwork, and its
+				// hand-over re-arms the start edge — so a held Shift bursts as the cat sets off
+				// facing the right way, not while it still faces away.
+				const float RemainingSigned = FRotator::NormalizeAxis(DesiredYaw - CurrentYaw);
+				if (bEnableTurnThenGo && !bTurnInPlaceFollowsCamera && !bIsGrabbing
+					&& Speed <= TurnThenGoMaxSpeed
+					&& FMath::Abs(RemainingSigned) >= TurnThenGoAngle
+					&& MovementStage == ECatMovementStage::OnGround
+					&& JumpPhase == ECatJumpPhase::None)
+				{
+					UE_LOG(LogCatVentures, Log,
+						TEXT("[TurnGo] %s ENGAGE (pivot release) | input %.0f deg off the facing, pivot progress %.2f, Speed %.0f"),
+						*GetName(), RemainingSigned, PivotProgress, Speed);
+					ExitPivot(/*bSnapProgress=*/false);   // freeze the clip; the Turn state blends over to the footwork
+					bIsTurnThenGo        = true;
+					TurnThenGoElapsed    = 0.0f;
+					TurnThenGoStartAngle = RemainingSigned;
+					return;
+				}
+
 				UE_LOG(LogCatVentures, Log, TEXT("[%s] Pivot RELEASE -> rollout — remaining %.0f deg, progress %.2f, Speed %.0f"),
 					*GetName(), FMath::Abs(FRotator::NormalizeAxis(DesiredYaw - CurrentYaw)), PivotProgress, Speed);
 				ExitPivot(/*bSnapProgress=*/false);   // freeze the clip where it is — blend out from the real pose
@@ -1747,7 +1818,11 @@ void ACatBase::UpdateWeightyStart()
 		&& JumpPhase == ECatJumpPhase::None;
 
 	// Trigger edges, evaluated every frame so the last-frame trackers stay current.
-	const bool bFreshInputEdge  = bInputFresh && !bInputWasFreshLastFrame;
+	// A turn-then-go that just handed over counts as a fresh press: the key has been down
+	// for the whole turn, but THIS is the moment the cat starts moving.
+	const bool bFreshInputEdge  = (bInputFresh && !bInputWasFreshLastFrame)
+		|| (bTurnThenGoReleaseEdge && bInputFresh);
+	bTurnThenGoReleaseEdge = false;
 	const bool bSprintOnEdge    = bIsSprinting && !bWasSprintingLastFrame;
 	bInputWasFreshLastFrame = bInputFresh;
 	bWasSprintingLastFrame  = bIsSprinting;
@@ -1757,6 +1832,7 @@ void ACatBase::UpdateWeightyStart()
 		const bool bEligible = bEnableWeightyStarts
 			&& StartCooldownTimer <= 0.0f
 			&& !bIsPivoting && !bIsStopping && !bIsGrabbing
+			&& !bIsTurnThenGo                   // the on-the-spot turn comes first; its hand-over re-arms this edge
 			&& bGrounded
 			&& Speed <= StartCoilMaxSpeed
 			&& JumpAnticipationTimer <= 0.0f;   // a jump coil owns the moment
@@ -2058,15 +2134,99 @@ void ACatBase::Server_SetStartBurstAccel_Implementation(bool bApply)
 // camera continuously. Owner-only; proxies get bGoTurn + TurnRateAnim (replicated)
 // plus the replicated body rotation, and enter the Turn state via the else-branch
 // of UpdateAnimationStates.
+//
+// 2026-11-28 (feel audit): the paragraph above is now the OPT-IN mode
+// (bTurnInPlaceFollowsCamera). The default is FREE ORBIT: the camera circles a standing
+// cat without turning it, and this same machinery (rotation, footwork, RPCs) runs only
+// for a TURN-THEN-GO — a standing start pushed well away from the facing turns on the
+// spot toward the INPUT direction, with Move() holding the input back until it is round.
 
 void ACatBase::UpdateTurnInPlace()
 {
 	if (!IsLocallyControlled()) return;
 
 	const float DeltaTime  = DeltaTimeCached;
-	const float DesiredYaw = GetControlRotation().Yaw;
 	const float CurrentYaw = GetActorRotation().Yaw;
-	const float DeltaToCam = FRotator::NormalizeAxis(DesiredYaw - CurrentYaw);
+
+	// FREE ORBIT (default since 2026-11-28) or the June follow-the-camera mode — see the
+	// "Turn In Place" knobs in the header. In free orbit the camera circles a standing
+	// cat without turning it; the body turns only for a turn-then-go, toward the INPUT.
+	const bool bFollowCamera = bTurnInPlaceFollowsCamera;
+
+	// ── Turn-then-go: release bookkeeping ──────────────────────────────
+	// Move() ENGAGES the flag (ShouldTurnBeforeMoving); every RELEASE happens here,
+	// because this runs each tick whether or not an input event fired — Move() is not
+	// called at all once the keys are up, and returns early under a stagger / pivot /
+	// coil / traversal takeover.
+	const bool  bInputFresh  = PivotInputStaleTime < 0.15f;
+	const float InputYaw     = PivotLiveInputDir.Rotation().Yaw;
+	const float DeltaToInput = FRotator::NormalizeAxis(InputYaw - CurrentYaw);
+	if (bIsTurnThenGo)
+	{
+		TurnThenGoElapsed += DeltaTime;
+		// Failsafe: never hold the input hostage (a moving platform or a slope slide can
+		// keep the body from ever turning). Longest honest turn at this speed, plus a second.
+		const float MaxDuration = 180.0f / FMath::Max(TurnThenGoSpeedDegPerSec, 1.0f) + 1.0f;
+
+		const TCHAR* Reason = nullptr;
+		bool bHandOver = false;   // true = the cat goes on to move (re-arms the start edge)
+		if (bFollowCamera || !bEnableTurnThenGo)
+		{
+			Reason = TEXT("switched off");
+		}
+		else if (!bInputFresh)
+		{
+			Reason = TEXT("input released");
+		}
+		else if (FMath::Abs(DeltaToInput) <= TurnThenGoExitAngle)
+		{
+			Reason = TEXT("aligned");
+			bHandOver = true;
+		}
+		else if (MovementStage != ECatMovementStage::OnGround
+			|| JumpPhase != ECatJumpPhase::None || JumpAnticipationTimer > 0.0f)
+		{
+			Reason = TEXT("jump / left the ground");
+		}
+		else if (Speed > TurnThenGoMaxSpeed * 2.0f)
+		{
+			Reason = TEXT("pushed");
+		}
+		else if (bIsGrabbing || bIsPivoting || bIsStartCoiling)
+		{
+			Reason = TEXT("superseded");
+		}
+		else if (ImpactResponse && ImpactResponse->IsStaggerSuppressing())
+		{
+			Reason = TEXT("stagger");
+		}
+		else if (Traversal && (Traversal->IsMantling() || Traversal->IsWallAttached() || Traversal->IsWallTransferring()))
+		{
+			Reason = TEXT("traversal");
+		}
+		else if (TurnThenGoElapsed > MaxDuration)
+		{
+			Reason = TEXT("failsafe");
+			bHandOver = true;
+		}
+
+		if (Reason)
+		{
+			bIsTurnThenGo          = false;
+			bTurnThenGoReleaseEdge = bHandOver && bInputFresh;
+			// Footwork read-out: what the paws were stepping for against what the body turned at.
+			const float FootRate = FMath::Clamp(
+				TurnThenGoSpeedDegPerSec / FMath::Max(TurnFootworkAuthoredDegPerSec, 1.0f),
+				0.25f, FMath::Max(TurnFootworkMaxPlayRate, 0.25f));
+			UE_LOG(LogCatVentures, Log,
+				TEXT("[TurnGo] %s RELEASE (%s) | started %.0f deg off, %.0f deg left, %.2f s | footwork x%.2f steps for %.0f of %.0f deg/s"),
+				*GetName(), Reason, TurnThenGoStartAngle, DeltaToInput, TurnThenGoElapsed,
+				FootRate, FootRate * TurnFootworkAuthoredDegPerSec, TurnThenGoSpeedDegPerSec);
+		}
+	}
+
+	const float DesiredYaw    = bFollowCamera ? GetControlRotation().Yaw : InputYaw;
+	const float DeltaToTarget = FRotator::NormalizeAxis(DesiredYaw - CurrentYaw);
 
 	// Require the cat to have nearly stopped before engaging. Coming straight out of
 	// movement there is a window where SpeedType==Idle but the body is still sliding;
@@ -2074,7 +2234,9 @@ void ACatBase::UpdateTurnInPlace()
 	// Move->Turn edge) would stay stuck in Move and rotate with no footwork. Gating on
 	// near-zero speed lets Move->Idle finish first, so the following Idle->Turn shows
 	// the BS1_Cat_Turn footwork — and it reads naturally as "settle, then turn".
-	constexpr float TurnEngageMaxSpeed = 10.0f;   // cm/s
+	// (Free orbit uses the turn-then-go's own standing-start speed: the press that engaged
+	// it was judged against that number in Move(), so the body must be allowed to turn at it.)
+	const float TurnEngageMaxSpeed = bFollowCamera ? 10.0f : TurnThenGoMaxSpeed;   // cm/s
 	const bool bCanTurn = (SpeedType == ECatMoveType::Idle)
 		&& (MovementStage == ECatMovementStage::OnGround)
 		&& (Speed < TurnEngageMaxSpeed)
@@ -2088,11 +2250,18 @@ void ACatBase::UpdateTurnInPlace()
 	{
 		bIsTurningInPlace = false;
 	}
+	else if (!bFollowCamera)
+	{
+		// Free orbit: the body turns only for a turn-then-go. Its engage and exit angles
+		// live on that flag (Move() sets it, the block above releases it) — the camera
+		// alone never turns the standing cat.
+		bIsTurningInPlace = bIsTurnThenGo;
+	}
 	else if (bIsTurningInPlace)
 	{
-		if (FMath::Abs(DeltaToCam) <= DisengageAngle) bIsTurningInPlace = false;
+		if (FMath::Abs(DeltaToTarget) <= DisengageAngle) bIsTurningInPlace = false;
 	}
-	else if (FMath::Abs(DeltaToCam) >= TurnInPlaceThreshold)
+	else if (FMath::Abs(DeltaToTarget) >= TurnInPlaceThreshold)
 	{
 		bIsTurningInPlace = true;
 	}
@@ -2103,7 +2272,7 @@ void ACatBase::UpdateTurnInPlace()
 		// Rotate the capsule toward the camera by the shortest signed path, capped per
 		// frame. FixedTurn clamps the final step to the remaining angle, so the rotation
 		// eases out naturally as it lands on target — and it can never wrap the wrong way.
-		constexpr float TurnSpeedDegPerSec = 150.0f;
+		const float TurnSpeedDegPerSec = bFollowCamera ? 150.0f : TurnThenGoSpeedDegPerSec;
 		const float NewYaw       = FMath::FixedTurn(CurrentYaw, DesiredYaw, TurnSpeedDegPerSec * DeltaTime);
 		const float AppliedDelta = FRotator::NormalizeAxis(NewYaw - CurrentYaw);
 		SetActorRotation(FRotator(0.0f, NewYaw, 0.0f));
@@ -2127,7 +2296,9 @@ void ACatBase::UpdateTurnInPlace()
 	// frames — the soft turn-in-place ramp left the footwork near the idle pose for
 	// ~0.25 s while the body whipped (the "skating" in the 2026-07-18 sampler round:
 	// TurnRateAnim 0.08 at pivot entry, ~0.9 only a quarter-second later).
-	const float TurnRateInterpSpeed = bIsPivoting ? 30.0f : 10.0f;
+	// The turn-then-go takes the same fast attack (2026-11-29): its body is at full rate
+	// from the first frame, and at 10 the footwork was only ~half in after 0.06 s.
+	const float TurnRateInterpSpeed = (bIsPivoting || bIsTurnThenGo) ? 30.0f : 10.0f;
 	TurnRateAnim = FMath::FInterpTo(TurnRateAnim, TargetTurnRate, DeltaTime, TurnRateInterpSpeed);
 
 	// Replicate the turn to other machines via the existing RPC infra: proxies enter the
@@ -2156,6 +2327,54 @@ void ACatBase::UpdateTurnInPlace()
 		LastSentBodyYaw = BodyYaw;
 		if (!HasAuthority()) Server_SetTurnRate(TurnRateAnim, BodyYaw);
 	}
+}
+
+bool ACatBase::ShouldTurnBeforeMoving()
+{
+	// Already turning: keep holding the input back. UpdateTurnInPlace owns the release.
+	if (bIsTurnThenGo)
+	{
+		return true;
+	}
+
+	if (bTurnInPlaceFollowsCamera || !bEnableTurnThenGo)
+	{
+		return false;
+	}
+
+	// A standing start only. Read the CMC directly: this runs from the input event,
+	// BEFORE this frame's UpdateAnimationStates has refreshed Speed / MovementStage.
+	const UCharacterMovementComponent* CMC = GetCharacterMovement();
+	if (!CMC || !CMC->IsMovingOnGround())
+	{
+		return false;
+	}
+	if (JumpPhase != ECatJumpPhase::None || JumpAnticipationTimer > 0.0f)
+	{
+		return false;   // a jump (or its standstill coil) owns the moment
+	}
+	if (bIsGrabbing || bPivotRollout || bIsStartBursting)
+	{
+		return false;   // the carry tow / a rolling pivot exit / a launch already under way
+	}
+	if (GetVelocity().SizeSquared2D() > FMath::Square(TurnThenGoMaxSpeed))
+	{
+		return false;   // already moving: orient-to-movement and the pivot own moving turns
+	}
+
+	const float DeltaToInput = FRotator::NormalizeAxis(
+		PivotLiveInputDir.Rotation().Yaw - GetActorRotation().Yaw);
+	if (FMath::Abs(DeltaToInput) < TurnThenGoAngle)
+	{
+		return false;   // near enough to the facing: the ordinary start
+	}
+
+	bIsTurnThenGo        = true;
+	TurnThenGoElapsed    = 0.0f;
+	TurnThenGoStartAngle = DeltaToInput;
+	UE_LOG(LogCatVentures, Log, TEXT("[TurnGo] %s ENGAGE | input %.0f deg off the facing"),
+		*GetName(), DeltaToInput);
+	return true;
 }
 
 void ACatBase::BeginSwatTrace(USkeletalMeshComponent* MeshComp, FName SocketName)
@@ -2855,6 +3074,8 @@ void ACatBase::RestoreAllCMCOverrides()
 	// still set, which would leave exactly the override this function exists to clear.
 	bIsPivoting      = false;
 	bPivotRollout    = false;   // no CMC override of its own, but it redirects Move() — never strand it
+	bIsTurnThenGo    = false;   // same class as bPivotRollout: holds Move()'s input back
+	bTurnThenGoReleaseEdge = false;
 	bIsStopping      = false;
 	bIsStartCoiling  = false;
 	bIsStartBursting = false;
@@ -2986,11 +3207,45 @@ void ACatBase::UpdateAnimationStates()
 	if (IsLocallyControlled())
 	{
 		// (f2) AimYaw / AimPitch — only valid with a local controller
-		AimYaw = FRotator::NormalizeAxis(GetControlRotation().Yaw - GetActorRotation().Yaw);
-		AimYawClamped = FMath::Clamp(AimYaw, -90.0f, 90.0f);
+		const FRotator ControlRot = GetControlRotation();
+		AimYaw   = FRotator::NormalizeAxis(ControlRot.Yaw - GetActorRotation().Yaw);
+		AimPitch = FRotator::NormalizeAxis(ControlRot.Pitch);
 
-		AimPitch = FRotator::NormalizeAxis(GetControlRotation().Pitch);
-		AimPitchClamped = FMath::Clamp(AimPitch, -90.0f, 90.0f);
+		// Head-look target (the AnimX pack's two modes — see ECatHeadLook). AimYaw/AimPitch
+		// stay the raw camera-vs-body angles (the turn systems and the logs read them);
+		// the *Clamped pair is what the head is asked to do.
+		//   CameraDirection: look where the camera looks, through the FULL ±180 sweep the
+		//     aim clips bake (the old ±90 clamp left the head parked sideways once free
+		//     orbit let the camera travel past the shoulder).
+		//   AtCamera: look at the camera itself = the opposite direction, pitch mirrored.
+		const float AbsAimYaw = FMath::Abs(AimYaw);
+		if (HeadLookMode == ECatHeadLook::AtCamera)
+		{
+			AimYawClamped   = FRotator::NormalizeAxis(AimYaw + 180.0f);
+			AimPitchClamped = FMath::Clamp(-AimPitch, -90.0f, 90.0f);
+			// Pack: slow while the camera is behind (the head is fading in), quicker round the front.
+			HeadLookYawInterpSpeed = FMath::GetMappedRangeValueClamped(
+				FVector2D(0.0f, 120.0f), FVector2D(2.0f, 5.0f), AbsAimYaw);
+		}
+		else
+		{
+			AimYawClamped   = FMath::Clamp(AimYaw, -180.0f, 180.0f);
+			AimPitchClamped = FMath::Clamp(AimPitch, -90.0f, 90.0f);
+			// Pack: snappy for a small glance, slow for a look over the shoulder.
+			HeadLookYawInterpSpeed = FMath::GetMappedRangeValueClamped(
+				FVector2D(0.0f, 120.0f), FVector2D(10.0f, 2.0f), AbsAimYaw);
+		}
+
+		// Camera-idle clock for the head-look relax (HeadLookCameraIdleTime).
+		if (ControlRot.Equals(HeadLookLastControlRot, 0.01f))
+		{
+			HeadLookCameraIdleSeconds += DeltaTimeCached;
+		}
+		else
+		{
+			HeadLookCameraIdleSeconds = 0.0f;
+			HeadLookLastControlRot    = ControlRot;
+		}
 
 		// (f2b) Moving pivot — at speed, a hard sustained steer plants the cat and turns
 		// it with footwork (sets SpeedType=Turn + PivotTurnRateTarget). Runs BEFORE
@@ -3078,8 +3333,61 @@ void ACatBase::UpdateCosmeticInterpolation(float DeltaTime)
 	{
 		AlphaAim = 0.0f;
 	}
+
+	// Head-look mode rules (the AnimX pack's, decoded 2026-11-29 — see ECatHeadLook and
+	// the "Head Look" knobs). Owner-local: only this machine has the camera. Each rule
+	// only ever LOWERS the weight; the interp below turns every switch into a fade.
+	float YawInterpSpeed = 5.0f;
+	if (IsLocallyControlled())
+	{
+		YawInterpSpeed = HeadLookYawInterpSpeed;
+		const float AbsAimYaw = FMath::Abs(AimYaw);
+		switch (HeadLookMode)
+		{
+		case ECatHeadLook::Off:
+			AlphaAim = 0.0f;
+			break;
+
+		case ECatHeadLook::CameraDirection:
+			// Camera in front of the cat: the neutral head already faces it — and asking
+			// for 140°+ would park the head over the cat's own back.
+			if (AbsAimYaw > HeadLookFrontCutoffAngle)
+			{
+				AlphaAim = 0.0f;
+			}
+			// Zoomed far out the glance is unreadable and the pack drops it.
+			if (HeadLookMaxBoomLength > 0.0f && CameraBoom
+				&& CameraBoom->TargetArmLength > HeadLookMaxBoomLength)
+			{
+				AlphaAim = 0.0f;
+			}
+			break;
+
+		case ECatHeadLook::AtCamera:
+			// Camera directly behind: a cat cannot look straight back over itself.
+			// Standing only — a moving cat watches where it is going.
+			if (AbsAimYaw <= HeadLookBehindCutoffAngle || Speed > 10.0f)
+			{
+				AlphaAim = 0.0f;
+			}
+			break;
+		}
+
+		// The body is turning under the head (turn-then-go, pivot): mostly let it go.
+		if (bIsTurningInPlace || bIsPivoting)
+		{
+			AlphaAim *= HeadLookTurnScale;
+		}
+
+		// Nobody has moved the camera for a while: the head relaxes; it wakes with the camera.
+		if (HeadLookCameraIdleTime > 0.0f && HeadLookCameraIdleSeconds > HeadLookCameraIdleTime)
+		{
+			AlphaAim = 0.0f;
+		}
+	}
+
 	AlphaAimInterp = FMath::FInterpTo(AlphaAimInterp, AlphaAim, DeltaTime, 2.0f);
-	AimYawInterp = FMath::FInterpTo(AimYawInterp, AimYawClamped, DeltaTime, 5.0f);
+	AimYawInterp = FMath::FInterpTo(AimYawInterp, AimYawClamped, DeltaTime, YawInterpSpeed);
 	AimPitchInterp = FMath::FInterpTo(AimPitchInterp, AimPitchClamped, DeltaTime, 5.0f);
 
 	// BS1_Cat_Aim inputs (kit AnimBP wiring: the aim clips bake the yaw sweep into their
@@ -3197,13 +3505,25 @@ void ACatBase::UpdateCosmeticInterpolation(float DeltaTime)
 	}
 
 	// ── (C) PlayRate Interp ───────────────────────────────────────────
-	const float OutputYAbs = (GetCharacterMovement() && GetCharacterMovement()->MaxWalkSpeed > KINDA_SMALL_NUMBER)
-		? FMath::Clamp(Speed / GetCharacterMovement()->MaxWalkSpeed, 0.0f, 1.0f)
-		: 0.0f;
-
-	const float PlayRateInterpSpeed = FMath::GetMappedRangeValueClamped(
-		FVector2D(0.0f, 1.0f), FVector2D(5.0f, 0.5f), OutputYAbs);
-	PlayRateInterp = FMath::FInterpTo(PlayRateInterp, PlayRate, DeltaTime, PlayRateInterpSpeed);
+	// 2026-11-29 (feel audit, paw slide): PlayRate / PlayRateInterp were reserved and never
+	// written. They now carry the playback rate of the Turn state's BS1_Cat_Turn FOOTWORK
+	// (the ABP feeds PlayRateInterp to that blendspace player's PlayRate pin).
+	// Why: the footwork is authored for TurnFootworkAuthoredDegPerSec of body turn at full
+	// deflection (Turn-90 = 90 deg in its 1.0 s), played at 1x while the turn-then-go
+	// rotates the body at TurnThenGoSpeedDegPerSec — at 220 the planted paws were dragged
+	// ~130 deg/s. Both the clip's turn and the blend axis scale with TurnRateAnim, so the
+	// rate that matches is one constant: turn speed / authored speed, capped at
+	// TurnFootworkMaxPlayRate (past ~1.5x the stepping reads as frantic — the July pivot
+	// finding). Derived on EVERY machine from replicated flags + the knobs, so proxies
+	// agree with no new replication. The June follow-the-camera mode keeps its 1x.
+	PlayRate = 1.0f;
+	if (bGoTurn && !bGoPivot && !bTurnInPlaceFollowsCamera)
+	{
+		PlayRate = FMath::Clamp(
+			TurnThenGoSpeedDegPerSec / FMath::Max(TurnFootworkAuthoredDegPerSec, 1.0f),
+			0.25f, FMath::Max(TurnFootworkMaxPlayRate, 0.25f));
+	}
+	PlayRateInterp = FMath::FInterpTo(PlayRateInterp, PlayRate, DeltaTime, 15.0f);
 
 	// ── (D) Locomotion Lean ──────────────────────────────────────────
 	// Banked turn lean from the SIGNED ANGLE between where the cat is moving

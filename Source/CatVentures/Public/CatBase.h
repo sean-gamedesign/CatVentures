@@ -552,9 +552,107 @@ public:
 	TObjectPtr<UAnimMontage> SwatMontage;
 
 	// ── Turn-In-Place (procedural) ──────────────────────────────────────
-	/** AimYaw (deg) beyond which an idle cat rotates in place to face the camera. */
+	/** AimYaw (deg) beyond which an idle cat rotates in place to face the camera.
+	 *  Only used while bTurnInPlaceFollowsCamera is on (the pre-2026-11-28 behaviour). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Turn In Place", meta = (ClampMin = "10.0", ClampMax = "120.0"))
 	float TurnInPlaceThreshold = 50.0f;
+
+	/** OFF (default since the 2026-11-28 feel audit) = FREE ORBIT: the camera circles a
+	 *  standing cat without turning it; only a move input turns the body (turn-then-go
+	 *  below). ON = the June 2026 behaviour: an idle cat rotates in place to keep facing
+	 *  the camera past TurnInPlaceThreshold. Kept as a switch for A/B in PIE. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Turn In Place")
+	bool bTurnInPlaceFollowsCamera = false;
+
+	/** Free orbit — "turn, then go": pushing a direction from a standstill while the cat
+	 *  faces well away from it turns the body on the spot (the same BS1_Cat_Turn footwork
+	 *  and turn RPCs as turn-in-place) and holds the movement input until it has come
+	 *  round. OFF = the cat simply accelerates along the input while orient-to-movement
+	 *  swings the body (the sideways slide this exists to remove). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Turn In Place")
+	bool bEnableTurnThenGo = true;
+
+	/** Angle (deg) between the facing and the pushed direction at or above which a
+	 *  standing start turns on the spot first. Below it the start is the ordinary one. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Turn In Place", meta = (ClampMin = "30.0", ClampMax = "180.0"))
+	float TurnThenGoAngle = 80.0f;
+
+	/** The on-the-spot turn hands over to normal movement once the body is within this
+	 *  angle (deg) of the pushed direction; orient-to-movement finishes the rest. Smaller
+	 *  = straighter launch but a longer wait before the cat moves. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Turn In Place", meta = (ClampMin = "5.0", ClampMax = "90.0"))
+	float TurnThenGoExitAngle = 30.0f;
+
+	/** Body rotation speed (deg/s) of the turn-then-go. The wait before moving is
+	 *  (start angle − exit angle) / this: a full 180 at the defaults is ~0.68 s. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Turn In Place", meta = (ClampMin = "60.0", ClampMax = "720.0"))
+	float TurnThenGoSpeedDegPerSec = 220.0f;
+
+	/** Body turn (deg/s) the BS1_Cat_Turn footwork is animated for at full deflection —
+	 *  the Turn-90 clips cover 90 deg in their 1.0 s. The footwork plays at
+	 *  TurnThenGoSpeedDegPerSec / this, so the paws step at the rate the body turns. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Turn In Place", meta = (ClampMin = "10.0", ClampMax = "360.0"))
+	float TurnFootworkAuthoredDegPerSec = 90.0f;
+
+	/** Cap on that footwork playback rate. Below the cap the paws match the turn exactly;
+	 *  above it the leftover is slide: (turn speed − cap × authored) deg/s. Raise it and
+	 *  the stepping gets frantic (July's pivot round: 2.4x read as tippy-tap, ~1.45x fine);
+	 *  lower TurnThenGoSpeedDegPerSec instead and the cat waits longer before it moves. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Turn In Place", meta = (ClampMin = "0.25", ClampMax = "4.0"))
+	float TurnFootworkMaxPlayRate = 1.5f;
+
+	// ── Camera zoom (mouse wheel) ───────────────────────────────────────
+	// Local-only and cosmetic: the wheel moves a target boom length and the boom eases
+	// toward it. The starting length is whatever the boom is authored at (BeginPlay).
+
+	/** Shortest / longest boom length (cm) the wheel can reach. PrimeCatBase authors the
+	 *  boom at 150, so these leave room both ways (the AnimX pack: 150 default, 105–500). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera|Zoom", meta = (ClampMin = "50.0"))
+	float CameraZoomMin = 100.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera|Zoom", meta = (ClampMin = "50.0"))
+	float CameraZoomMax = 500.0f;
+
+	/** Boom length change (cm) per wheel notch. 20 since 2026-11-29 (Sean: 50 was too coarse). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera|Zoom", meta = (ClampMin = "1.0"))
+	float CameraZoomStep = 20.0f;
+
+	/** How fast the boom eases to the wheel's target (FInterpTo speed). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera|Zoom", meta = (ClampMin = "0.1"))
+	float CameraZoomInterpSpeed = 8.0f;
+
+	// ── Head look (the aim additive) ────────────────────────────────────
+	// The AnimX pack's two head modes, rules decoded from CharBP_Base's "Aim" graph
+	// (2026-11-29). Cosmetic, locally controlled cat only — proxies hold a neutral head.
+
+	/** Which pack mode the head-look runs in. Live-switchable in PIE to compare.
+	 *  AtCamera since 2026-11-29 (Sean's pick; the pack's own default is CameraDirection). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Head Look")
+	ECatHeadLook HeadLookMode = ECatHeadLook::AtCamera;
+
+	/** CameraDirection: beyond this camera-vs-body angle (deg) the head-look fades out —
+	 *  the camera is in front of the cat, and a neutral head already faces it. (Pack: 140.) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Head Look", meta = (ClampMin = "0.0", ClampMax = "180.0"))
+	float HeadLookFrontCutoffAngle = 140.0f;
+
+	/** AtCamera: within this angle (deg) of directly behind the cat the head-look fades
+	 *  out — a cat cannot look straight back over itself. (Pack: 30.) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Head Look", meta = (ClampMin = "0.0", ClampMax = "180.0"))
+	float HeadLookBehindCutoffAngle = 30.0f;
+
+	/** Seconds without any camera movement after which the head relaxes to neutral;
+	 *  moving the camera brings it back. 0 = never relax. (Pack: 5.) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Head Look", meta = (ClampMin = "0.0"))
+	float HeadLookCameraIdleTime = 5.0f;
+
+	/** CameraDirection: head-look off while the boom is longer than this (cm) — zoomed
+	 *  far out. 0 = no limit. (Pack: 400.) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Head Look", meta = (ClampMin = "0.0"))
+	float HeadLookMaxBoomLength = 400.0f;
+
+	/** Head-look weight multiplier while the body is turning on the spot or pivoting. (Pack: 0.3.) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Head Look", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float HeadLookTurnScale = 0.3f;
 
 	// ── Interaction ─────────────────────────────────────────────────────
 
@@ -850,6 +948,19 @@ protected:
 	float CamBaseSocketOffsetZ = 0.0f;
 	float CameraBaseFOV = 90.0f;
 
+	/** Mouse-wheel zoom target for the boom length (cm). 0 until BeginPlay captures the
+	 *  authored length; the tick eases CameraBoom->TargetArmLength toward it. */
+	float CameraZoomTarget = 0.0f;
+
+	/** Head look: seconds since the control rotation last changed, and the rotation it is
+	 *  compared against (local owner only). Drives the HeadLookCameraIdleTime relax. */
+	float HeadLookCameraIdleSeconds = 0.0f;
+	FRotator HeadLookLastControlRot = FRotator::ZeroRotator;
+
+	/** Head look: interp speed for AimYawInterp this frame — the pack scales it with the
+	 *  camera-vs-body angle (set where AimYaw is computed, read by the cosmetic interp). */
+	float HeadLookYawInterpSpeed = 5.0f;
+
 	/** Peak ground speed since the cat last stopped — drives the stop-settle kick scale. */
 	float CamPeakSpeedSinceStop = 0.0f;
 
@@ -894,6 +1005,10 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputAction> SprintAction;
 
+	/** Camera zoom (Axis1D — the mouse wheel). Optional: unbound if left empty. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> ZoomAction;
+
 	// ── Input Handlers ──────────────────────────────────────────────────
 
 	/** Camera-relative movement: input is projected onto the camera's yaw plane;
@@ -904,12 +1019,23 @@ protected:
 	/** Processes IA_Look (Axis2D) — applies yaw/pitch to the controller rotation. */
 	void Look(const FInputActionValue& Value);
 
+	/** Processes IA_Zoom (Axis1D, mouse wheel) — moves the boom-length target. */
+	void Zoom(const FInputActionValue& Value);
+
 	/** Fires on IA_Swat Started — local prediction + Server RPC. */
 	void TriggerSwat();
 
 	// ── Turn-In-Place ───────────────────────────────────────────────────
-	/** When idle, procedurally rotates the body toward the camera and drives the BS1_Cat_Turn footwork. */
+	/** Procedurally rotates a standing cat's body and drives the BS1_Cat_Turn footwork.
+	 *  Free orbit (default): toward the pushed direction while a turn-then-go is engaged.
+	 *  bTurnInPlaceFollowsCamera: toward the camera whenever idle (the June behaviour). */
 	void UpdateTurnInPlace();
+
+	/** Turn-then-go gate, called from Move() after the other suppressions: true while the
+	 *  movement input must be held back because the cat is turning on the spot toward it.
+	 *  ENGAGES the turn here (Move() sees a press on its first frame, before any input has
+	 *  reached the CMC); UpdateTurnInPlace owns every release. */
+	bool ShouldTurnBeforeMoving();
 
 	// ── Moving Pivot (M2 part 2) ────────────────────────────────────────
 	/** At speed, detects a hard sustained steer and runs the plant-and-turn. Local owner only;
@@ -1251,13 +1377,15 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Animation|Cosmetic")
 	float Speed = 0.0f;
 
-	/** Source for PlayRateInterp. NOTE: currently never written (always 0) — the
-	 *  ABP consumes PlayRateInterp, so populate this if anim play-rate scaling is wanted. */
+	/** Playback rate of the Turn state's BS1_Cat_Turn footwork (target / smoothed). Since
+	 *  2026-11-29 the ABP feeds PlayRateInterp to that blendspace player's PlayRate pin;
+	 *  1.0 outside a turn. Never let it reach 0 — that freezes the footwork. (Before that
+	 *  date both were reserved and always 0.) See UpdateCosmeticInterpolation (C). */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Animation|Cosmetic")
-	float PlayRate = 0.0f;
+	float PlayRate = 1.0f;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Animation|Cosmetic")
-	float PlayRateInterp = 0.0f;
+	float PlayRateInterp = 1.0f;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Animation|Cosmetic")
 	float AlphaPlayBreath = 0.0f;
@@ -1823,6 +1951,26 @@ private:
 
 	/** True while a procedural turn-in-place is engaged (hysteresis flag; see UpdateTurnInPlace). */
 	bool bIsTurningInPlace = false;
+
+	/** Turn-then-go (free orbit, local owner only): true from the press that engaged it
+	 *  until UpdateTurnInPlace releases it. Owns no CMC override, but Move() holds the
+	 *  input back while it is set — RestoreAllCMCOverrides clears it (the bPivotRollout rule). */
+	bool bIsTurnThenGo = false;
+
+	/** One-tick pulse: the turn-then-go just handed over with the input still held.
+	 *  UpdateWeightyStart reads it as a fresh-input edge, so the sprint coil/burst and
+	 *  the M4 input ramp fire at the moment the cat actually starts moving. */
+	bool bTurnThenGoReleaseEdge = false;
+
+	/** Ground speed (cm/s) at or below which a press counts as a standing start for the
+	 *  turn-then-go. Above it the moving-turn systems (orient-to-movement, pivot) own it. */
+	static constexpr float TurnThenGoMaxSpeed = 30.0f;
+
+	/** Seconds the current turn-then-go has run (failsafe + the log line). */
+	float TurnThenGoElapsed = 0.0f;
+
+	/** Signed angle (deg) between facing and input when the turn-then-go engaged (log only). */
+	float TurnThenGoStartAngle = 0.0f;
 
 	// ── Moving Pivot State (local owner only) ──────────────────────────
 
