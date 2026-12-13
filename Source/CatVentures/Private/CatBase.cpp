@@ -1319,7 +1319,11 @@ void ACatBase::UpdateMovingPivot()
 		// steer itself brakes the cat, so re-checking it every frame voided the trigger
 		// right as the angle peaked (2026-07-18 diag round). Once armed, only a
 		// near-stop cancels.
-		constexpr float PivotKeepArmedMinSpeed = 100.0f;   // cm/s
+		// Relative to PivotMinSpeed (2026-11-29 speed + jump test; was the constant 100 cm/s,
+		// = 240 x 100/240 at the 2026-07 values). The sustain window bleeds speed to ~40% of
+		// the gait speed, so at a 240 trot the fixed 100 floor cancelled about half of the
+		// trot reversals (one fired at 103, one bled to 97 and fell through to turn-then-go).
+		const float PivotKeepArmedMinSpeed = PivotMinSpeed * (100.0f / 240.0f);   // cm/s
 		const float RequiredSpeed = (PivotSustainTimer > 0.0f) ? PivotKeepArmedMinSpeed : PivotMinSpeed;
 
 		const bool bEligible = bEnableMovingPivot
@@ -3417,7 +3421,13 @@ void ACatBase::UpdateCosmeticInterpolation(float DeltaTime)
 				JumpRiseStartZ = GetActorLocation().Z;   // kept for the per-jump rise log
 				bJumpRiseTracking = true;
 			}
-			constexpr float ExpectedRiseTime = 0.53f;    // measured full-hold launch duration
+			// Full-hold launch duration, derived from the jump knobs (2026-11-29 speed + jump
+			// test; was the measured constant 0.53 — 0.18 + 700 / (980 x 2.0) = 0.537 at the
+			// 2026-06 values) so a retimed jump keeps the clip spread over its real rise.
+			const float RisingGravity = FMath::Max(
+				FMath::Abs(GetWorld() ? GetWorld()->GetGravityZ() : -980.0f) * GravityScaleRising, 1.0f);
+			const float ExpectedRiseTime = FMath::Max(
+				JumpMaxHoldTimeTuning + JumpLaunchVelocity / RisingGravity, 0.05f);
 			JumpRiseProgress = CoilShare
 				+ (1.0f - CoilShare) * FMath::Clamp(JumpAirTime / ExpectedRiseTime, 0.0f, 1.0f);
 		}
@@ -4120,8 +4130,11 @@ void ACatBase::UpdateFootIK(float DeltaTime)
 	// bypassed at trot/sprint. Ground conform at gait speeds is carried by the
 	// whole-body slope pitch + mesh conform (coarse layers), as the kit intended.
 	// Speed-driven, not phase-driven — per-paw swing fades stay banned (slope trap).
-	constexpr float FootIKFadeStartSpeed = 300.0f;
-	constexpr float FootIKFadeEndSpeed   = 380.0f;
+	// 2026-11-29 (speed + jump test): the band is now RELATIVE to the default gait's cruise
+	// speed — 0.75x → 0.95x of MovementMaxWalkSpeed, which is the 300 → 380 above at the
+	// 400 trot — so the fade still finishes just below the cruise if that speed changes.
+	const float FootIKFadeStartSpeed = MovementMaxWalkSpeed * 0.75f;
+	const float FootIKFadeEndSpeed   = MovementMaxWalkSpeed * 0.95f;
 	const bool bTurningFootwork = (SpeedType == ECatMoveType::Turn);
 	const float TargetAlpha = (bEnableFootIK && bIsOnGround && !bTurningFootwork)
 		? FMath::GetMappedRangeValueClamped(
@@ -4540,7 +4553,10 @@ void ACatBase::OnJumpInputPressed()
 	// JumpAnticipationDuration before the physics launch. Running jumps stay instant —
 	// an input delay at speed would hurt platforming. The buffered retry below is gated
 	// on the timer, so nothing else fires the jump early.
-	if (JumpAnticipationDuration > 0.0f && bIsOnGround && Speed <= 200.0f && CanJump())
+	// "Near-stationary" = at or below half the default gait's cruise speed (200 at the 400
+	// trot; relative since the 2026-11-29 speed test so it follows that speed).
+	if (JumpAnticipationDuration > 0.0f && bIsOnGround
+		&& Speed <= MovementMaxWalkSpeed * 0.5f && CanJump())
 	{
 		JumpAnticipationTimer = JumpAnticipationDuration;
 		return;
@@ -4630,7 +4646,9 @@ void ACatBase::Landed(const FHitResult& Hit)
 	// carries the weight instead). Skipped after a mantle (see above).
 	if (bEnableLandCushion && !bPostMantleLanding)
 	{
-		const float MoveScale = (Speed > 150.0f) ? 0.4f : 1.0f;
+		// "Moving" = above 0.375x the default gait's cruise speed (150 at the 400 trot;
+		// relative since the 2026-11-29 speed test).
+		const float MoveScale = (Speed > MovementMaxWalkSpeed * 0.375f) ? 0.4f : 1.0f;
 		const float DipTarget = FMath::Min(ImpactZ * LandCushionDipPerImpact, LandCushionMaxDip) * MoveScale;
 		// -= not =, so a same-frame pivot-plant / stop-plant / start-coil kick composes
 		// instead of being discarded (BB-18) — every other kick site already does this,
