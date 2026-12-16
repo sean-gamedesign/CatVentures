@@ -1,0 +1,298 @@
+{
+  "units": "Unreal cm at the kit's native world scale (below); the Blender file is metres",
+  "world_scale": 1.5,
+  "authoring_scale": 2.0,
+  "module": {
+    "w": 112.5,
+    "h": 97.5,
+    "depth": 105.0,
+    "plinth_h": 22.5,
+    "cap_h": 7.5,
+    "interior_floor": 7.5,
+    "tray_lip": 4.5,
+    "wall": 4.5
+  },
+  "axes": "Blender: X right, front faces -Y, Z up. Unreal import flips Y: the front faces +Y there.",
+  "sockets_from_module_origin": {
+    "door_hinge": [
+      50.025,
+      -106.8,
+      8.025
+    ],
+    "bed": [
+      -14.25,
+      -33.75,
+      7.5
+    ],
+    "bowl": [
+      36.0,
+      -78.0,
+      7.5
+    ]
+  },
+  "door": {
+    "w": 96.45,
+    "h": 81.45,
+    "thickness": 3.75,
+    "open_is": "positive rotation about +Z in Blender",
+    "closed": "a door placed closed uses SM_Pound_Kennel_Door_Closed (the leaf + an unseen plug behind the bars); an open or moving door uses SM_Pound_Kennel_Door"
+  },
+  "opening": {
+    "w": 88.5,
+    "h": 73.5,
+    "sill_above_module_base": 12.0
+  },
+  "junction": {
+    "where": "every seam between two columns: full piece between tiers, half piece on the plinth, half piece turned 180 degrees about the depth axis under the cap",
+    "origin": "the junction line at the back plane"
+  },
+  "figure_height": 262.5,
+  "assets": {
+    "SM_Pound_Kennel_Shell": {
+      "key": "shell",
+      "tris": 1972,
+      "materials": [
+        "MI_Pound_WarmWhite",
+        "MI_Pound_LightGrey",
+        "MI_Pound_Steel",
+        "MI_Pound_Charcoal"
+      ],
+      "collision_boxes": [
+        [
+          -56.25,
+          56.25,
+          -105.0,
+          0.0,
+          0.0,
+          7.5
+        ],
+        [
+          -56.25,
+          56.25,
+          -105.0,
+          -96.0,
+          0.0,
+          12.0
+        ],
+        [
+          -56.25,
+          56.25,
+          -105.0,
+          0.0,
+          93.0,
+          97.5
+        ],
+        [
+          -56.25,
+          56.25,
+          -105.0,
+          -96.0,
+          85.5,
+          97.5
+        ],
+        [
+          -56.25,
+          -51.75,
+          -105.0,
+          0.0,
+          0.0,
+          97.5
+        ],
+        [
+          51.75,
+          56.25,
+          -105.0,
+          0.0,
+          0.0,
+          97.5
+        ],
+        [
+          -56.25,
+          -44.25,
+          -105.0,
+          -96.0,
+          0.0,
+          97.5
+        ],
+        [
+          44.25,
+          56.25,
+          -105.0,
+          -96.0,
+          0.0,
+          97.5
+        ],
+        [
+          -56.25,
+          56.25,
+          -4.5,
+          0.0,
+          0.0,
+          97.5
+        ]
+      ]
+    },
+    "SM_Pound_Kennel_Door": {
+      "key": "door",
+      "tris": 2440,
+      "materials": [
+        "MI_Pound_Charcoal",
+        "MI_Pound_Steel"
+      ],
+      "collision_boxes": [
+        [
+          -98.25,
+          -1.8,
+          0.45,
+          4.2,
+          0.0,
+          81.45
+        ]
+      ]
+    },
+    "SM_Pound_Kennel_Door_Closed": {
+      "key": "door_closed",
+      "tris": 2440,
+      "materials": [
+        "MI_Pound_Charcoal",
+        "MI_Pound_Steel"
+      ],
+      "collision_boxes": [
+        [
+          -98.25,
+          -1.8,
+          0.45,
+          4.2,
+          0.0,
+          81.45
+        ],
+        [
+          -101.775,
+          1.725,
+          4.2,
+          102.3,
+          -0.525,
+          84.975
+        ]
+      ]
+    },
+    "SM_Pound_Kennel_Plinth_1": {
+      "key": "plinth1",
+      "tris": 80,
+      "materials": [
+        "MI_Pound_DarkGrey"
+      ],
+      "collision_boxes": [
+        [
+          -56.25,
+          56.25,
+          -106.5,
+          0.0,
+          0.0,
+          22.5
+        ]
+      ]
+    },
+    "SM_Pound_Kennel_Plinth_2": {
+      "key": "plinth2",
+      "tris": 80,
+      "materials": [
+        "MI_Pound_DarkGrey"
+      ],
+      "collision_boxes": [
+        [
+          -112.5,
+          112.5,
+          -106.5,
+          0.0,
+          0.0,
+          22.5
+        ]
+      ]
+    },
+    "SM_Pound_Kennel_Cap_1": {
+      "key": "cap1",
+      "tris": 188,
+      "materials": [
+        "MI_Pound_WarmWhite"
+      ],
+      "collision_boxes": [
+        [
+          -58.5,
+          58.5,
+          -108.0,
+          0.0,
+          0.0,
+          7.5
+        ]
+      ]
+    },
+    "SM_Pound_Kennel_Cap_2": {
+      "key": "cap2",
+      "tris": 188,
+      "materials": [
+        "MI_Pound_WarmWhite"
+      ],
+      "collision_boxes": [
+        [
+          -114.75,
+          114.75,
+          -108.0,
+          0.0,
+          0.0,
+          7.5
+        ]
+      ]
+    },
+    "SM_Pound_Kennel_Junction": {
+      "key": "junction",
+      "tris": 44,
+      "materials": [
+        "MI_Pound_WarmWhite"
+      ],
+      "collision_boxes": []
+    },
+    "SM_Pound_Kennel_Junction_Half": {
+      "key": "junction_half",
+      "tris": 32,
+      "materials": [
+        "MI_Pound_WarmWhite"
+      ],
+      "collision_boxes": []
+    },
+    "SM_Pound_Bed_A": {
+      "key": "bed",
+      "tris": 634,
+      "materials": [
+        "MI_Pound_Fabric"
+      ],
+      "collision_boxes": [
+        [
+          -23.55,
+          23.55,
+          -24.0,
+          14.25,
+          0.0,
+          6.0
+        ]
+      ]
+    },
+    "SM_Pound_Bowl_A": {
+      "key": "bowl",
+      "tris": 480,
+      "materials": [
+        "MI_Pound_BowlSteel"
+      ],
+      "collision_boxes": []
+    },
+    "SM_Pound_ScaleFigure": {
+      "key": "figure",
+      "tris": 912,
+      "materials": [
+        "MI_Pound_DarkGrey"
+      ],
+      "collision_boxes": []
+    }
+  },
+  "dressed_kennel_tris": 5526
+}
