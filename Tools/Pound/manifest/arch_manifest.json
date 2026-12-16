@@ -1,0 +1,257 @@
+{
+  "units": "Unreal cm, native: these pieces are space, sized by the cat, and do not follow the kit's world scale",
+  "grid": {
+    "plan": 225.0,
+    "tier": 225.0,
+    "wall_thickness": 30.0,
+    "room_height": 450.0,
+    "column": 45.0,
+    "dado_rail_top": 127.5,
+    "door_clear": [
+      135.0,
+      307.5
+    ],
+    "beam": [
+      36.0,
+      40.0
+    ]
+  },
+  "axes": "Blender: X right, Y back, Z up. Unreal import flips Y; every piece here is the same on both faces.",
+  "origins": {
+    "wall / wall_door / window / wall_upper": "centre of the grid line, at the foot of the tier",
+    "column": "the grid node, at the floor",
+    "beam": "centre of its TOP face (hangs below a tier line)",
+    "floor": "centre, tile tops at z = 0",
+    "ceiling": "centre, visible underside at z = 0",
+    "light": "centre, on the ceiling plane"
+  },
+  "assets": {
+    "SM_Pound_Wall_225": {
+      "key": "wall",
+      "tris": 100,
+      "materials": [
+        "MI_Pound_Plaster",
+        "MI_Pound_Dado",
+        "MI_Pound_Trim"
+      ],
+      "collision_boxes": [
+        [
+          -112.5,
+          112.5,
+          -15.0,
+          15.0,
+          0.0,
+          450.0
+        ]
+      ]
+    },
+    "SM_Pound_Wall_Low_225": {
+      "key": "wall_low",
+      "tris": 100,
+      "materials": [
+        "MI_Pound_Plaster",
+        "MI_Pound_Dado",
+        "MI_Pound_Trim"
+      ],
+      "collision_boxes": [
+        [
+          -112.5,
+          112.5,
+          -15.0,
+          15.0,
+          0.0,
+          225.0
+        ]
+      ]
+    },
+    "SM_Pound_Wall_Upper_225": {
+      "key": "wall_upper",
+      "tris": 12,
+      "materials": [
+        "MI_Pound_Plaster"
+      ],
+      "collision_boxes": [
+        [
+          -112.5,
+          112.5,
+          -15.0,
+          15.0,
+          0.0,
+          225.0
+        ]
+      ]
+    },
+    "SM_Pound_Wall_Door_225": {
+      "key": "wall_door",
+      "tris": 1184,
+      "materials": [
+        "MI_Pound_Plaster",
+        "MI_Pound_Dado",
+        "MI_Pound_Trim"
+      ],
+      "collision_boxes": [
+        [
+          -112.5,
+          -67.5,
+          -15.0,
+          15.0,
+          0.0,
+          450.0
+        ],
+        [
+          67.5,
+          112.5,
+          -15.0,
+          15.0,
+          0.0,
+          450.0
+        ],
+        [
+          -67.5,
+          67.5,
+          -15.0,
+          15.0,
+          307.5,
+          450.0
+        ]
+      ]
+    },
+    "SM_Pound_Window_225": {
+      "key": "window",
+      "tris": 744,
+      "materials": [
+        "MI_Pound_Plaster",
+        "MI_Pound_Concrete",
+        "MI_Pound_Charcoal",
+        "MI_Pound_Glass"
+      ],
+      "collision_boxes": [
+        [
+          -112.5,
+          112.5,
+          -15.0,
+          15.0,
+          0.0,
+          225.0
+        ]
+      ]
+    },
+    "SM_Pound_Column_450": {
+      "key": "column",
+      "tris": 620,
+      "materials": [
+        "MI_Pound_Plaster",
+        "MI_Pound_Dado",
+        "MI_Pound_Trim"
+      ],
+      "collision_boxes": [
+        [
+          -22.5,
+          22.5,
+          -22.5,
+          22.5,
+          0.0,
+          450.0
+        ]
+      ]
+    },
+    "SM_Pound_Column_Upper_225": {
+      "key": "column_upper",
+      "tris": 92,
+      "materials": [
+        "MI_Pound_Plaster"
+      ],
+      "collision_boxes": [
+        [
+          -22.5,
+          22.5,
+          -22.5,
+          22.5,
+          0.0,
+          225.0
+        ]
+      ]
+    },
+    "SM_Pound_Beam_225": {
+      "key": "beam",
+      "tris": 52,
+      "materials": [
+        "MI_Pound_Concrete"
+      ],
+      "collision_boxes": [
+        [
+          -112.5,
+          112.5,
+          -18.0,
+          18.0,
+          -40.0,
+          0.0
+        ]
+      ]
+    },
+    "SM_Pound_Floor_225": {
+      "key": "floor",
+      "tris": 204,
+      "materials": [
+        "MI_Pound_FloorTile",
+        "MI_Pound_Grout"
+      ],
+      "collision_boxes": [
+        [
+          -112.5,
+          112.5,
+          -112.5,
+          112.5,
+          -12.0,
+          0.0
+        ]
+      ]
+    },
+    "SM_Pound_Floor_Drain_225": {
+      "key": "floor_drain",
+      "tris": 1152,
+      "materials": [
+        "MI_Pound_FloorTile",
+        "MI_Pound_Grout",
+        "MI_Pound_Steel",
+        "MI_Pound_DarkGrey"
+      ],
+      "collision_boxes": [
+        [
+          -112.5,
+          112.5,
+          -112.5,
+          112.5,
+          -12.0,
+          0.0
+        ]
+      ]
+    },
+    "SM_Pound_Ceiling_225": {
+      "key": "ceiling",
+      "tris": 12,
+      "materials": [
+        "MI_Pound_Ceiling"
+      ],
+      "collision_boxes": [
+        [
+          -112.5,
+          112.5,
+          -112.5,
+          112.5,
+          0.0,
+          8.0
+        ]
+      ]
+    },
+    "SM_Pound_CeilingLight_A": {
+      "key": "light",
+      "tris": 120,
+      "materials": [
+        "MI_Pound_Charcoal",
+        "MI_Pound_Lamp"
+      ],
+      "collision_boxes": []
+    }
+  }
+}
