@@ -1,0 +1,327 @@
+{
+  "units": "Unreal cm, native: these pieces hang on the grid and do not follow the kit's world scale",
+  "axes": "Blender: X right, front at -Y, Z up. Unreal import flips Y, so a piece's front is +Y in mesh space.",
+  "duct": {
+    "radius": 45.0,
+    "elbow_radius": 112.5,
+    "walk_half": 24.0
+  },
+  "hatch": {
+    "opening": [
+      112.5,
+      75.0
+    ],
+    "sill": 50.0,
+    "hinge_blender": [
+      0.0,
+      -21.2,
+      48.0
+    ],
+    "leaf": [
+      120.5,
+      93.0
+    ],
+    "leaf_front": -2.6,
+    "leaf_back": 1.9
+  },
+  "hanger": {
+    "rod_length": 100.0,
+    "clamp_top": 54.5,
+    "plate_drop": 1.4
+  },
+  "bracket": {
+    "arm": 170.0
+  },
+  "pipe": {
+    "radius": 4.5,
+    "elbow_leg": 13.0,
+    "off_wall": 16.0
+  },
+  "origins": {
+    "duct / duct_half / pipe / pipe_half": "centre, axis X; the sleeve or coupling is at +X",
+    "duct_elbow": "centre of curvature; centreline from (R, 0) heading +Y to (0, R) heading -X (Blender)",
+    "duct_collar / pipe_flange": "on the wall face; the duct or pipe leaves along +X",
+    "duct_clamp": "the duct's centre, axis X",
+    "rod": "its top; hangs 100 down, stretched in Z",
+    "rod_plate": "on the ceiling plane",
+    "bracket": "on the wall face at the arm's top; the arm runs to the front",
+    "pipe_clip": "on the wall face; holds a pipe along X",
+    "wall_hatch": "as a wall tier; the hinge is on its front",
+    "hatch_grille": "its hinge axis (X); closed it stands up, dropped it is rolled past 90 degrees",
+    "grille_wall": "its centre on the wall face",
+    "pipe_elbow": "the corner; legs down (-Z) and along +X"
+  },
+  "assets": {
+    "SM_Pound_Duct_225": {
+      "key": "duct",
+      "tris": 1188,
+      "materials": [
+        "MI_Pound_Steel",
+        "MI_Pound_Trim"
+      ],
+      "collision_boxes": [
+        [
+          -112.5,
+          112.5,
+          -24.0,
+          24.0,
+          -45.0,
+          45.0
+        ]
+      ]
+    },
+    "SM_Pound_Duct_112": {
+      "key": "duct_half",
+      "tris": 804,
+      "materials": [
+        "MI_Pound_Steel",
+        "MI_Pound_Trim"
+      ],
+      "collision_boxes": [
+        [
+          -56.25,
+          56.25,
+          -24.0,
+          24.0,
+          -45.0,
+          45.0
+        ]
+      ]
+    },
+    "SM_Pound_Duct_Elbow": {
+      "key": "duct_elbow",
+      "tris": 1244,
+      "materials": [
+        "MI_Pound_Steel",
+        "MI_Pound_Trim"
+      ],
+      "collision_boxes": [
+        [
+          84.16850169212108,
+          136.5,
+          0.0,
+          42.18081973218032,
+          -45.0,
+          45.0
+        ],
+        [
+          71.59800400218285,
+          129.81921447428846,
+          27.348004002182844,
+          80.23268693792258,
+          -45.0,
+          45.0
+        ],
+        [
+          52.01899482788387,
+          110.43081973218032,
+          52.01899482788387,
+          110.43081973218032,
+          -45.0,
+          45.0
+        ],
+        [
+          27.34800400218285,
+          80.23268693792258,
+          71.59800400218285,
+          129.81921447428846,
+          -45.0,
+          45.0
+        ],
+        [
+          5.419062086227038e-15,
+          42.180819732180325,
+          84.16850169212108,
+          136.5,
+          -45.0,
+          45.0
+        ]
+      ]
+    },
+    "SM_Pound_Duct_Collar": {
+      "key": "duct_collar",
+      "tris": 588,
+      "materials": [
+        "MI_Pound_Trim",
+        "MI_Pound_Steel"
+      ],
+      "collision_boxes": []
+    },
+    "SM_Pound_Duct_Clamp": {
+      "key": "duct_clamp",
+      "tris": 548,
+      "materials": [
+        "MI_Pound_Trim",
+        "MI_Pound_Steel"
+      ],
+      "collision_boxes": []
+    },
+    "SM_Pound_HangerRod": {
+      "key": "rod",
+      "tris": 44,
+      "materials": [
+        "MI_Pound_Steel"
+      ],
+      "collision_boxes": []
+    },
+    "SM_Pound_Hanger_Plate": {
+      "key": "rod_plate",
+      "tris": 208,
+      "materials": [
+        "MI_Pound_Trim",
+        "MI_Pound_Steel"
+      ],
+      "collision_boxes": []
+    },
+    "SM_Pound_Bracket_Wall": {
+      "key": "bracket",
+      "tris": 432,
+      "materials": [
+        "MI_Pound_Trim",
+        "MI_Pound_Steel"
+      ],
+      "collision_boxes": []
+    },
+    "SM_Pound_Pipe_Clip": {
+      "key": "pipe_clip",
+      "tris": 300,
+      "materials": [
+        "MI_Pound_Trim",
+        "MI_Pound_Steel"
+      ],
+      "collision_boxes": []
+    },
+    "SM_Pound_Wall_Hatch_225": {
+      "key": "wall_hatch",
+      "tris": 1140,
+      "materials": [
+        "MI_Pound_Plaster",
+        "MI_Pound_SafetyYellow",
+        "MI_Pound_Charcoal",
+        "MI_Pound_Steel"
+      ],
+      "collision_boxes": [
+        [
+          -112.5,
+          -56.25,
+          -15.0,
+          15.0,
+          0.0,
+          225.0
+        ],
+        [
+          56.25,
+          112.5,
+          -15.0,
+          15.0,
+          0.0,
+          225.0
+        ],
+        [
+          -56.25,
+          56.25,
+          -15.0,
+          15.0,
+          0.0,
+          50.0
+        ],
+        [
+          -56.25,
+          56.25,
+          -15.0,
+          15.0,
+          125.0,
+          225.0
+        ]
+      ]
+    },
+    "SM_Pound_Hatch_Grille": {
+      "key": "hatch_grille",
+      "tris": 1152,
+      "materials": [
+        "MI_Pound_LightGrey",
+        "MI_Pound_Charcoal",
+        "MI_Pound_Steel"
+      ],
+      "collision_boxes": [
+        [
+          -60.25,
+          60.25,
+          -18.1,
+          1.9,
+          0.0,
+          93.0
+        ]
+      ]
+    },
+    "SM_Pound_Hatch_Grille_Closed": {
+      "key": "hatch_grille_closed",
+      "tris": 1152,
+      "materials": [
+        "MI_Pound_LightGrey",
+        "MI_Pound_Charcoal",
+        "MI_Pound_Steel"
+      ],
+      "collision_boxes": [
+        [
+          -60.25,
+          60.25,
+          -18.1,
+          1.9,
+          0.0,
+          93.0
+        ],
+        [
+          -55.75,
+          55.75,
+          1.9,
+          39.9,
+          2.5,
+          76.5
+        ]
+      ]
+    },
+    "SM_Pound_Grille_Wall": {
+      "key": "grille_wall",
+      "tris": 236,
+      "materials": [
+        "MI_Pound_LightGrey",
+        "MI_Pound_DarkGrey",
+        "MI_Pound_Steel"
+      ],
+      "collision_boxes": []
+    },
+    "SM_Pound_Pipe_225": {
+      "key": "pipe",
+      "tris": 184,
+      "materials": [
+        "MI_Pound_WarmWhite"
+      ],
+      "collision_boxes": []
+    },
+    "SM_Pound_Pipe_112": {
+      "key": "pipe_half",
+      "tris": 184,
+      "materials": [
+        "MI_Pound_WarmWhite"
+      ],
+      "collision_boxes": []
+    },
+    "SM_Pound_Pipe_Elbow": {
+      "key": "pipe_elbow",
+      "tris": 444,
+      "materials": [
+        "MI_Pound_WarmWhite"
+      ],
+      "collision_boxes": []
+    },
+    "SM_Pound_Pipe_Flange": {
+      "key": "pipe_flange",
+      "tris": 328,
+      "materials": [
+        "MI_Pound_Steel"
+      ],
+      "collision_boxes": []
+    }
+  }
+}

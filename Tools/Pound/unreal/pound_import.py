@@ -62,6 +62,8 @@ PALETTE = {
     "MI_Pound_FloorTile": ((0.50, 0.49, 0.48), 0.55, 0.0),
     "MI_Pound_Grout": ((0.24, 0.24, 0.25), 0.90, 0.0),
     "MI_Pound_Ceiling": ((0.76, 0.755, 0.74), 0.90, 0.0),
+    "MI_Pound_SafetyYellow": ((0.78, 0.53, 0.08), 0.62, 0.0),      # batch 2: the hatch frame
+    "MI_Pound_Cardboard": ((0.47, 0.37, 0.26), 0.92, 0.0),         # batch 3: the boxes
 }
 SPECIAL = ("MI_Pound_Glass", "MI_Pound_Lamp")     # slots that are not the flat master: see _specials()
 GLASS_GLOW, GLASS_OPACITY = (1.1, 1.3, 1.5), 0.32  # window glass: emissive colour (linear) and opacity

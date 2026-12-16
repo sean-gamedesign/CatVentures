@@ -68,6 +68,10 @@ def palette():
         "ceiling": _mat("MI_Pound_Ceiling", (0.76, 0.755, 0.74), 0.90),
         "glass": _glass("MI_Pound_Glass"),
         "lamp": _lamp("MI_Pound_Lamp"),
+        # batch 2, utilities: the hatch frame's safety yellow
+        "yellow": _mat("MI_Pound_SafetyYellow", (0.78, 0.53, 0.08), 0.62),
+        # batch 3, furniture and props: kraft board for the boxes
+        "cardboard": _mat("MI_Pound_Cardboard", (0.47, 0.37, 0.26), 0.92),
         "white": _mat("MI_Pound_WarmWhite", (0.78, 0.75, 0.70), 0.72),
         "interior": _mat("MI_Pound_LightGrey", (0.50, 0.50, 0.51), 0.80),
         "charcoal": _mat("MI_Pound_Charcoal", (0.115, 0.12, 0.13), 0.55),
