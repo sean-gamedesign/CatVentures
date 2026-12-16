@@ -2089,6 +2089,31 @@ void UCatTraversalComponent::DriveMantle(float DeltaTime)
 		XYAlpha = FMath::Lerp(XYAlpha, XYAlpha * FaceAlpha, SwingGate);
 	}
 
+	// Vault bucket: a catch that starts CLOSE to the face waits for the path of a
+	// full-reach catch (2026-12-15). VaultRootXY walks forward from progress 0 while
+	// VaultRootZ holds the start until 0.3 — right for a catch at MantleReachDistance,
+	// which has 45 uu of open air to cross before the face. A cat pressed against the
+	// face (capsule 14 out) spent that forward travel INSIDE the ledge: measured in
+	// Pound_KitReview, body 19 uu deep for 0.48 s of every pressed catch, on a 150 block
+	// and a 300 pillar alike. So the XY progress is capped at where a full-reach catch
+	// would be at the same moment, measured from the face: the capsule holds its start
+	// until that reference path comes level, then follows it exactly — same speed, same
+	// landing point, same duration; a catch at full reach is untouched. Tables, clip,
+	// detection and timing are unchanged. Derived purely from the replicated
+	// Start/Target and two knobs, so owner and server stay identical.
+	if (bMantleIsVault)
+	{
+		constexpr float LandingPastLip = 12.0f;                           // TryDetectMantle: Target = lip point + IntoWall * 12
+		const float Inset    = MantleForwardClearance + LandingPastLip;   // the target sits this far past the face
+		const float Travel   = FVector::Dist2D(MantleStart, MantleTarget);
+		const float StartOut = Travel - Inset;                            // capsule centre to the face when the catch fired
+		if (Travel > KINDA_SMALL_NUMBER && StartOut < MantleReachDistance)
+		{
+			const float RefOut = MantleReachDistance - (MantleReachDistance + Inset) * XYAlpha;   // where a full-reach catch is now
+			XYAlpha = FMath::Min(XYAlpha, FMath::Max(StartOut - RefOut, 0.0f) / Travel);
+		}
+	}
+
 	// Climb bucket: close to a standard wall stand-off DURING the rise. Detection arms
 	// up to 45 uu out, but the drop tables/hug are contact-calibrated with the capsule
 	// ~at the face — a far catch left every paw ~20 uu off the wall for the whole pull

@@ -408,9 +408,12 @@ public:
 	bool bEnableWallCling = true;
 
 	/** Chest-probe reach (uu) for catching a wall to cling to. Slightly longer than the
-	 *  bounce reach so arriving at a wall sticks before the kick probe would miss it. */
+	 *  bounce reach so arriving at a wall sticks before the kick probe would miss it.
+	 *  Must NOT exceed MantleReachDistance (2026-12-15): at 46 against the mantle's 45 the
+	 *  cling saw a wall one centimetre before the mantle did, so nothing deferred it and it
+	 *  pinned the rise of 18 in 78 run-up jumps at reachable ledges (0 in 78 at 45). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Traversal|WallAttach", meta = (ClampMin = "20.0", ClampMax = "100.0"))
-	float WallClingReach = 46.0f;
+	float WallClingReach = 45.0f;
 
 	/** Minimum closing speed (cm/s) toward the wall to stick. Doubles as the anti-re-stick
 	 *  guard: right after a kick the cat is moving AWAY from the wall it left, so that wall
