@@ -1225,6 +1225,15 @@ public:   // a static utility — BPC_ChaosItem and ACatCenterpiece call it (202
 	/** Public for the traversal component's detection gates and UCatPropSyncComponent's
 	 *  local-carry self-heal (2026-09-27). */
 	bool IsGrabbing() const { return bIsGrabbing; }
+
+	/** What the mouth grab holds on this machine (null when nothing). Power-cord prototype,
+	 *  2026-12-12: a cable finds the cat carrying its plug with this. */
+	UPrimitiveComponent* GetGrabbedComponent() const { return GrabbedComponent.Get(); }
+
+	/** Server: make this cat let go of whatever it carries, on every machine — the same release
+	 *  the drift auto-release uses. No-op off authority or when nothing is held. Power-cord
+	 *  prototype, 2026-12-12 (a plug that seats, or reaches the end of its cord). */
+	void ForceReleaseGrab();
 protected:
 
 	// ── Networked Turn State ───────────────────────────────────────────

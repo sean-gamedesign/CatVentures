@@ -17,6 +17,10 @@ public class CatVentures : ModuleRules
 		// client prop copies kinematic/dynamic with them (SetSimulatePhysics can't, on a GC).
 		PrivateDependencyModuleNames.Add("FieldSystemEngine");
 
+		// CableComponent: the power-cord prototype's cord is a cosmetic UCableComponent
+		// (CatPowerCord.cpp, 2026-12-12). The CableComponent plugin is enabled in the .uproject.
+		PrivateDependencyModuleNames.Add("CableComponent");
+
 		// PawPrint window (editor-only Slate tab) — see PawPrintWindow.cpp
 		if (Target.bBuildEditor)
 		{

@@ -31,6 +31,10 @@
 			"Enabled": true
 		},
 		{
+			"Name": "CableComponent",
+			"Enabled": true
+		},
+		{
 			"Name": "VibeUE",
 			"Enabled": true,
 			"TargetAllowList": [

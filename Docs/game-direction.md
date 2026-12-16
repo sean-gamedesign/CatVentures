@@ -1,6 +1,6 @@
 # Game Direction — what the game is
 
-**Stated by Sean on 2026-11-28, in a talk-only session. Nothing on this page is built, and no code was touched.** This page owns *what the game is*; the system docs own how things work. Where a system doc describes the chaos match as the game's loop, this page is the newer statement. Everything here is labelled as Sean's words, Claude's read, or open — keep it that way.
+**Stated by Sean on 2026-11-28, in a talk-only session. Nothing on this page was built that day, and no code was touched. Since 2026-12-12 there is one exception: a prototype of §4's worked example (see §4).** This page owns *what the game is*; the system docs own how things work. Where a system doc describes the chaos match as the game's loop, this page is the newer statement. Everything here is labelled as Sean's words, Claude's read, or open — keep it that way.
 
 ## 1. The pitch (Sean's wording)
 
@@ -26,6 +26,8 @@ The first room: "getting out of the first room required power to a gate or somet
 
 This is the shape the pitch's third sentence describes: one cat can do it, more cats do it faster. Claude's notes, unchecked against the code: the plug could be an ordinary carried prop under the prop sync, the cable itself could be purely visual, and the Shrine already scales its damage with the number of cats.
 
+**2026-12-12 — a first prototype of this example exists (the one built thing on this page; branch `proto/power-cord`, uncommitted).** Sean's rule for it, his words: "i think it just takes 2 plugged in cables to make the door open. 1 cat has to plug both in but 2 cats can each plug one in on their own." So the version built is two plugs and two sockets, not one cable that two cats pull faster. His two rulings for this pass: a carried plug seats itself when it reaches a socket, and a seated plug stays locked. He played it with two cats the same day: "it worked for the most part". How it works, what the log showed and what is still open: `Docs/match-destruction.md` → *Power-cord prototype*. The same day he added a concept image of the room, `Docs/Gemini_Generated_Image_mm2k41mm2k41mm2k.jpeg` ("HOW DO WE GET THE POWER ON?" — a pound cell block, four cats, one wall panel up on a stack of pallets), and named a more complex blockout built from it as the next thing to do; the plan is in that same section.
+
 ## 5. What it does to what is built
 
 **Claude's read. Sean did not object to it, and he has not ruled on the code.**
@@ -41,7 +43,7 @@ Claude also described the pitch as a journey that players finish with friends, w
 ## 6. Standing rulings this does not change
 
 - **Multiplayer stays** (2026-11-25).
-- **Feel comes first** (2026-11-28): no real levels until the cat feels good. One grey-box pound room with the cable and the gate was offered as a test chamber for this idea; whether and when to build it is Sean's call.
+- **Feel comes first** (2026-11-28): no real levels until the cat feels good. One grey-box pound room with the cable and the gate was offered as a test chamber for this idea; whether and when to build it is Sean's call. (2026-12-12: he parked the feel work — "i want to stop working on this part for a bit" — and asked for the power-cord prototype; a grey-box room for it exists, see §4. He did not withdraw the feel-first ruling.)
 - **Steam Next Fest June 2027** is still the target (`Docs/multiplayer-steam.md`).
 - **The four pillars are still DRAFT.** The pitch's third sentence says nearly the same thing as draft pillar 4, *Funnier with another cat, fine alone*.
 

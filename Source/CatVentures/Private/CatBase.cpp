@@ -7,6 +7,7 @@
 #include "CatCenterpiece.h"
 #include "CatGameMode.h"
 #include "CatPropSyncComponent.h"
+#include "CatPowerCord.h"
 #include "GameFramework/PlayerState.h"
 #include "PawPrintSubsystem.h"
 #include "CatAnimationTypes.h"
@@ -2617,6 +2618,17 @@ void ACatBase::Server_Grab_Implementation()
 		return;
 	}
 
+	// Power-cord prototype (2026-12-12): a seated plug is locked in its socket. Refused BEFORE
+	// the kinematic field below, which would set the frozen plug dynamic again.
+	if (const ACatPowerCable* Cord = Cast<ACatPowerCable>(HitComp->GetOwner()))
+	{
+		if (Cord->IsSeated())
+		{
+			Client_GrabFailed();
+			return;
+		}
+	}
+
 	// For Geometry Collections: wake the Chaos solver on the SERVER before the
 	// IsSimulatingPhysics() check. The multicast will wake on all other machines.
 	if (UGeometryCollectionComponent* GCC = Cast<UGeometryCollectionComponent>(HitComp))
@@ -2646,6 +2658,17 @@ void ACatBase::Server_Grab_Implementation()
 	// Server validated the trace — now multicast so ALL machines create their own
 	// local constraint and modify their own Chaos solver state.
 	Multicast_Grab(HitComp, ConstraintBone);
+}
+
+void ACatBase::ForceReleaseGrab()
+{
+	// Server-initiated, like the drift auto-release in UpdateGrab: no client pose to adopt, so the
+	// carrier's copy of the prop eases back onto the server's.
+	if (HasAuthority() && bIsGrabbing)
+	{
+		UE_LOG(LogCatVentures, Log, TEXT("[%s] Grab FORCE-RELEASE (%s)"), *GetName(), GrabRoleTag(this));
+		Multicast_ReleaseGrab();
+	}
 }
 
 void ACatBase::Client_GrabFailed_Implementation()

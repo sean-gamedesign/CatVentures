@@ -80,6 +80,11 @@ public:
 	 *  frames (kinematic → place → verify + dynamic) from ServerTick — see StepAdopt. */
 	static void AdoptClientReleasePose(UGeometryCollectionComponent* GCC, const FTransform& Pose);
 
+	/** Flip a whole Geometry Collection kinematic or dynamic with a uniform dynamic-state field —
+	 *  the only switch a GC honours (SetSimulatePhysics(false) does nothing to its proxy). Public
+	 *  since 2026-12-12: the power-cord prototype freezes a seated plug with it (CatPowerCord.cpp). */
+	static void SetDynamicState(UGeometryCollectionComponent* GCC, bool bKinematic);
+
 	/** Master switch. Off = every machine simulates its own props again (the pre-09-24 model). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Prop Sync")
 	bool bEnablePropSync = true;
@@ -166,7 +171,6 @@ private:
 	void EndLocalCarry(FTracked& T, const AActor* Prop);
 	void StepAdopt(FTracked& T, const AActor* Prop);
 
-	static void SetDynamicState(UGeometryCollectionComponent* GCC, bool bKinematic);
 	static void PlaceRootAt(UGeometryCollectionComponent* GCC, const FTransform& RootPose);
 	static UCatPropSyncComponent* Get(const UWorld* World);
 	bool IsClient() const;
