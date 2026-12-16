@@ -17,3 +17,7 @@ Tools/**/*.blend filter=lfs diff=lfs merge=lfs -text
 # Reference and benchmark images
 *.jpg filter=lfs diff=lfs merge=lfs -text
 *.jpeg filter=lfs diff=lfs merge=lfs -text
+
+# Written by the Blender builds with LF: keep them LF on every checkout, so a rebuild that changes
+# nothing leaves them unmodified.
+Tools/Pound/manifest/*.json text eol=lf
