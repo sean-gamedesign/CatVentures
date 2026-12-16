@@ -37,3 +37,6 @@ Saved/StagedBuilds/
 # OS Files
 .DS_Store
 Thumbs.db
+# Python bytecode (Tools/)
+__pycache__/
+*.pyc
