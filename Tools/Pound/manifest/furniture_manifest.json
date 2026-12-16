@@ -1,0 +1,670 @@
+{
+  "units": "Unreal cm, native: real-world size x 1.5, the pound's object scale",
+  "axes": "Blender: X right, front at -Y, Z up. Unreal import flips Y, so a piece's front is +Y in mesh space.",
+  "sockets": {
+    "trolley_trays": [
+      24.0,
+      72.0,
+      114.0
+    ],
+    "carrier_hinge": [
+      20.5,
+      46.0
+    ],
+    "washer_hinge": [
+      -38.5,
+      49.7,
+      64.0
+    ],
+    "washer_top": 135.0,
+    "washer_depth": 95.0,
+    "washer_port_z": 64.0,
+    "sink_rim": 127.5,
+    "sink_floor": 91.5,
+    "basket_floor": 2.5,
+    "towel_h": 7.0,
+    "box_h": 36.0,
+    "tub_h": 32.0,
+    "shelf_t": 4.0
+  },
+  "origins": {
+    "most pieces": "centre of the footprint, at the base",
+    "carrier_door": "its hinge axis, at the carrier's base height; closed it runs to -X",
+    "washer_door / washer_door_closed": "its hinge axis at the porthole's height; closed it runs to +X",
+    "sink": "on the wall behind it, at the floor, centred",
+    "shelf / shelf_wide": "on the wall face at the level of the board's top, centred on its length",
+    "shelf_bracket": "on the wall face at the level of the arm's top (the board's top minus its thickness)",
+    "tub_lid": "centre of its underside"
+  },
+  "assets": {
+    "SM_Pound_Trolley": {
+      "key": "trolley",
+      "tris": 4152,
+      "materials": [
+        "MI_Pound_BowlSteel",
+        "MI_Pound_SafetyYellow",
+        "MI_Pound_Charcoal"
+      ],
+      "collision_boxes": [
+        [
+          -48.0,
+          48.0,
+          -28.0,
+          28.0,
+          21.0,
+          24.0
+        ],
+        [
+          -48.0,
+          48.0,
+          -28.0,
+          28.0,
+          70.0,
+          72.0
+        ],
+        [
+          -48.0,
+          48.0,
+          -28.0,
+          28.0,
+          94.0,
+          114.0
+        ]
+      ]
+    },
+    "SM_Pound_Carrier": {
+      "key": "carrier",
+      "tris": 3280,
+      "materials": [
+        "MI_Pound_WarmWhite",
+        "MI_Pound_LightGrey",
+        "MI_Pound_Dado",
+        "MI_Pound_DarkGrey"
+      ],
+      "collision_boxes": [
+        [
+          -30.0,
+          30.0,
+          -45.0,
+          45.0,
+          0.0,
+          5.0
+        ],
+        [
+          -30.0,
+          -26.0,
+          -45.0,
+          45.0,
+          5.0,
+          54.0
+        ],
+        [
+          26.0,
+          30.0,
+          -45.0,
+          45.0,
+          5.0,
+          54.0
+        ],
+        [
+          -26.0,
+          26.0,
+          41.0,
+          45.0,
+          5.0,
+          54.0
+        ],
+        [
+          -30.0,
+          30.0,
+          -45.0,
+          45.0,
+          54.0,
+          62.0
+        ],
+        [
+          -26.0,
+          -19.0,
+          -45.0,
+          -41.0,
+          5.0,
+          54.0
+        ],
+        [
+          19.0,
+          26.0,
+          -45.0,
+          -41.0,
+          5.0,
+          54.0
+        ]
+      ]
+    },
+    "SM_Pound_Carrier_Door": {
+      "key": "carrier_door",
+      "tris": 728,
+      "materials": [
+        "MI_Pound_Steel",
+        "MI_Pound_Charcoal"
+      ],
+      "collision_boxes": []
+    },
+    "SM_Pound_Basket": {
+      "key": "basket",
+      "tris": 2500,
+      "materials": [
+        "MI_Pound_WarmWhite"
+      ],
+      "collision_boxes": [
+        [
+          -33.0,
+          33.0,
+          -22.0,
+          22.0,
+          0.0,
+          3.0
+        ],
+        [
+          -37.5,
+          -34.5,
+          -26.0,
+          26.0,
+          3.0,
+          45.0
+        ],
+        [
+          34.5,
+          37.5,
+          -26.0,
+          26.0,
+          3.0,
+          45.0
+        ],
+        [
+          -34.5,
+          34.5,
+          -26.0,
+          -23.0,
+          3.0,
+          45.0
+        ],
+        [
+          -34.5,
+          34.5,
+          23.0,
+          26.0,
+          3.0,
+          45.0
+        ]
+      ]
+    },
+    "SM_Pound_Washer": {
+      "key": "washer",
+      "tris": 2776,
+      "materials": [
+        "MI_Pound_LightGrey",
+        "MI_Pound_Dado",
+        "MI_Pound_BowlSteel",
+        "MI_Pound_DarkGrey"
+      ],
+      "collision_boxes": [
+        [
+          -50.0,
+          50.0,
+          -47.5,
+          47.5,
+          0.0,
+          40.0
+        ],
+        [
+          -50.0,
+          50.0,
+          -47.5,
+          47.5,
+          88.0,
+          135.0
+        ],
+        [
+          -50.0,
+          -16.0,
+          -47.5,
+          47.5,
+          40.0,
+          88.0
+        ],
+        [
+          16.0,
+          50.0,
+          -47.5,
+          47.5,
+          40.0,
+          88.0
+        ],
+        [
+          -16.0,
+          16.0,
+          18.5,
+          47.5,
+          40.0,
+          88.0
+        ]
+      ]
+    },
+    "SM_Pound_Washer_Door": {
+      "key": "washer_door",
+      "tris": 684,
+      "materials": [
+        "MI_Pound_BowlSteel",
+        "MI_Pound_Charcoal"
+      ],
+      "collision_boxes": [
+        [
+          0.0,
+          77.0,
+          -3.4,
+          2.0,
+          -38.5,
+          38.5
+        ]
+      ]
+    },
+    "SM_Pound_Washer_Door_Closed": {
+      "key": "washer_door_closed",
+      "tris": 684,
+      "materials": [
+        "MI_Pound_BowlSteel",
+        "MI_Pound_Charcoal"
+      ],
+      "collision_boxes": [
+        [
+          0.0,
+          77.0,
+          -3.4,
+          2.0,
+          -38.5,
+          38.5
+        ],
+        [
+          23.0,
+          54.0,
+          2.0,
+          64.0,
+          -23.5,
+          23.5
+        ]
+      ]
+    },
+    "SM_Pound_Sink": {
+      "key": "sink",
+      "tris": 3828,
+      "materials": [
+        "MI_Pound_WarmWhite",
+        "MI_Pound_Steel",
+        "MI_Pound_BowlSteel"
+      ],
+      "collision_boxes": [
+        [
+          -52.5,
+          52.5,
+          -70.0,
+          -4.0,
+          85.5,
+          91.5
+        ],
+        [
+          -52.5,
+          52.5,
+          -70.0,
+          -66.0,
+          91.5,
+          127.5
+        ],
+        [
+          -52.5,
+          -48.5,
+          -70.0,
+          -4.0,
+          91.5,
+          127.5
+        ],
+        [
+          48.5,
+          52.5,
+          -70.0,
+          -4.0,
+          91.5,
+          127.5
+        ],
+        [
+          -52.5,
+          52.5,
+          -18.0,
+          -4.0,
+          91.5,
+          127.5
+        ],
+        [
+          -52.5,
+          52.5,
+          -4.0,
+          0.0,
+          108.0,
+          148.0
+        ],
+        [
+          -49.25,
+          -44.75,
+          -12.25,
+          -7.75,
+          0.0,
+          85.5
+        ],
+        [
+          -49.25,
+          -44.75,
+          -66.25,
+          -61.75,
+          0.0,
+          85.5
+        ],
+        [
+          44.75,
+          49.25,
+          -12.25,
+          -7.75,
+          0.0,
+          85.5
+        ],
+        [
+          44.75,
+          49.25,
+          -66.25,
+          -61.75,
+          0.0,
+          85.5
+        ]
+      ]
+    },
+    "SM_Pound_Towel_Folded": {
+      "key": "towel",
+      "tris": 376,
+      "materials": [
+        "MI_Pound_WarmWhite"
+      ],
+      "collision_boxes": [
+        [
+          -21.0,
+          21.0,
+          -15.0,
+          15.0,
+          0.0,
+          7.0
+        ]
+      ]
+    },
+    "SM_Pound_Towel_Stack": {
+      "key": "towel_stack",
+      "tris": 1504,
+      "materials": [
+        "MI_Pound_WarmWhite"
+      ],
+      "collision_boxes": [
+        [
+          -22.0,
+          22.0,
+          -16.0,
+          16.0,
+          0.0,
+          28.0
+        ]
+      ]
+    },
+    "SM_Pound_Box_A": {
+      "key": "box",
+      "tris": 232,
+      "materials": [
+        "MI_Pound_Cardboard"
+      ],
+      "collision_boxes": [
+        [
+          -26.0,
+          26.0,
+          -20.0,
+          20.0,
+          0.0,
+          36.0
+        ]
+      ]
+    },
+    "SM_Pound_Box_B": {
+      "key": "box_small",
+      "tris": 232,
+      "materials": [
+        "MI_Pound_Cardboard"
+      ],
+      "collision_boxes": [
+        [
+          -18.0,
+          18.0,
+          -14.0,
+          14.0,
+          0.0,
+          24.0
+        ]
+      ]
+    },
+    "SM_Pound_Box_Open": {
+      "key": "box_open",
+      "tris": 268,
+      "materials": [
+        "MI_Pound_Cardboard"
+      ],
+      "collision_boxes": [
+        [
+          -33.0,
+          33.0,
+          -24.0,
+          24.0,
+          0.0,
+          1.2
+        ],
+        [
+          -33.0,
+          33.0,
+          -24.0,
+          -21.0,
+          0.0,
+          40.0
+        ],
+        [
+          -33.0,
+          33.0,
+          21.0,
+          24.0,
+          0.0,
+          40.0
+        ],
+        [
+          -33.0,
+          -30.0,
+          -21.0,
+          21.0,
+          0.0,
+          40.0
+        ],
+        [
+          30.0,
+          33.0,
+          -21.0,
+          21.0,
+          0.0,
+          40.0
+        ]
+      ]
+    },
+    "SM_Pound_Tub": {
+      "key": "tub",
+      "tris": 636,
+      "materials": [
+        "MI_Pound_LightGrey"
+      ],
+      "collision_boxes": [
+        [
+          -30.0,
+          30.0,
+          -20.0,
+          20.0,
+          0.0,
+          32.0
+        ]
+      ]
+    },
+    "SM_Pound_Tub_Lid": {
+      "key": "tub_lid",
+      "tris": 348,
+      "materials": [
+        "MI_Pound_Dado"
+      ],
+      "collision_boxes": [
+        [
+          -31.5,
+          31.5,
+          -21.5,
+          21.5,
+          0.0,
+          3.5
+        ]
+      ]
+    },
+    "SM_Pound_Bowl_B": {
+      "key": "bowl_wide",
+      "tris": 480,
+      "materials": [
+        "MI_Pound_BowlSteel"
+      ],
+      "collision_boxes": [
+        [
+          -18.0,
+          18.0,
+          -18.0,
+          18.0,
+          0.0,
+          9.5
+        ]
+      ]
+    },
+    "SM_Pound_Bowl_Stack": {
+      "key": "bowl_stack",
+      "tris": 828,
+      "materials": [
+        "MI_Pound_BowlSteel"
+      ],
+      "collision_boxes": [
+        [
+          -13.2,
+          13.2,
+          -13.2,
+          13.2,
+          0.0,
+          16.0
+        ]
+      ]
+    },
+    "SM_Pound_Bottle_Pump": {
+      "key": "bottle_pump",
+      "tris": 376,
+      "materials": [
+        "MI_Pound_WarmWhite",
+        "MI_Pound_Trim"
+      ],
+      "collision_boxes": []
+    },
+    "SM_Pound_Bottle_Spray": {
+      "key": "bottle_spray",
+      "tris": 440,
+      "materials": [
+        "MI_Pound_LightGrey",
+        "MI_Pound_Trim"
+      ],
+      "collision_boxes": []
+    },
+    "SM_Pound_Bucket": {
+      "key": "bucket",
+      "tris": 836,
+      "materials": [
+        "MI_Pound_LightGrey",
+        "MI_Pound_Charcoal"
+      ],
+      "collision_boxes": [
+        [
+          -18.0,
+          18.0,
+          -18.0,
+          18.0,
+          0.0,
+          34.0
+        ]
+      ]
+    },
+    "SM_Pound_Sign_WetFloor": {
+      "key": "sign",
+      "tris": 272,
+      "materials": [
+        "MI_Pound_SafetyYellow"
+      ],
+      "collision_boxes": [
+        [
+          -15.0,
+          15.0,
+          -8.0,
+          8.0,
+          0.0,
+          62.0
+        ]
+      ]
+    },
+    "SM_Pound_Shelf_112": {
+      "key": "shelf",
+      "tris": 76,
+      "materials": [
+        "MI_Pound_BowlSteel"
+      ],
+      "collision_boxes": [
+        [
+          -56.25,
+          56.25,
+          -42.0,
+          0.0,
+          -20.0,
+          0.0
+        ]
+      ]
+    },
+    "SM_Pound_Shelf_168": {
+      "key": "shelf_wide",
+      "tris": 76,
+      "materials": [
+        "MI_Pound_BowlSteel"
+      ],
+      "collision_boxes": [
+        [
+          -84.375,
+          84.375,
+          -42.0,
+          0.0,
+          -20.0,
+          0.0
+        ]
+      ]
+    },
+    "SM_Pound_Shelf_Bracket": {
+      "key": "shelf_bracket",
+      "tris": 88,
+      "materials": [
+        "MI_Pound_Trim",
+        "MI_Pound_Steel"
+      ],
+      "collision_boxes": []
+    }
+  }
+}

@@ -197,6 +197,49 @@ def rounded_box(bm, x0, x1, y0, y1, z0, z1, r, segs=3, mat=0):
     return res
 
 
+def rrect(w, d, r, segs=3, cx=0.0, cy=0.0):
+    """Rounded rectangle outline, w along the first axis and d along the second, counter-clockwise.
+    (segs + 1) points per corner. Use with add_loop (x, z) or loop_xy (x, y)."""
+    return fillet_loop([(cx - w / 2.0, cy - d / 2.0), (cx + w / 2.0, cy - d / 2.0), (cx + w / 2.0, cy + d / 2.0), (cx - w / 2.0, cy + d / 2.0)], r, segs)
+
+
+def loop_xy(bm, pts, z):
+    """Place a 2D outline (x, y) at height z (uu) - the horizontal twin of add_loop. Returns the new verts."""
+    return [bm.verts.new((x * U, y * U, z * U)) for (x, y) in pts]
+
+
+def arc(c, r, a0, a1, n, plane="xz"):
+    """n + 1 points (uu) on a circular arc from a0 to a1 degrees, in the plane "xy", "xz" or "yz" through centre c."""
+    out = []
+    for i in range(n + 1):
+        a = math.radians(a0 + (a1 - a0) * i / n)
+        u, v = r * math.cos(a), r * math.sin(a)
+        out.append({"xy": (c[0] + u, c[1] + v, c[2]), "xz": (c[0] + u, c[1], c[2] + v), "yz": (c[0], c[1] + u, c[2] + v)}[plane])
+    return out
+
+
+def sweep(bm, path, r, sides=12, mat=0, caps=True):
+    """A round tube along a polyline of (x, y, z) points (uu): rings set square to the path, carried along it
+    without twist. Give a bend enough points (arc()) and it reads as a swept bend. Returns the rings."""
+    pts = [Vector(p) for p in path]
+    n = len(pts)
+    tans = [((pts[min(i + 1, n - 1)] - pts[max(i - 1, 0)]).normalized()) for i in range(n)]
+    ref = Vector((0, 0, 1)) if abs(tans[0].z) < 0.9 else Vector((1, 0, 0))
+    nrm = tans[0].cross(ref).normalized()
+    rings = []
+    for p, t in zip(pts, tans):
+        nrm = (nrm - t * nrm.dot(t)).normalized()
+        bn = t.cross(nrm)
+        rings.append([bm.verts.new(((p + (nrm * math.cos(a) + bn * math.sin(a)) * r) * U)[:])
+                      for a in (2.0 * math.pi * k / sides for k in range(sides))])
+    for a, b in zip(rings, rings[1:]):
+        bridge(bm, a, b, mat)
+    if caps:
+        cap(bm, rings[0], mat)
+        cap(bm, rings[-1][::-1], mat)
+    return rings
+
+
 # --------------------------------------------------------------------------
 # bmesh -> object
 # --------------------------------------------------------------------------
