@@ -27,7 +27,7 @@ run(doors(), name="doors")          # starts a play session and returns at once
 
 `run(trials, name, fps=None, film=None, players=1, knobs=None, map_name="Pound_KitReview")`: `fps` caps the frame rate for the session; `film` saves stills from a fixed camera (never measure on a filmed run); `players=2` plays a listen server plus one client in the editor and records each cat on both machines; `knobs={"wall_cling_reach": 45.0}` sets traversal values on that session's cats only, to try a value before anyone changes it.
 
-**Trial sets** (`pound_trials.py`, all for `Pound_KitReview`): `doors()` closed kennels must stay closed, open ones enterable · `grabs()` the ledge-grab set with head and paw tracks · `thin_ledges()` · `metrics()` jump lengths and crawl openings · `mp_set()` · `cling_sweep()`, `cling_steer()`, `cling_intended()` · `reach_limit()`.
+**Trial sets** (`pound_trials.py`, all for `Pound_KitReview`; for `Pound_RoomKit` the trials were written in the call that ran them, with `map_name="Pound_RoomKit"` — see the second results table): `doors()` closed kennels must stay closed, open ones enterable · `grabs()` the ledge-grab set with head and paw tracks · `thin_ledges()` · `metrics()` jump lengths and crawl openings · `mp_set()` · `cling_sweep()`, `cling_steer()`, `cling_intended()` · `reach_limit()`.
 
 **Reading results:** `Tools/Pound/analysis/` (see its README).
 
@@ -65,3 +65,24 @@ Parked findings from these runs are listed in `Docs/pound-environment.md` §11 a
 ## Telemetry files
 
 PawPrint writes `Saved/PawPrint/<stamp>_host_*.csv` for every play session, scripted or not, and `pound_playlog.py` (install once per editor session; `Pound_KitReview` only) adds `<stamp>_pound_positions.csv` so a manual round can be placed on the map. A scripted run's PawPrint files share the timestamp of its result JSON — tell Sean which sessions were scripted.
+
+## Results on record — `Pound_RoomKit`, batches 2 and 3 (2026-12-15, 30 fps)
+
+Focused checks sized to each batch, with trials written ad hoc (start poses are the capsule centre, 24.2 above the surface). The raw files are `Saved/Pound/Scripted/*_batch2_route*.json` and `*_batch3_access*.json`.
+
+| Question | Result |
+|---|---|
+| Low bank → duct or grille, running jump, early and at the very edge, four lanes | 8 of 8 once the bank stood a quarter grid from the duct. At its first position the edge take-off fell 2 times in 3 |
+| The same from a standing start at the edge | 1 of 4: the gap (108 to the grille, 145 to the duct) wants a run |
+| Along the duct, up the grille (33°), into the plant room; back out and down | 3 of 3 with the plant-room floor at 494. At 480 the cat could not walk back out over the sill |
+| Along the duct over the tall bank; standing on the bend; tall bank back up onto the duct | 3 of 3 |
+| Trolley: floor to the top tray | 3 of 4 (a tap jump pressed against it, or a held jump with a run; a running tap from close hit the side) |
+| Trolley: into the bottom tray | 0 of 1 — every jump from beside it ends on the top tray |
+| Carrier: walk in, walk out, onto the roof | 4 of 4 |
+| Washer drum: in by a tap jump pressed against it, and out | 2 of 2 (a held jump lands on the washer's top instead) |
+| Sink: walk underneath | 2 of 2 |
+| Sink: into the basin by a held jump pressed against it, and out | 2 of 3 (a running jump from half a metre perched on the rim) |
+| Laundry basket: in and out | 2 of 3 (lands on the rim first; keep walking and it drops in) |
+| Open box: in | 0 of 2 (a short hop perched on the rim; a running tap cleared the whole box) |
+
+Not scripted: dropping from the duct onto the tall bank (the landing strip is 89 deep), anything with two players, the camera. After playing the furnished bay Sean reported ledge-grab problems around the sink; they are recorded in `Docs/pound-environment.md` §11 and deliberately not investigated.

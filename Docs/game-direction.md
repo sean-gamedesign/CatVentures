@@ -71,3 +71,20 @@ Sean's rulings of 2026-12-13 to 12-15, delivered as pasted briefs he develops wi
 - The four draft pillars (CLAUDE.md, *Project Overview*) are still drafts, not adopted.
 
 Owner of everything about the pound: `Docs/pound-environment.md`.
+
+## 9. Direction update — 2026-12-15, evening (the pound as a whole place)
+
+Sean's rulings from the same day's later briefs (again his decisions, in wording he develops with Codex). Nothing in §1–§8 is withdrawn.
+
+- **The pound is the complete development focus.** It should feel like "an entire substantial facility that players gradually learn and explore": several wings and floors, a basement, courtyards, walkways, observation windows, maintenance corridors, connected ventilation, hidden spaces, shortcuts, rooms that overlook places already visited, service yards and rooftops. "The building itself should be a major part of the experience."
+- **It should have enough depth and ambition to carry an entire adventure by itself. Whether it becomes the whole game is undecided** — the larger journey of §1 is not abandoned; the creative effort is concentrated on making this first location exceptional.
+- **Three inspirations, for their principles only** — CatVentures keeps its own identity, tone, mechanics and original environment design:
+  - *Resident Evil's* interconnected level design: architectural complexity, exploration, shortcuts, discovery, spatial progression.
+  - *Big Walk's* relaxed multiplayer: co-operation, communication, environmental puzzles, shared adventures.
+  - *An illustrated children's storybook:* charm and presentation; major locations might be presented as chapters. **This is an early presentation idea — "Nothing about that is decided yet."**
+- **The experience wanted most is "gradually understanding a complex building":** finding that two distant places connect, looking down into a room explored earlier, finding a shortcut back to somewhere familiar, wondering how to reach something seen in the distance, discovering a whole area you did not know existed. Two cats should be able to take completely different routes and meet again unexpectedly.
+- **Multiplayer and puzzles:** every required physical problem stays solvable solo; more cats add possibilities; players separate, explore and reunite; puzzles may span rooms or floors; one cat's action may affect another somewhere else; playful interference is welcome; the freedom to mess around without progressing is kept. **No timers, scores or unnecessary pressure.** Puzzle sites are considered in the architecture; no puzzle system is designed or built.
+- **"Design the whole. Build in sections."** The facility master plan is approved as the working architectural direction — `Docs/plans/pound-masterplan.html`, summarised in `Docs/pound-environment.md` §8 — and is built one section at a time, starting with the cat holding block.
+- **Shelter staff are an exploratory idea, not an approved feature:** AI employees going about their day who occasionally catch a cat, comically and recoverably. The architecture allows for it; nothing is implemented. Claude's assessment is in `Docs/pound-environment.md` §8.
+- **The polished, stylised greybox look is a potential production art direction** (not decided), and all three kit batches are approved at that standard.
+- **How the work is run** (the working agreement in `CLAUDE.md`): keep planning concise and proportionate, keep looking at every result, report with illustrated pages at finished milestones, avoid needless technical investigation, and spend the time building the environment.

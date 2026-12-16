@@ -16,8 +16,9 @@
 
 | Path | What | Tracked |
 |---|---|---|
-| `Tools/Pound/pound_kit/` | `prims.py` (modelling functions and rules), `studio.py` (palette, preview lights, cameras, `bring_cat`), `kennel.py`, `arch.py`, `review.py` | yes |
-| `Tools/Pound/build_kennel.py`, `build_arch.py` | one build command per kit | yes |
+| `Tools/Pound/pound_kit/` | `prims.py` (modelling functions and rules), `studio.py` (palette, preview lights, cameras, `bring_cat`), the kits — `kennel.py`, `arch.py` (batch 1), `utility.py` (batch 2), `furniture.py` and `props.py` (batch 3), `review.py` — and `bay.py` (the review bay, assembled once for every build) | yes |
+| `Tools/Pound/build_kennel.py`, `build_arch.py`, `build_utility.py`, `build_furniture.py` | one build command per kit | yes |
+| `Tools/Pound/roomkit_furnish.py` | **the one furnishing list** of `Pound_RoomKit`: plain numbers in Unreal coordinates, read by both the Blender bay and the Unreal generator | yes |
 | `Tools/Pound/blend/*.blend` | editable sources, modifiers live, saved by the build (LFS) | yes |
 | `Tools/Pound/manifest/*.json` | per-kit manifest: sizes, sockets, triangle counts, material slots, collision boxes | yes |
 | `Tools/Pound/unreal/` | `pound_import.py`, map generators (`pound_kitreview.py`, `pound_roomkit.py`), `pound_capture.py`, scripted testing | yes |
@@ -31,7 +32,7 @@ blender.exe --background --factory-startup --python-exit-code 1 --python Tools/P
     --out Saved/BlenderExchange/Pound --views hero,detail --samples 128 --export
 ```
 
-`build_arch.py` takes the same flags. `--views none` builds without rendering (about 10 s). `--export` writes the FBX files. `--scale 2` or `--scale 1` rebuilds the kennel kit at another world scale (comparison only). **Always pass `--python-exit-code 1`: without it Blender exits 0 on a script error.**
+`build_arch.py`, `build_utility.py` and `build_furniture.py` take the same flags; their view groups are `sheet`, `bay` and `detail`. `--views none` builds without rendering (about 10 s). `--export` writes the FBX files. `--scale 2` or `--scale 1` rebuilds the kennel kit at another world scale (comparison only). **Always pass `--python-exit-code 1`: without it Blender exits 0 on a script error.**
 
 `--cat <fbx>` is **optional**: it puts the game's cat into the renders for scale and changes nothing else. The file is not tracked because it derives from the AnimX pack. To make it locally: in the editor, export `/Game/AnimX/_Common/CatMannequin/Anim/Idle/A_Cat_Idle_Base` with its preview mesh (`AnimSequenceExporterFBX` + `FbxExportOption(export_preview_mesh=True)` through an `AssetExportTask`, or right-click → Asset Actions → Export) to `Saved/BlenderExchange/ref/A_Cat_Idle_Base.fbx`. The build brings the cat in **after** saving the `.blend`, so no pack content enters the source file.
 
@@ -39,6 +40,7 @@ blender.exe --background --factory-startup --python-exit-code 1 --python Tools/P
 
 - **Objects** (the kennel kit): numbers in the code are Unreal cm **at 2×**, the scale they were designed in; `prims.U = 0.01 × KS` scales them once to the pound's native **1.5×** (`KS = WORLD_SCALE / 2`).
 - **Space** (`arch.py`): numbers are **native cm** — walls, doors and ceilings are sized by the cat and do not follow the kit scale. Each builder finishes through `_fin()`, which converts once.
+- **Batches 2 and 3** (`utility.py`, `furniture.py`, `props.py`) are also written in **native cm** and finish through `arch._fin()`: utilities hang on the grid; furniture and props are real-world size × 1.5.
 - Manifests are always native cm. Meshes sit at actor scale 1 in Unreal.
 
 ## Modelling rules (`prims.py`)
@@ -49,12 +51,19 @@ blender.exe --background --factory-startup --python-exit-code 1 --python Tools/P
 - Box UVs, 1 UV unit = 1 m. A build asserts **zero zero-area triangles** (Unreal drops them and the counts stop matching).
 - FBX export uses `use_triangles=True`, so Unreal shades exactly what Blender rendered.
 - **Look before exporting.** Render, open the image, compare with the reference. A model that passes every numeric check can still look wrong.
+- **Every bevelled part must be thicker than twice its bevel.** A box 0.9 thick with 0.75 bevels has nothing left between them; the Bevel modifier clamps and leaves zero-area triangles.
+- **Two coincident points anywhere on a mesh collapse EVERY bevel on it** (the modifier's overlap clamp goes to zero). It happened where a doorway's sill sat exactly on the cavity floor: lift one of them a little.
+- **Every material slot a mesh lists must be used by a face,** or the import check reports a slot mismatch. The builds assert it.
+- Library helpers added with batch 3: `rrect` (rounded rectangle outline), `loop_xy` (an outline at a height — the horizontal twin of `add_loop`), `arc`, `sweep` (a tube along a path).
+- **Hollow things are real cavities** — loops for the outside, the opening, the inside — with collision built from boxes to match (floor, walls, roof). A front face with a round hole is two loops with the same vertex count, cast along the same rays (the washer).
 
 ## Naming, origins, axes
 
 - Meshes `SM_Pound_<Thing>[_<size>]`; material slots carry the **Unreal instance name** (`MI_Pound_Plaster`), which is how the importer assigns materials.
 - Kennel kit: origin on the module's back plane, front faces −Y in Blender. Architecture: walls, door panels and windows are centred on their grid line at the foot of the tier; columns on the node; a beam's origin is its top face; floor tile tops at z = 0; ceiling underside at z = 0.
 - **Unreal mesh axes = Blender (x, −y, z).** A kennel's front faces +Y in mesh space, and an opening door is a negative yaw. Architecture pieces are the same on both faces, so they have no facing.
+- Because of that flip, **a Blender turn about Z is the opposite yaw in Unreal**; a turn about X (the dropped hatch grille) is the same roll; a turn about Y is the opposite pitch.
+- Origins of the batch 2 and 3 pieces are listed in their manifests (`"origins"`): ducts and pipes centred on their axis with the sleeve at +X, hinged leaves on their hinge axis, wall-mounted pieces on the wall face, furniture at the centre of its footprint.
 
 ## Collision
 
@@ -62,7 +71,8 @@ Authored in Blender as boxes: each kit module has a `COLLISION` dict; `prims.ucx
 
 - Keep it **flat and simple**: small mouldings (a dado rail, a cove) are not collision — they would be ledges the cat snags on.
 - A **closed kennel door** is its own mesh with an unseen plug behind the bars; a thin barrier alone does not stop a ledge grab (`Docs/pound-environment.md` §10).
-- Doors and other see-through pieces ignore the Camera channel in the map generator.
+- Doors and other see-through pieces ignore the Camera channel in the map generator; so do the small hollow props (carrier, basket, open box, bucket, sign). The washer and the sink block the camera normally.
+- **A duct is one box whose top is the crown**; an elbow is five upright boxes along its walkable strip. Rods, clamps, brackets, collars, clips and pipes have no collision.
 
 ## Import (Unreal)
 
@@ -79,11 +89,12 @@ finish_import(man="arch_manifest.json")       # materials by slot name, checks, 
 - The import is **scheduled from a slate post-tick callback and runs asynchronously**; importing synchronously from an MCP call crashes the editor.
 - Pipeline: `InterchangeGenericAssetsPipeline`, normals imported (not recomputed), high-precision tangents, Nanite off, collision by mesh name, no fallback collision, materials not imported.
 - `finish_import` compares triangle count, slot names and collision count with the manifest and reports any difference.
-- Materials: `M_Pound_Master` (flat PBR, optional world-aligned grout) with one instance per palette entry — the same numbers as `studio.py`. Two specials are small materials of their own, named like instances: `MI_Pound_Glass` (translucent, so the sun passes and no shadow is cast; obscured, faint glow) and `MI_Pound_Lamp` (unlit).
+- **`materials()` re-saves every existing instance** each time it runs, even when nothing changed, and git then shows them all modified. After adding a palette entry, check the values still match (they will) and restore the untouched files with `git checkout`; fixing the function is an open small job.
+- Materials: `M_Pound_Master` (flat PBR, optional world-aligned grout) with one instance per palette entry — the same numbers as `studio.py` (a new colour is added in both: `studio.palette()` and `pound_import.PALETTE`). Two specials are small materials of their own, named like instances: `MI_Pound_Glass` (translucent, so the sun passes and no shadow is cast; obscured, faint glow) and `MI_Pound_Lamp` (unlit).
 
 ## Generated maps
 
-`pound_kitreview.py` and `pound_roomkit.py` build a map end to end and save it. Every actor carries `PoundGen` (lighting `PoundRig`); a run deletes and rebuilds them. `pound_kitreview.py` options: `COMPARE_SCALES = True` (the 1× / 1.5× / 2× comparison), `KEEP_RIG = True`. Lighting is in the generator: sun, sky, lamps and a locked-exposure post-process volume, Lumen final gather 2.
+`pound_kitreview.py` and `pound_roomkit.py` build a map end to end and save it. `pound_roomkit.py` reads its furniture from `Tools/Pound/roomkit_furnish.py`, the same list the Blender bay reads, so the two never drift apart. Every actor carries `PoundGen` (lighting `PoundRig`); a run deletes and rebuilds them. `pound_kitreview.py` options: `COMPARE_SCALES = True` (the 1× / 1.5× / 2× comparison), `KEEP_RIG = True`. Lighting is in the generator: sun, sky, lamps and a locked-exposure post-process volume, Lumen final gather 2.
 
 ## Changing an asset
 
@@ -93,7 +104,8 @@ finish_import(man="arch_manifest.json")       # materials by slot name, checks, 
 
 - **Blender:** the build's preview renders (`Saved/BlenderExchange/Pound/previews/`).
 - **Unreal:** `pound_capture.shoot(name, loc, rot, frames=14, out=path)`. One capture call draws one unsettled frame; the function pins the viewport camera and captures the same view many times so Lumen and the anti-aliasing settle. It draws the **editor** world even during play. `stand_in_cat(x, y, heading)` puts a posed cat in the shot; `clear_stand_ins()` removes it.
-- **Against the reference:** put reference, Blender and Unreal in one image (`Docs/reference/pound/` has two examples).
+- **Against the reference:** put reference, Blender and Unreal in one image (`Docs/reference/pound/` has examples from every batch).
+- **A capture is as big as the editor viewport was at that moment** (1830 × 837 one hour, 2560 × 1408 the next). The horizontal field of view is fixed, so to compare two sets crop the taller one to the other's shape.
 
 ## Traps
 
@@ -104,3 +116,16 @@ finish_import(man="arch_manifest.json")       # materials by slot name, checks, 
 - A new map from Python: `LevelEditorSubsystem.new_level(path)`; adding and removing a temporary actor leaves the map dirty — save or regenerate.
 - A room with much glass needs a darker exposure and less sky than a mostly solid one (the kit bay uses EV 1.7 / sky 2.0 against the rig hall's 0.7 / 3.0).
 - Lumen final gather at 1 speckles kennel interiors seen through bars for about a second after every view change; 2 is clean (cost not measured).
+- Saving a `.blend` over the previous one can fail for a moment ("Cannot change old file") when something else has the file open; the newer builds retry.
+- An editor Python call reports a timeout at 30 s but keeps running: check its output files before running it again. Blender rendering at the same time slows the editor.
+- **Unreal collision boxes cannot be rotated from these scripts**: an angled piece is a staircase of upright boxes, or the actor itself is turned (the grille ramp).
+
+## Handing modelling to a cheaper model
+
+Batch 3's sixteen small props were modelled by a Sonnet subagent while the orchestrator modelled the furniture (`CLAUDE.md`, *Who does the work*). What made it work:
+
+- **A written spec per mesh:** key, mesh name, size in native cm, material slots, what it is, a triangle budget, its origin, its collision boxes.
+- **Reading list:** this doc, `prims.py`, one existing kit module as the pattern, the reference image and the kennel render.
+- **Its own test script and renders** in a git-ignored folder (`Saved/BlenderExchange/Pound/props_test/`), which it had to look at before handing back; no `.blend` saved, nothing under `manifest/`.
+- **Hard limits:** one new module only, no other file touched, no git, no Unreal.
+- The orchestrator then reads the module, looks at its sheet, and does the import itself — one agent on the editor.

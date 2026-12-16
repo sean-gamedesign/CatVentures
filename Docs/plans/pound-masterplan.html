@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CatVentures - The Pound: facility master plan</title>
+<style>
+  :root { --bg:#faf8f4; --card:#fff; --text:#20242a; --muted:#5b636e; --line:#e3ddd2; --accent:#a8500a; --wall:#2b3038; --site:#f1efe9; --band:#ece7dc;
+          --cat:#f0d9a8; --hub:#efc9bb; --clinic:#cfe6dd; --dog:#cdd9e6; --svc:#ddd3c8; --corr:#f7f4ee; --ext:#e4e7dc; --garden:#c9dfb6; --tree:#5f9a55; --water:#8fc1dc;
+          --roof1:#d9d6cf; --roof2:#bdb8ae; --base:#c9c4d6; --tunnel:#e3dfea; --secret:#e6b8c0; --crawl:#d9c2ee; --catwalk:#e3d0f2; --voidbg:#f6f3ec; --yel:#e9c046;
+          --human:#27548a; --catline:#8a3fc0; --view:#0d7d86; --site-mark:#c0392b;
+          --s1:#f0b648; --s2:#f0d9a8; --s3:#c9dfb6; --s4:#efc9bb; --s5:#cfe6dd; --s6:#cdd9e6; --s7:#ddd3c8; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#15171a; --card:#1d2024; --text:#e7e8ea; --muted:#a2a9b3; --line:#30353c; --accent:#d9882a; --wall:#c9ced6; --site:#1b1d20; --band:#24272c;
+            --cat:#6a5320; --hub:#6a3d36; --clinic:#27463c; --dog:#2a3b4f; --svc:#443b33; --corr:#2e3035; --ext:#2a2f28; --garden:#2f4a2a; --tree:#6fae63; --water:#3f7d9c;
+            --roof1:#34363a; --roof2:#4a4d53; --base:#3a3550; --tunnel:#2c2a3a; --secret:#5a2f3a; --crawl:#4a3566; --catwalk:#43325a; --voidbg:#202226; --yel:#e9c046;
+            --human:#7fb2ee; --catline:#c79bf0; --view:#62d0d8; --site-mark:#f08a7a;
+            --s1:#a67c1c; --s2:#6a5320; --s3:#2f4a2a; --s4:#6a3d36; --s5:#27463c; --s6:#2a3b4f; --s7:#443b33; }
+  }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width:70rem; margin:0 auto; padding:1.8rem 1.25rem 4rem; }
+  h1 { font-size:1.8rem; margin:0 0 .2rem; } h2 { font-size:1.25rem; margin:2.2rem 0 .1rem; padding-top:.8rem; border-top:1px solid var(--line); }
+  .sub, .note { color:var(--muted); margin:0 0 .6rem; } p, li { max-width:54rem; }
+  figure { margin:.4rem 0 0; } figure svg, .wide svg { width:100%; height:auto; display:block; border:1px solid var(--line); border-radius:8px; background:var(--card); }
+  svg text { font-family:"Segoe UI", system-ui, sans-serif; fill:var(--text); }
+  .rb { font-size:11.5px; font-weight:700; letter-spacing:.03em; } .rn { font-size:10.5px; } .rs { font-size:9px; fill:var(--muted); }
+  .key { display:flex; flex-wrap:wrap; gap:.35rem 1.4rem; font-size:.9rem; margin:.8rem 0; }
+  .key span { white-space:nowrap; } i.sw { display:inline-block; width:1.5rem; height:.75rem; vertical-align:middle; margin-right:.35rem; border:1px solid var(--line); }
+  i.ln { display:inline-block; width:1.9rem; height:0; vertical-align:middle; margin-right:.35rem; border-top:3px solid; }
+  b.c { display:inline-block; width:1.3rem; height:1.3rem; line-height:1.3rem; text-align:center; border-radius:50%; background:var(--accent); color:#fff; font-size:.75rem; margin-right:.3rem; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:.6rem 0; } th, td { text-align:left; vertical-align:top; padding:.35rem .55rem; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:600; } .two { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.25fr); gap:1.5rem; align-items:start; }
+  @media (max-width:820px) { .two { grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-left:5px solid var(--accent); border-radius:10px; padding:.8rem 1.1rem; margin:1rem 0; }
+</style></head><body><svg width="0" height="0" style="position:absolute"><defs><pattern id="void" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="var(--voidbg)"/><line x1="0" y1="0" x2="0" y2="8" stroke="var(--muted)" stroke-width="1" stroke-opacity=".5"/></pattern><pattern id="steps" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="var(--card)"/><line x1="0" y1="0" x2="5" y2="0" stroke="var(--wall)" stroke-width="1.6"/></pattern><marker id="av" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--view)"/></marker><marker id="ad" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--catline)"/></marker></defs></svg><main>
+<h1>The Pound: facility master plan</h1>
+<p class="sub">Drawn 2026-12-15 · approved by Sean the same evening as the <b>working architectural direction</b> · nothing built yet · an original building, laid out on the kit's 225 grid at our existing scale and metrics · the page is made by <code>Docs/plans/pound-masterplan.py</code></p>
+
+<div class="card">
+<b>The idea in four lines</b>
+<ul>
+<li><b>An old civic building that grew wings.</b> Each wing was added in a different decade, so each has its own look: the industrial cat hall, the tiled clinic, the concrete dog block, the grand public hall.</li>
+<li><b>Two hearts you can always find your way by:</b> the Garden, seen from every corridor around it, and the Main Hall under its glass Lantern.</li>
+<li><b>People walk a ring; cats cut across it.</b> The human building is a cloister ring with a wing on each side. The cat building is the roofs, ducts, tree, chutes and cellars that join those wings in ways no person can use.</li>
+<li><b>You keep seeing where you have been, and where you cannot get yet.</b> Windows, galleries, skylights and light wells are placed so that most rooms are seen from somewhere else first.</li>
+</ul>
+</div>
+
+<div class="key">
+<span><i class="ln" style="border-color:var(--human)"></i>human circulation</span>
+<span><i class="ln" style="border-color:var(--catline);border-top-style:dashed"></i>cat network (no person can use it)</span>
+<span><i class="ln" style="border-color:var(--view)"></i>a view: you see it from here</span>
+<span><b class="c">A</b>a link between floors</span>
+<span style="color:var(--site-mark)">◆ a place built to hold a future puzzle or interaction</span>
+<span><i class="sw" style="background:var(--human)"></i>where staff would be based</span>
+<span><i class="sw" style="background:var(--yel)"></i>where a caught cat would be put back</span>
+<span><i class="sw" style="background:var(--cat)"></i>cat wing</span><span><i class="sw" style="background:var(--hub)"></i>public front</span>
+<span><i class="sw" style="background:var(--clinic)"></i>clinic</span><span><i class="sw" style="background:var(--dog)"></i>dog wing</span>
+<span><i class="sw" style="background:var(--svc)"></i>service</span><span><i class="sw" style="background:var(--garden)"></i>open air</span>
+</div>
+
+<h2>Ground floor</h2><p class="note">The cloister ring around the Garden joins every wing. The cat hall, where you start, is the far west. People reach the service side only through the clinic's back passage; cats go over the dog runs.</p><figure><svg viewBox="0 0 952 680" role="img" aria-label="Ground floor">
+<rect x="16.0" y="14.0" width="920.0" height="644.0" fill="var(--site)" rx="6"/>
+<rect x="315.0" y="589.0" width="322.0" height="69.0" fill="var(--ext)" stroke="var(--wall)" stroke-width="1" stroke-dasharray="4 3"/>
+<rect x="62.0" y="428.0" width="138.0" height="46.0" fill="var(--ext)" stroke="var(--wall)" stroke-width="1" stroke-dasharray="4 3"/>
+<rect x="384.0" y="244.0" width="184.0" height="184.0" fill="var(--garden)" stroke="var(--wall)" stroke-width="1" stroke-dasharray="4 3"/>
+<rect x="614.0" y="152.0" width="161.0" height="69.0" fill="var(--ext)" stroke="var(--wall)" stroke-width="1" stroke-dasharray="4 3"/>
+<rect x="775.0" y="221.0" width="115.0" height="207.0" fill="var(--ext)" stroke="var(--wall)" stroke-width="1" stroke-dasharray="4 3"/>
+<rect x="614.0" y="37.0" width="299.0" height="115.0" fill="var(--ext)" stroke="var(--wall)" stroke-width="1" stroke-dasharray="4 3"/>
+<rect x="62.0" y="221.0" width="115.0" height="115.0" fill="var(--cat)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="177.0" y="221.0" width="23.0" height="115.0" fill="var(--corr)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="200.0" y="221.0" width="46.0" height="46.0" fill="var(--cat)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="200.0" y="267.0" width="46.0" height="46.0" fill="var(--cat)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="200.0" y="313.0" width="46.0" height="23.0" fill="var(--cat)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="246.0" y="221.0" width="115.0" height="69.0" fill="var(--cat)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="246.0" y="290.0" width="69.0" height="46.0" fill="var(--cat)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="62.0" y="336.0" width="299.0" height="23.0" fill="var(--corr)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="62.0" y="359.0" width="138.0" height="69.0" fill="var(--cat)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="200.0" y="359.0" width="69.0" height="69.0" fill="var(--cat)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="269.0" y="359.0" width="92.0" height="69.0" fill="var(--cat)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="200.0" y="428.0" width="161.0" height="92.0" fill="var(--hub)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="246.0" y="520.0" width="115.0" height="69.0" fill="var(--hub)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="361.0" y="451.0" width="230.0" height="138.0" fill="var(--hub)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="591.0" y="451.0" width="115.0" height="138.0" fill="var(--hub)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="706.0" y="451.0" width="92.0" height="92.0" fill="var(--svc)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="361.0" y="221.0" width="230.0" height="23.0" fill="var(--corr)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="361.0" y="428.0" width="230.0" height="23.0" fill="var(--corr)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="361.0" y="244.0" width="23.0" height="184.0" fill="var(--corr)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="568.0" y="244.0" width="23.0" height="184.0" fill="var(--corr)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="361.0" y="129.0" width="92.0" height="92.0" fill="var(--clinic)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="453.0" y="129.0" width="92.0" height="92.0" fill="var(--clinic)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="545.0" y="129.0" width="46.0" height="92.0" fill="var(--clinic)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="591.0" y="129.0" width="23.0" height="92.0" fill="var(--corr)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="361.0" y="106.0" width="253.0" height="23.0" fill="var(--corr)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="361.0" y="37.0" width="69.0" height="69.0" fill="var(--clinic)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="430.0" y="37.0" width="92.0" height="69.0" fill="var(--svc)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="522.0" y="37.0" width="92.0" height="69.0" fill="var(--svc)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="591.0" y="221.0" width="184.0" height="138.0" fill="var(--dog)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="591.0" y="359.0" width="92.0" height="69.0" fill="var(--dog)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="683.0" y="359.0" width="92.0" height="69.0" fill="var(--dog)" stroke="var(--wall)" stroke-width="1.6"/>
+<circle cx="476.0" cy="336.0" r="39.1" fill="var(--tree)" fill-opacity=".75"/>
+<circle cx="430.0" cy="290.0" r="12.7" fill="var(--water)"/>
+<rect x="545.0" y="474.0" width="46.0" height="46.0" fill="url(#steps)" stroke="var(--wall)" stroke-width="1.4"/>
+<rect x="591.0" y="129.0" width="23.0" height="46.0" fill="url(#steps)" stroke="var(--wall)" stroke-width="1.4"/>
+<rect x="315.0" y="290.0" width="46.0" height="46.0" fill="url(#steps)" stroke="var(--wall)" stroke-width="1.4"/>
+<text x="476.0" y="627.0" class="rs" text-anchor="middle">Forecourt</text>
+<text x="131.0" y="454.5" class="rs" text-anchor="middle">Catio</text>
+<text x="476.0" y="419.5" class="rb" text-anchor="middle">THE GARDEN</text>
+<text x="694.5" y="190.0" class="rs" text-anchor="middle">Outdoor runs</text>
+<text x="832.5" y="323.0" class="rs" text-anchor="middle">Exercise</text>
+<text x="832.5" y="333.5" class="rs" text-anchor="middle">yard</text>
+<text x="763.5" y="98.0" class="rs" text-anchor="middle">Service yard</text>
+<text x="119.5" y="317.0" class="rb" text-anchor="middle">CAT HOLDING</text>
+<text x="119.5" y="327.5" class="rb" text-anchor="middle">HALL</text>
+<text x="223.0" y="247.5" class="rs" text-anchor="middle">Laundry</text>
+<text x="223.0" y="293.5" class="rs" text-anchor="middle">Wash</text>
+<text x="223.0" y="328.0" class="rs" text-anchor="middle">Store</text>
+<text x="303.5" y="259.0" class="rn" text-anchor="middle">Intake</text>
+<text x="280.5" y="316.5" class="rn" text-anchor="middle">Isolation</text>
+<text x="211.5" y="351.0" class="rs" text-anchor="middle">cat corridor</text>
+<text x="131.0" y="397.0" class="rn" text-anchor="middle">Cattery</text>
+<text x="234.5" y="397.0" class="rn" text-anchor="middle">Nursery</text>
+<text x="315.0" y="397.0" class="rn" text-anchor="middle">Grooming</text>
+<text x="280.5" y="477.5" class="rn" text-anchor="middle">Adoption lounge</text>
+<text x="303.5" y="558.0" class="rn" text-anchor="middle">Meet rooms</text>
+<text x="476.0" y="523.5" class="rb" text-anchor="middle">MAIN HALL</text>
+<text x="648.5" y="523.5" class="rn" text-anchor="middle">Front office</text>
+<text x="752.0" y="495.5" class="rn" text-anchor="middle">Staff</text>
+<text x="752.0" y="506.0" class="rn" text-anchor="middle">door</text>
+<text x="476.0" y="443.0" class="rs" text-anchor="middle">cloister</text>
+<text x="407.0" y="178.5" class="rn" text-anchor="middle">Exam</text>
+<text x="499.0" y="178.5" class="rn" text-anchor="middle">Surgery</text>
+<text x="568.0" y="173.5" class="rs" text-anchor="middle">Reco-</text>
+<text x="568.0" y="184.0" class="rs" text-anchor="middle">very</text>
+<text x="487.5" y="121.0" class="rs" text-anchor="middle">service corridor</text>
+<text x="395.5" y="75.0" class="rn" text-anchor="middle">Pharmacy</text>
+<text x="476.0" y="75.0" class="rn" text-anchor="middle">Workshop</text>
+<text x="568.0" y="70.0" class="rn" text-anchor="middle">Loading</text>
+<text x="568.0" y="80.5" class="rn" text-anchor="middle">dock</text>
+<text x="683.0" y="293.5" class="rb" text-anchor="middle">DOG KENNELS</text>
+<text x="637.0" y="397.0" class="rn" text-anchor="middle">Kitchen</text>
+<text x="729.0" y="397.0" class="rn" text-anchor="middle">Food store</text>
+<path d="M476.0,644.2 L476.0,439.5" fill="none" stroke="var(--human)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+<path d="M372.5,439.5 L579.5,439.5 L579.5,232.5 L372.5,232.5 L372.5,439.5" fill="none" stroke="var(--human)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+<path d="M372.5,347.5 L75.8,347.5" fill="none" stroke="var(--human)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+<path d="M119.5,347.5 L119.5,317.6" fill="none" stroke="var(--human)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+<path d="M361.0,497.0 L292.0,483.2" fill="none" stroke="var(--human)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+<path d="M303.5,520.0 L303.5,552.2" fill="none" stroke="var(--human)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+<path d="M591.0,520.0 L648.5,520.0 L752.0,501.6" fill="none" stroke="var(--human)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+<path d="M407.0,232.5 L407.0,179.6" fill="none" stroke="var(--human)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+<path d="M499.0,232.5 L499.0,184.2" fill="none" stroke="var(--human)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+<path d="M602.5,232.5 L602.5,117.5 L374.8,117.5" fill="none" stroke="var(--human)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+<path d="M568.0,117.5 L568.0,73.8 L637.0,73.8" fill="none" stroke="var(--human)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+<path d="M579.5,290.0 L683.0,290.0" fill="none" stroke="var(--human)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+<path d="M637.0,359.0 L637.0,395.8 L729.0,395.8" fill="none" stroke="var(--human)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+<path d="M188.5,347.5 L188.5,234.8" fill="none" stroke="var(--human)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+<path d="M85.0,308.4 L160.9,308.4 L160.9,248.6 L85.0,248.6" fill="none" stroke="var(--catline)" stroke-width="2.4" stroke-dasharray="6 4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M223.0,326.8 L223.0,372.8 L131.0,393.5 L131.0,451.0" fill="none" stroke="var(--catline)" stroke-width="2.4" stroke-dasharray="6 4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M372.5,301.5 L418.5,313.0 L476.0,336.0" fill="none" stroke="var(--catline)" stroke-width="2.4" stroke-dasharray="6 4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M618.6,186.5 L770.4,186.5 L832.5,267.0 L788.8,393.5" fill="none" stroke="var(--catline)" stroke-width="2.4" stroke-dasharray="6 4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M706.0,152.0 L706.0,94.5 L568.0,27.8" fill="none" stroke="var(--catline)" stroke-width="2.4" stroke-dasharray="6 4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M683.0,359.0 L683.0,439.5 L595.6,439.5" fill="none" stroke="var(--catline)" stroke-width="2.4" stroke-dasharray="6 4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M246.0,451.0 L223.0,418.8" fill="none" stroke="var(--catline)" stroke-width="2.4" stroke-dasharray="6 4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M269.0,441.8 L236.8,405.0" stroke="var(--view)" stroke-width="2" marker-end="url(#av)"/><circle cx="269.0" cy="441.8" r="3.6" fill="var(--view)"/>
+<path d="M374.8,382.0 L441.5,359.0" stroke="var(--view)" stroke-width="2" marker-end="url(#av)"/><circle cx="374.8" cy="382.0" r="3.6" fill="var(--view)"/>
+<path d="M761.2,336.9 l6,6 l-6,6 l-6,-6 z" fill="var(--site-mark)" stroke="var(--card)" stroke-width="1"/>
+<path d="M476.0,537.0 l6,6 l-6,6 l-6,-6 z" fill="var(--site-mark)" stroke="var(--card)" stroke-width="1"/>
+<path d="M614.0,67.8 l6,6 l-6,6 l-6,-6 z" fill="var(--site-mark)" stroke="var(--card)" stroke-width="1"/>
+<path d="M430.0,284.0 l6,6 l-6,6 l-6,-6 z" fill="var(--site-mark)" stroke="var(--card)" stroke-width="1"/>
+<circle cx="568.0" cy="497.0" r="8.6" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="568.0" y="500.9" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">A</text>
+<circle cx="602.5" cy="152.0" r="8.6" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="602.5" y="155.9" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">B</text>
+<circle cx="338.0" cy="313.0" r="8.6" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="338.0" y="316.9" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">C</text>
+<circle cx="607.1" cy="375.1" r="8.6" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="607.1" y="379.0" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">D</text>
+<circle cx="788.8" cy="393.5" r="8.6" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="788.8" y="397.4" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">E</text>
+<circle cx="200.0" cy="232.5" r="8.6" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="200.0" y="236.4" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">F</text>
+<circle cx="476.0" cy="336.0" r="8.6" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="476.0" y="339.9" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">G</text>
+<circle cx="165.5" cy="250.9" r="8.6" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="165.5" y="254.8" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">H</text>
+<circle cx="533.5" cy="257.8" r="8.6" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="533.5" y="261.7" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">J</text>
+<circle cx="434.6" cy="386.6" r="8.6" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="434.6" y="390.5" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">K</text>
+<circle cx="855.5" cy="64.6" r="8.6" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="855.5" y="68.5" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">L</text>
+<rect x="645.3" y="551.3" width="11" height="11" fill="var(--human)" stroke="var(--card)" stroke-width="1.2"/>
+<rect x="470.5" y="500.7" width="11" height="11" fill="var(--human)" stroke="var(--card)" stroke-width="1.2"/>
+<rect x="622.3" y="406.4" width="11" height="11" fill="var(--human)" stroke="var(--card)" stroke-width="1.2"/>
+<path d="M85.0,230.1 l7,6 l0,7 l-14,0 l0,-7 z" fill="var(--yel)" stroke="var(--wall)" stroke-width="1"/>
+<path d="M344.9,266.9 l7,6 l0,7 l-14,0 l0,-7 z" fill="var(--yel)" stroke="var(--wall)" stroke-width="1"/>
+<path d="M568.0,195.6 l7,6 l0,7 l-14,0 l0,-7 z" fill="var(--yel)" stroke="var(--wall)" stroke-width="1"/>
+<path d="M131.0,404.9 l7,6 l0,7 l-14,0 l0,-7 z" fill="var(--yel)" stroke="var(--wall)" stroke-width="1"/>
+<polygon points="80.4,262.6 82.8,268.4 89.0,268.8 84.2,272.8 85.7,278.9 80.4,275.6 75.1,278.9 76.6,272.8 71.8,268.8 78.0,268.4" fill="var(--yel)" stroke="var(--wall)" stroke-width=".8"/><text x="92.4" y="275.1" class="rs" text-anchor="start" font-weight="700">start</text>
+<text x="930.0" y="651.0" class="rs" text-anchor="end">N ↑ · one square of the grid = 225 · 40 × 28 modules</text>
+</svg></figure>
+<h2>Upper floor</h2><p class="note">Two upper human areas that do not join: the Main Hall gallery and offices in the south, the clinic and cat ward in the north. Only the cloister roofs link them, and only a cat can walk those.</p><figure><svg viewBox="0 0 952 680" role="img" aria-label="Upper floor">
+<rect x="16.0" y="14.0" width="920.0" height="644.0" fill="var(--site)" rx="6"/>
+<rect x="62.0" y="221.0" width="115.0" height="115.0" fill="url(#void)" stroke="var(--wall)" stroke-width="1" stroke-dasharray="4 3"/>
+<rect x="384.0" y="244.0" width="184.0" height="184.0" fill="var(--garden)" stroke="var(--wall)" stroke-width="1" stroke-dasharray="4 3"/>
+<rect x="177.0" y="221.0" width="23.0" height="115.0" fill="var(--catwalk)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="200.0" y="221.0" width="23.0" height="115.0" fill="var(--cat)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="223.0" y="221.0" width="23.0" height="69.0" fill="var(--cat)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="223.0" y="290.0" width="23.0" height="46.0" fill="var(--cat)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="246.0" y="221.0" width="115.0" height="69.0" fill="var(--cat)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="246.0" y="290.0" width="69.0" height="46.0" fill="var(--corr)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="62.0" y="336.0" width="299.0" height="92.0" fill="var(--roof1)" stroke="var(--wall)" stroke-width="1" stroke-dasharray="4 3" fill-opacity=".55"/>
+<rect x="200.0" y="428.0" width="161.0" height="92.0" fill="var(--roof1)" stroke="var(--wall)" stroke-width="1" stroke-dasharray="4 3" fill-opacity=".55"/>
+<rect x="246.0" y="520.0" width="115.0" height="69.0" fill="var(--hub)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="384.0" y="474.0" width="184.0" height="115.0" fill="url(#void)" stroke="var(--wall)" stroke-width="1" stroke-dasharray="4 3"/>
+<rect x="361.0" y="451.0" width="230.0" height="23.0" fill="var(--corr)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="361.0" y="474.0" width="23.0" height="115.0" fill="var(--corr)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="568.0" y="474.0" width="23.0" height="115.0" fill="var(--corr)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="591.0" y="451.0" width="115.0" height="138.0" fill="var(--hub)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="591.0" y="359.0" width="92.0" height="69.0" fill="var(--svc)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="591.0" y="428.0" width="23.0" height="23.0" fill="var(--corr)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="361.0" y="221.0" width="230.0" height="23.0" fill="var(--corr)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="361.0" y="129.0" width="92.0" height="92.0" fill="var(--clinic)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="453.0" y="129.0" width="92.0" height="92.0" fill="var(--clinic)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="476.0" y="152.0" width="46.0" height="46.0" fill="url(#void)" stroke="var(--wall)" stroke-width="1" stroke-dasharray="4 3"/>
+<rect x="545.0" y="129.0" width="46.0" height="92.0" fill="var(--clinic)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="361.0" y="244.0" width="23.0" height="184.0" fill="var(--catwalk)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="568.0" y="244.0" width="23.0" height="184.0" fill="var(--catwalk)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="361.0" y="428.0" width="230.0" height="23.0" fill="var(--catwalk)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="591.0" y="221.0" width="184.0" height="138.0" fill="var(--roof1)" stroke="var(--wall)" stroke-width="1" stroke-dasharray="4 3" fill-opacity=".55"/>
+<rect x="683.0" y="359.0" width="92.0" height="69.0" fill="var(--roof1)" stroke="var(--wall)" stroke-width="1" stroke-dasharray="4 3" fill-opacity=".55"/>
+<rect x="361.0" y="37.0" width="253.0" height="92.0" fill="var(--roof1)" stroke="var(--wall)" stroke-width="1" stroke-dasharray="4 3" fill-opacity=".55"/>
+<rect x="706.0" y="451.0" width="92.0" height="92.0" fill="var(--roof1)" stroke="var(--wall)" stroke-width="1" stroke-dasharray="4 3" fill-opacity=".55"/>
+<circle cx="476.0" cy="336.0" r="43.7" fill="var(--tree)" fill-opacity=".45"/>
+<rect x="545.0" y="474.0" width="46.0" height="46.0" fill="url(#steps)" stroke="var(--wall)" stroke-width="1.4"/>
+<rect x="591.0" y="129.0" width="23.0" height="46.0" fill="url(#steps)" stroke="var(--wall)" stroke-width="1.4"/>
+<rect x="315.0" y="290.0" width="46.0" height="46.0" fill="url(#steps)" stroke="var(--wall)" stroke-width="1.4"/>
+<text x="119.5" y="277.0" class="rn" text-anchor="middle">open to the</text>
+<text x="119.5" y="287.5" class="rn" text-anchor="middle">hall below</text>
+<text x="476.0" y="419.5" class="rn" text-anchor="middle">garden below</text>
+<text x="234.5" y="259.0" class="rs" text-anchor="middle">Linen</text>
+<text x="303.5" y="259.0" class="rn" text-anchor="middle">Quiet ward</text>
+<text x="280.5" y="316.5" class="rs" text-anchor="middle">landing</text>
+<text x="211.5" y="385.5" class="rs" text-anchor="middle">cattery roof, skylights</text>
+<text x="280.5" y="477.5" class="rs" text-anchor="middle">Staff terrace</text>
+<text x="303.5" y="558.0" class="rn" text-anchor="middle">Manager</text>
+<text x="476.0" y="535.0" class="rn" text-anchor="middle">open to the Main Hall</text>
+<text x="476.0" y="466.0" class="rs" text-anchor="middle">gallery</text>
+<text x="648.5" y="523.5" class="rn" text-anchor="middle">Archive</text>
+<text x="637.0" y="397.0" class="rn" text-anchor="middle">Staff room</text>
+<text x="476.0" y="236.0" class="rs" text-anchor="middle">glazed bridge</text>
+<text x="407.0" y="178.5" class="rn" text-anchor="middle">Lab</text>
+<text x="499.0" y="173.5" class="rn" text-anchor="middle">Surgery</text>
+<text x="499.0" y="184.0" class="rn" text-anchor="middle">gallery</text>
+<text x="568.0" y="173.5" class="rs" text-anchor="middle">On-</text>
+<text x="568.0" y="184.0" class="rs" text-anchor="middle">call</text>
+<text x="476.0" y="443.0" class="rs" text-anchor="middle">cloister roof</text>
+<text x="683.0" y="293.5" class="rs" text-anchor="middle">dog wing roof, skylights</text>
+<text x="487.5" y="86.5" class="rs" text-anchor="middle">low service roofs</text>
+<path d="M372.5,579.8 L372.5,462.5 L579.5,462.5 L579.5,579.8" fill="none" stroke="var(--human)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+<path d="M361.0,554.5 L303.5,554.5" fill="none" stroke="var(--human)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+<path d="M591.0,520.0 L648.5,520.0 L602.5,451.0 L637.0,395.8" fill="none" stroke="var(--human)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+<path d="M338.0,313.0 L280.5,313.0 L280.5,257.8 L361.0,232.5 L581.8,232.5 L602.5,175.0" fill="none" stroke="var(--human)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+<path d="M407.0,232.5 L407.0,179.6" fill="none" stroke="var(--human)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+<path d="M499.0,232.5 L499.0,209.5" fill="none" stroke="var(--human)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+<path d="M280.5,313.0 L211.5,313.0 L211.5,234.8" fill="none" stroke="var(--human)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+<path d="M188.5,232.5 L188.5,324.5" fill="none" stroke="var(--catline)" stroke-width="2.4" stroke-dasharray="6 4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M188.5,303.8 L211.5,303.8" fill="none" stroke="var(--catline)" stroke-width="2.4" stroke-dasharray="6 4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M361.0,257.8 L372.5,257.8 L372.5,439.5 L579.5,439.5 L579.5,255.5 L614.0,290.0 L788.8,393.5" fill="none" stroke="var(--catline)" stroke-width="2.4" stroke-dasharray="6 4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M476.0,336.0 L407.0,393.5 L379.4,393.5" fill="none" stroke="var(--catline)" stroke-width="2.4" stroke-dasharray="6 4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M533.5,257.8 L533.5,239.4" fill="none" stroke="var(--catline)" stroke-width="2.4" stroke-dasharray="6 4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M365.6,347.5 L223.0,382.0 L269.0,474.0 L255.2,533.8" fill="none" stroke="var(--catline)" stroke-width="2.4" stroke-dasharray="6 4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M522.0,441.8 L522.0,464.8" fill="none" stroke="var(--catline)" stroke-width="2.4" stroke-dasharray="6 4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M211.5,267.0 L131.0,267.0" stroke="var(--view)" stroke-width="2" marker-end="url(#av)"/><circle cx="211.5" cy="267.0" r="3.6" fill="var(--view)"/>
+<path d="M315.0,552.2 L430.0,533.8" stroke="var(--view)" stroke-width="2" marker-end="url(#av)"/><circle cx="315.0" cy="552.2" r="3.6" fill="var(--view)"/>
+<path d="M464.5,175.0 L494.4,175.0" stroke="var(--view)" stroke-width="2" marker-end="url(#av)"/><circle cx="464.5" cy="175.0" r="3.6" fill="var(--view)"/>
+<path d="M476.0,234.8 L476.0,290.0" stroke="var(--view)" stroke-width="2" marker-end="url(#av)"/><circle cx="476.0" cy="234.8" r="3.6" fill="var(--view)"/>
+<path d="M660.0,253.2 L694.5,303.8" stroke="var(--view)" stroke-width="2" marker-end="url(#av)"/><circle cx="660.0" cy="253.2" r="3.6" fill="var(--view)"/>
+<path d="M188.5,244.9 l6,6 l-6,6 l-6,-6 z" fill="var(--site-mark)" stroke="var(--card)" stroke-width="1"/>
+<path d="M499.0,136.8 l6,6 l-6,6 l-6,-6 z" fill="var(--site-mark)" stroke="var(--card)" stroke-width="1"/>
+<circle cx="568.0" cy="497.0" r="8.6" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="568.0" y="500.9" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">A</text>
+<circle cx="602.5" cy="152.0" r="8.6" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="602.5" y="155.9" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">B</text>
+<circle cx="338.0" cy="313.0" r="8.6" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="338.0" y="316.9" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">C</text>
+<circle cx="607.1" cy="375.1" r="8.6" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="607.1" y="379.0" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">D</text>
+<circle cx="788.8" cy="393.5" r="8.6" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="788.8" y="397.4" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">E</text>
+<circle cx="234.5" cy="276.2" r="8.6" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="234.5" y="280.1" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">F</text>
+<circle cx="476.0" cy="336.0" r="8.6" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="476.0" y="339.9" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">G</text>
+<circle cx="188.5" cy="278.5" r="8.6" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="188.5" y="282.4" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">H</text>
+<circle cx="533.5" cy="257.8" r="8.6" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="533.5" y="261.7" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">J</text>
+<rect x="661.4" y="408.7" width="11" height="11" fill="var(--human)" stroke="var(--card)" stroke-width="1.2"/>
+<rect x="298.0" y="565.1" width="11" height="11" fill="var(--human)" stroke="var(--card)" stroke-width="1.2"/>
+<rect x="562.5" y="183.3" width="11" height="11" fill="var(--human)" stroke="var(--card)" stroke-width="1.2"/>
+<path d="M303.5,241.6 l7,6 l0,7 l-14,0 l0,-7 z" fill="var(--yel)" stroke="var(--wall)" stroke-width="1"/>
+<text x="930.0" y="651.0" class="rs" text-anchor="end">N ↑ · one square of the grid = 225 · 40 × 28 modules</text>
+</svg></figure>
+<h2>Roofs</h2><p class="note">From the holding hall's roof ventilators you look down on your own kennel; from the Lantern, on the Main Hall. The Main Hall roof is an island: seen from the clinic roof across the Garden long before it is reached.</p><figure><svg viewBox="0 0 952 680" role="img" aria-label="Roofs">
+<rect x="16.0" y="14.0" width="920.0" height="644.0" fill="var(--site)" rx="6"/>
+<rect x="384.0" y="244.0" width="184.0" height="184.0" fill="var(--garden)" stroke="var(--wall)" stroke-width="1" stroke-dasharray="4 3"/>
+<rect x="62.0" y="336.0" width="299.0" height="92.0" fill="var(--roof1)" stroke="var(--wall)" stroke-width="1" stroke-dasharray="4 3" fill-opacity=".55"/>
+<rect x="200.0" y="428.0" width="161.0" height="92.0" fill="var(--roof1)" stroke="var(--wall)" stroke-width="1" stroke-dasharray="4 3" fill-opacity=".55"/>
+<rect x="591.0" y="221.0" width="184.0" height="138.0" fill="var(--roof1)" stroke="var(--wall)" stroke-width="1" stroke-dasharray="4 3" fill-opacity=".55"/>
+<rect x="683.0" y="359.0" width="92.0" height="69.0" fill="var(--roof1)" stroke="var(--wall)" stroke-width="1" stroke-dasharray="4 3" fill-opacity=".55"/>
+<rect x="361.0" y="37.0" width="253.0" height="92.0" fill="var(--roof1)" stroke="var(--wall)" stroke-width="1" stroke-dasharray="4 3" fill-opacity=".55"/>
+<rect x="706.0" y="451.0" width="92.0" height="92.0" fill="var(--roof1)" stroke="var(--wall)" stroke-width="1" stroke-dasharray="4 3" fill-opacity=".55"/>
+<rect x="361.0" y="244.0" width="23.0" height="184.0" fill="var(--roof1)" stroke="var(--wall)" stroke-width="1" stroke-dasharray="4 3" fill-opacity=".55"/>
+<rect x="568.0" y="244.0" width="23.0" height="184.0" fill="var(--roof1)" stroke="var(--wall)" stroke-width="1" stroke-dasharray="4 3" fill-opacity=".55"/>
+<rect x="361.0" y="428.0" width="230.0" height="23.0" fill="var(--roof1)" stroke="var(--wall)" stroke-width="1" stroke-dasharray="4 3" fill-opacity=".55"/>
+<rect x="62.0" y="221.0" width="115.0" height="115.0" fill="var(--roof2)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="177.0" y="221.0" width="184.0" height="115.0" fill="var(--roof2)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="361.0" y="129.0" width="230.0" height="115.0" fill="var(--roof2)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="361.0" y="451.0" width="230.0" height="138.0" fill="var(--roof2)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="407.0" y="474.0" width="138.0" height="92.0" fill="var(--yel)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="246.0" y="520.0" width="115.0" height="69.0" fill="var(--roof2)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="591.0" y="451.0" width="115.0" height="138.0" fill="var(--roof2)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="591.0" y="359.0" width="92.0" height="69.0" fill="var(--roof2)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="85.0" y="271.6" width="69.0" height="13.8" fill="var(--yel)" stroke="var(--wall)" stroke-width="1.6"/>
+<circle cx="476.0" cy="336.0" r="43.7" fill="var(--tree)" fill-opacity=".45"/>
+<rect x="591.0" y="129.0" width="23.0" height="46.0" fill="url(#steps)" stroke="var(--wall)" stroke-width="1.4"/>
+<text x="476.0" y="419.5" class="rn" text-anchor="middle">garden below</text>
+<text x="487.5" y="86.5" class="rs" text-anchor="middle">low roofs</text>
+<text x="119.5" y="317.0" class="rn" text-anchor="middle">holding hall</text>
+<text x="119.5" y="327.5" class="rn" text-anchor="middle">roof</text>
+<text x="269.0" y="234.5" class="rn" text-anchor="middle">cat wing roof</text>
+<text x="476.0" y="190.0" class="rn" text-anchor="middle">clinic roof: plant, water tank</text>
+<text x="476.0" y="580.5" class="rb" text-anchor="middle">MAIN HALL ROOF</text>
+<text x="476.0" y="523.5" class="rb" text-anchor="middle">THE LANTERN</text>
+<path d="M602.5,152.0 L522.0,186.5" fill="none" stroke="var(--human)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+<path d="M533.5,230.2 L476.0,186.5 L361.0,303.8 L163.2,303.8" fill="none" stroke="var(--catline)" stroke-width="2.4" stroke-dasharray="6 4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M579.5,336.0 L637.0,393.5 L648.5,497.0 L476.0,520.0" fill="none" stroke="var(--catline)" stroke-width="2.4" stroke-dasharray="6 4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M476.0,129.0 L568.0,83.0 L618.6,27.8" fill="none" stroke="var(--catline)" stroke-width="2.4" stroke-dasharray="6 4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M94.2,278.5 L94.2,317.6" stroke="var(--view)" stroke-width="2" marker-end="url(#av)"/><circle cx="94.2" cy="278.5" r="3.6" fill="var(--view)"/>
+<path d="M434.6,497.0 L434.6,543.0" stroke="var(--view)" stroke-width="2" marker-end="url(#av)"/><circle cx="434.6" cy="497.0" r="3.6" fill="var(--view)"/>
+<circle cx="602.5" cy="152.0" r="8.6" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="602.5" y="155.9" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">B</text>
+<circle cx="788.8" cy="393.5" r="8.6" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="788.8" y="397.4" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">E</text>
+<circle cx="533.5" cy="230.2" r="8.6" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="533.5" y="234.1" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">J</text>
+<polygon points="648.5,21.1 650.9,26.9 657.1,27.3 652.3,31.3 653.8,37.4 648.5,34.1 643.2,37.4 644.7,31.3 639.9,27.3 646.1,26.9" fill="var(--yel)" stroke="var(--wall)" stroke-width=".8"/><text x="660.5" y="33.6" class="rs" text-anchor="start" font-weight="700">the way out</text>
+<text x="930.0" y="651.0" class="rs" text-anchor="end">N ↑ · one square of the grid = 225 · 40 × 28 modules</text>
+</svg></figure>
+<h2>Basement</h2><p class="note">Pipe tunnels under the cloister join the wings below ground. The Old Kennels are not on any human route. The sump under the fountain looks up into the Garden through a grate.</p><figure><svg viewBox="0 0 952 680" role="img" aria-label="Basement">
+<rect x="16.0" y="14.0" width="920.0" height="644.0" fill="var(--site)" rx="6"/>
+<rect x="453.0" y="129.0" width="92.0" height="92.0" fill="var(--base)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="545.0" y="152.0" width="46.0" height="23.0" fill="var(--tunnel)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="591.0" y="37.0" width="207.0" height="92.0" fill="var(--base)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="798.0" y="37.0" width="115.0" height="46.0" fill="var(--ext)" stroke="var(--wall)" stroke-width="1" stroke-dasharray="4 3"/>
+<rect x="269.0" y="221.0" width="322.0" height="23.0" fill="var(--tunnel)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="568.0" y="244.0" width="23.0" height="207.0" fill="var(--tunnel)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="200.0" y="221.0" width="69.0" height="69.0" fill="var(--base)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="315.0" y="244.0" width="23.0" height="46.0" fill="var(--tunnel)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="591.0" y="359.0" width="92.0" height="69.0" fill="var(--base)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="568.0" y="451.0" width="23.0" height="23.0" fill="var(--tunnel)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="407.0" y="451.0" width="161.0" height="115.0" fill="var(--base)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="453.0" y="290.0" width="46.0" height="46.0" fill="var(--base)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="476.0" y="244.0" width="23.0" height="46.0" fill="var(--crawl)" stroke="var(--wall)" stroke-width="1.6" stroke-dasharray="4 3"/>
+<rect x="637.0" y="221.0" width="138.0" height="115.0" fill="var(--secret)" stroke="var(--wall)" stroke-width="1.6"/>
+<rect x="660.0" y="336.0" width="23.0" height="23.0" fill="var(--crawl)" stroke="var(--wall)" stroke-width="1.6" stroke-dasharray="4 3"/>
+<rect x="591.0" y="129.0" width="23.0" height="46.0" fill="url(#steps)" stroke="var(--wall)" stroke-width="1.4"/>
+<rect x="315.0" y="290.0" width="46.0" height="46.0" fill="url(#steps)" stroke="var(--wall)" stroke-width="1.4"/>
+<text x="499.0" y="178.5" class="rn" text-anchor="middle">Boiler room</text>
+<text x="694.5" y="86.5" class="rn" text-anchor="middle">Delivery bay</text>
+<text x="855.5" y="63.5" class="rs" text-anchor="middle">ramp</text>
+<text x="430.0" y="236.0" class="rs" text-anchor="middle">pipe tunnel</text>
+<text x="234.5" y="254.0" class="rn" text-anchor="middle">Old</text>
+<text x="234.5" y="264.5" class="rn" text-anchor="middle">laundry</text>
+<text x="637.0" y="397.0" class="rn" text-anchor="middle">Cold store</text>
+<text x="487.5" y="507.0" class="rn" text-anchor="middle">Lost property</text>
+<text x="487.5" y="517.5" class="rn" text-anchor="middle">and archive</text>
+<text x="476.0" y="327.5" class="rs" text-anchor="middle">sump</text>
+<text x="706.0" y="282.0" class="rb" text-anchor="middle">THE OLD KENNELS</text>
+<path d="M602.5,152.0 L568.0,163.5 L522.0,175.0" fill="none" stroke="var(--human)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+<path d="M499.0,221.0 L499.0,232.5" fill="none" stroke="var(--human)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+<path d="M273.6,232.5 L579.5,232.5 L579.5,462.5 L545.0,485.5" fill="none" stroke="var(--human)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+<path d="M326.5,232.5 L326.5,290.0" fill="none" stroke="var(--human)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+<path d="M602.5,129.0 L683.0,83.0 L821.0,60.0" fill="none" stroke="var(--human)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+<path d="M591.0,393.5 L625.5,393.5" fill="none" stroke="var(--human)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+<path d="M487.5,244.0 L487.5,290.0" fill="none" stroke="var(--catline)" stroke-width="2.4" stroke-dasharray="6 4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M671.5,359.0 L671.5,324.5" fill="none" stroke="var(--catline)" stroke-width="2.4" stroke-dasharray="6 4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M234.5,250.9 L273.6,232.5" fill="none" stroke="var(--catline)" stroke-width="2.4" stroke-dasharray="6 4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M476.0,322.2 L476.0,299.2" stroke="var(--view)" stroke-width="2" marker-end="url(#av)"/><circle cx="476.0" cy="322.2" r="3.6" fill="var(--view)"/>
+<path d="M499.0,182.8 l6,6 l-6,6 l-6,-6 z" fill="var(--site-mark)" stroke="var(--card)" stroke-width="1"/>
+<path d="M489.8,307.0 l6,6 l-6,6 l-6,-6 z" fill="var(--site-mark)" stroke="var(--card)" stroke-width="1"/>
+<circle cx="602.5" cy="152.0" r="8.6" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="602.5" y="155.9" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">B</text>
+<circle cx="338.0" cy="313.0" r="8.6" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="338.0" y="316.9" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">C</text>
+<circle cx="607.1" cy="375.1" r="8.6" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="607.1" y="379.0" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">D</text>
+<circle cx="213.8" cy="234.8" r="8.6" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="213.8" y="238.7" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">F</text>
+<circle cx="464.5" cy="301.5" r="8.6" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="464.5" y="305.4" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">K</text>
+<circle cx="855.5" cy="60.0" r="8.6" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="855.5" y="63.9" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">L</text>
+<text x="930.0" y="651.0" class="rs" text-anchor="end">N ↑ · one square of the grid = 225 · 40 × 28 modules</text>
+</svg></figure>
+
+<h2>How the floors connect</h2>
+<p class="note">Solid = stairs people use. Dashed = cat-only. An arrow = one way, down. Dotted green = you look down from the roof onto where you began.</p>
+<div class="wide"><svg viewBox="0 0 960 400" role="img" aria-label="How the floors connect">
+<rect x="0" y="28" width="960" height="80" fill="var(--band)" opacity=".5"/>
+<text x="954" y="40" class="rs" text-anchor="end" font-weight="700">ROOF</text>
+<rect x="0" y="118" width="960" height="80" fill="var(--band)" opacity=".5"/>
+<text x="954" y="130" class="rs" text-anchor="end" font-weight="700">UPPER FLOOR</text>
+<rect x="0" y="208" width="960" height="80" fill="var(--band)" opacity=".5"/>
+<text x="954" y="220" class="rs" text-anchor="end" font-weight="700">GROUND</text>
+<rect x="0" y="298" width="960" height="80" fill="var(--band)" opacity=".5"/>
+<text x="954" y="310" class="rs" text-anchor="end" font-weight="700">BASEMENT</text>
+<line x1="104" y1="160" x2="104" y2="230" stroke="var(--catline)" stroke-width="3.4" stroke-dasharray="6 4"/>
+<line x1="170" y1="160" x2="170" y2="328" stroke="var(--catline)" stroke-width="3.4" stroke-dasharray="6 4"/>
+<line x1="236" y1="160" x2="236" y2="320" stroke="var(--human)" stroke-width="3.4"/>
+<line x1="318" y1="160" x2="318" y2="230" stroke="var(--catline)" stroke-width="3.4" stroke-dasharray="6 4"/>
+<line x1="362" y1="250" x2="362" y2="328" stroke="var(--catline)" stroke-width="3.4" stroke-dasharray="6 4"/>
+<line x1="475" y1="160" x2="475" y2="230" stroke="var(--human)" stroke-width="3.4"/>
+<line x1="580" y1="70" x2="580" y2="230" stroke="var(--catline)" stroke-width="3.4" stroke-dasharray="6 4"/>
+<line x1="640" y1="70" x2="640" y2="320" stroke="var(--human)" stroke-width="3.4"/>
+<line x1="716" y1="160" x2="716" y2="320" stroke="var(--human)" stroke-width="3.4"/>
+<line x1="774" y1="70" x2="774" y2="230" stroke="var(--human)" stroke-width="3.4"/>
+<line x1="880" y1="250" x2="880" y2="320" stroke="var(--human)" stroke-width="3.4"/>
+<line x1="36" y1="70" x2="36" y2="226" stroke="var(--view)" stroke-width="2.2" stroke-dasharray="2 4"/>
+<line x1="510" y1="70" x2="510" y2="226" stroke="var(--view)" stroke-width="2.2" stroke-dasharray="2 4"/>
+<text x="70" y="16" class="rn" text-anchor="middle" font-weight="700">Cat holding hall</text>
+<rect x="8" y="46" width="124" height="46" rx="5" fill="var(--roof2)" stroke="var(--wall)" stroke-width="1.2"/><text x="70" y="73" class="rn" text-anchor="middle">roof ventilators</text>
+<rect x="8" y="136" width="124" height="46" rx="5" fill="var(--cat)" stroke="var(--wall)" stroke-width="1.2"/><text x="70" y="163" class="rn" text-anchor="middle">(double height)</text>
+<rect x="8" y="226" width="124" height="46" rx="5" fill="var(--cat)" stroke="var(--wall)" stroke-width="1.2"/><text x="70" y="253" class="rn" text-anchor="middle">START</text>
+<text x="205" y="16" class="rn" text-anchor="middle" font-weight="700">Cat wing rooms</text>
+<rect x="143" y="46" width="124" height="46" rx="5" fill="var(--roof2)" stroke="var(--wall)" stroke-width="1.2"/><text x="205" y="73" class="rn" text-anchor="middle">roof</text>
+<rect x="143" y="136" width="124" height="46" rx="5" fill="var(--cat)" stroke="var(--wall)" stroke-width="1.2"/><text x="205" y="163" class="rn" text-anchor="middle">plant gallery, ward</text>
+<rect x="143" y="226" width="124" height="46" rx="5" fill="var(--cat)" stroke="var(--wall)" stroke-width="1.2"/><text x="205" y="253" class="rn" text-anchor="middle">laundry, cattery</text>
+<rect x="143" y="316" width="124" height="46" rx="5" fill="var(--base)" stroke="var(--wall)" stroke-width="1.2"/><text x="205" y="343" class="rn" text-anchor="middle">old laundry</text>
+<text x="340" y="16" class="rn" text-anchor="middle" font-weight="700">Garden and cloister</text>
+<rect x="278" y="136" width="124" height="46" rx="5" fill="var(--catwalk)" stroke="var(--wall)" stroke-width="1.2"/><text x="340" y="163" class="rn" text-anchor="middle">cloister roofs</text>
+<rect x="278" y="226" width="124" height="46" rx="5" fill="var(--garden)" stroke="var(--wall)" stroke-width="1.2"/><text x="340" y="253" class="rn" text-anchor="middle">the Garden</text>
+<rect x="278" y="316" width="124" height="46" rx="5" fill="var(--base)" stroke="var(--wall)" stroke-width="1.2"/><text x="340" y="343" class="rn" text-anchor="middle">sump, pipe tunnels</text>
+<text x="475" y="16" class="rn" text-anchor="middle" font-weight="700">Main Hall, south front</text>
+<rect x="413" y="46" width="124" height="46" rx="5" fill="var(--roof2)" stroke="var(--wall)" stroke-width="1.2"/><text x="475" y="73" class="rn" text-anchor="middle">roof, the Lantern</text>
+<rect x="413" y="136" width="124" height="46" rx="5" fill="var(--hub)" stroke="var(--wall)" stroke-width="1.2"/><text x="475" y="163" class="rn" text-anchor="middle">gallery, offices</text>
+<rect x="413" y="226" width="124" height="46" rx="5" fill="var(--hub)" stroke="var(--wall)" stroke-width="1.2"/><text x="475" y="253" class="rn" text-anchor="middle">Main Hall</text>
+<rect x="413" y="316" width="124" height="46" rx="5" fill="var(--base)" stroke="var(--wall)" stroke-width="1.2"/><text x="475" y="343" class="rn" text-anchor="middle">lost property</text>
+<text x="610" y="16" class="rn" text-anchor="middle" font-weight="700">Clinic</text>
+<rect x="548" y="46" width="124" height="46" rx="5" fill="var(--roof2)" stroke="var(--wall)" stroke-width="1.2"/><text x="610" y="73" class="rn" text-anchor="middle">roof plant</text>
+<rect x="548" y="136" width="124" height="46" rx="5" fill="var(--clinic)" stroke="var(--wall)" stroke-width="1.2"/><text x="610" y="163" class="rn" text-anchor="middle">lab, surgery gallery</text>
+<rect x="548" y="226" width="124" height="46" rx="5" fill="var(--clinic)" stroke="var(--wall)" stroke-width="1.2"/><text x="610" y="253" class="rn" text-anchor="middle">exam, surgery</text>
+<rect x="548" y="316" width="124" height="46" rx="5" fill="var(--base)" stroke="var(--wall)" stroke-width="1.2"/><text x="610" y="343" class="rn" text-anchor="middle">boiler room</text>
+<text x="745" y="16" class="rn" text-anchor="middle" font-weight="700">Dog wing, kitchen</text>
+<rect x="683" y="136" width="124" height="46" rx="5" fill="var(--catwalk)" stroke="var(--wall)" stroke-width="1.2"/><text x="745" y="163" class="rn" text-anchor="middle">roof terrace</text>
+<rect x="683" y="226" width="124" height="46" rx="5" fill="var(--dog)" stroke="var(--wall)" stroke-width="1.2"/><text x="745" y="253" class="rn" text-anchor="middle">kennels, kitchen</text>
+<rect x="683" y="316" width="124" height="46" rx="5" fill="var(--base)" stroke="var(--wall)" stroke-width="1.2"/><text x="745" y="343" class="rn" text-anchor="middle">cold store, Old Kennels</text>
+<text x="880" y="16" class="rn" text-anchor="middle" font-weight="700">Service yard</text>
+<rect x="818" y="226" width="124" height="46" rx="5" fill="var(--svc)" stroke="var(--wall)" stroke-width="1.2"/><text x="880" y="253" class="rn" text-anchor="middle">dock, van, bins</text>
+<rect x="818" y="316" width="124" height="46" rx="5" fill="var(--base)" stroke="var(--wall)" stroke-width="1.2"/><text x="880" y="343" class="rn" text-anchor="middle">delivery bay</text>
+<circle cx="104" cy="202" r="9" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="104" y="206" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">H</text>
+<path d="M170,225 l6,-11 l-12,0 z" fill="var(--catline)"/>
+<circle cx="170" cy="202" r="9" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="170" y="206" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">F</text>
+<path d="M170,315 l6,-11 l-12,0 z" fill="var(--catline)"/>
+<circle cx="170" cy="292" r="9" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="170" y="296" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">F</text>
+<circle cx="236" cy="202" r="9" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="236" y="206" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">C</text>
+<circle cx="236" cy="292" r="9" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="236" y="296" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">C</text>
+<circle cx="318" cy="202" r="9" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="318" y="206" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">G</text>
+<path d="M362,315 l6,-11 l-12,0 z" fill="var(--catline)"/>
+<circle cx="362" cy="292" r="9" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="362" y="296" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">K</text>
+<circle cx="475" cy="202" r="9" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="475" y="206" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">A</text>
+<circle cx="580" cy="112" r="9" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="580" y="116" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">J</text>
+<circle cx="580" cy="202" r="9" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="580" y="206" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">J</text>
+<circle cx="640" cy="112" r="9" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="640" y="116" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">B</text>
+<circle cx="640" cy="202" r="9" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="640" y="206" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">B</text>
+<circle cx="640" cy="292" r="9" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="640" y="296" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">B</text>
+<circle cx="716" cy="202" r="9" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="716" y="206" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">D</text>
+<circle cx="716" cy="292" r="9" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="716" y="296" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">D</text>
+<circle cx="774" cy="112" r="9" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="774" y="116" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">E</text>
+<circle cx="774" cy="202" r="9" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="774" y="206" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">E</text>
+<circle cx="880" cy="292" r="9" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/><text x="880" y="296" font-size="11" font-weight="700" text-anchor="middle" style="fill:#fff">L</text>
+<path d="M36,226 l5,-10 l-10,0 z" fill="var(--view)"/>
+<path d="M510,226 l5,-10 l-10,0 z" fill="var(--view)"/>
+</svg></div>
+<table>
+<tr><th></th><th>Link</th><th>Joins</th><th>Who</th></tr>
+<tr><td><b class="c">A</b></td><td>Main stair</td><td>Main Hall ↔ gallery</td><td>everyone</td></tr>
+<tr><td><b class="c">B</b></td><td>Service stair</td><td>basement ↔ ground ↔ upper ↔ roof</td><td>everyone, once you are behind the clinic</td></tr>
+<tr><td><b class="c">C</b></td><td>Cat-wing stair</td><td>basement ↔ ground ↔ upper</td><td>everyone</td></tr>
+<tr><td><b class="c">D</b></td><td>Dumbwaiter</td><td>cold store ↔ kitchen ↔ staff room</td><td>cat-sized; one cat rides, another sends it</td></tr>
+<tr><td><b class="c">E</b></td><td>Fire escape</td><td>exercise yard ↔ dog roof ↔ main roof</td><td>everyone, outdoors</td></tr>
+<tr><td><b class="c">F</b></td><td>Laundry chute</td><td>linen room → laundry → old laundry</td><td>cats, one way down</td></tr>
+<tr><td><b class="c">G</b></td><td>The Garden tree</td><td>garden ↔ cloister roofs</td><td>cats</td></tr>
+<tr><td><b class="c">H</b></td><td>Hatches and ducts</td><td>holding hall ↔ plant gallery</td><td>cats (built in the bay already)</td></tr>
+<tr><td><b class="c">J</b></td><td>Scaffolding</td><td>garden ↔ glazed bridge roof ↔ clinic roof</td><td>cats</td></tr>
+<tr><td><b class="c">K</b></td><td>Storm drain</td><td>garden → sump under it</td><td>cats, one way down</td></tr>
+<tr><td><b class="c">L</b></td><td>Delivery ramp</td><td>service yard ↔ delivery bay</td><td>everyone</td></tr>
+</table>
+
+<div class="two">
+<div>
+<h2>Build it in sections</h2>
+<div class="wide"><svg viewBox="0 0 460 328" role="img" aria-label="Build order">
+<rect x="32.0" y="109.0" width="88.0" height="55.0" fill="var(--s1)" stroke="var(--wall)" stroke-width="1"/>
+<circle cx="76.0" cy="136.5" r="9" fill="var(--card)" stroke="var(--wall)"/><text x="76.0" y="140.7" font-size="12" font-weight="700" text-anchor="middle">1</text>
+<rect x="120.0" y="109.0" width="55.0" height="55.0" fill="var(--s2)" stroke="var(--wall)" stroke-width="1"/>
+<rect x="32.0" y="164.0" width="143.0" height="44.0" fill="var(--s2)" stroke="var(--wall)" stroke-width="1"/>
+<rect x="32.0" y="208.0" width="66.0" height="22.0" fill="var(--s2)" stroke="var(--wall)" stroke-width="1"/>
+<circle cx="147.5" cy="136.5" r="9" fill="var(--card)" stroke="var(--wall)"/><text x="147.5" y="140.7" font-size="12" font-weight="700" text-anchor="middle">2</text>
+<rect x="175.0" y="109.0" width="110.0" height="110.0" fill="var(--s3)" stroke="var(--wall)" stroke-width="1"/>
+<circle cx="230.0" cy="164.0" r="9" fill="var(--card)" stroke="var(--wall)"/><text x="230.0" y="168.2" font-size="12" font-weight="700" text-anchor="middle">3</text>
+<rect x="98.0" y="208.0" width="77.0" height="77.0" fill="var(--s4)" stroke="var(--wall)" stroke-width="1"/>
+<rect x="175.0" y="219.0" width="165.0" height="66.0" fill="var(--s4)" stroke="var(--wall)" stroke-width="1"/>
+<rect x="340.0" y="219.0" width="44.0" height="44.0" fill="var(--s4)" stroke="var(--wall)" stroke-width="1"/>
+<rect x="153.0" y="285.0" width="154.0" height="33.0" fill="var(--s4)" stroke="var(--wall)" stroke-width="1"/>
+<circle cx="136.5" cy="246.5" r="9" fill="var(--card)" stroke="var(--wall)"/><text x="136.5" y="250.7" font-size="12" font-weight="700" text-anchor="middle">4</text>
+<rect x="175.0" y="21.0" width="121.0" height="88.0" fill="var(--s5)" stroke="var(--wall)" stroke-width="1"/>
+<circle cx="235.5" cy="65.0" r="9" fill="var(--card)" stroke="var(--wall)"/><text x="235.5" y="69.2" font-size="12" font-weight="700" text-anchor="middle">5</text>
+<rect x="285.0" y="109.0" width="88.0" height="99.0" fill="var(--s6)" stroke="var(--wall)" stroke-width="1"/>
+<rect x="296.0" y="76.0" width="77.0" height="33.0" fill="var(--s6)" stroke="var(--wall)" stroke-width="1"/>
+<rect x="373.0" y="109.0" width="55.0" height="99.0" fill="var(--s6)" stroke="var(--wall)" stroke-width="1"/>
+<circle cx="329.0" cy="158.5" r="9" fill="var(--card)" stroke="var(--wall)"/><text x="329.0" y="162.7" font-size="12" font-weight="700" text-anchor="middle">6</text>
+<rect x="296.0" y="21.0" width="143.0" height="55.0" fill="var(--s7)" stroke="var(--wall)" stroke-width="1"/>
+<circle cx="367.5" cy="48.5" r="9" fill="var(--card)" stroke="var(--wall)"/><text x="367.5" y="52.7" font-size="12" font-weight="700" text-anchor="middle">7</text>
+</svg></div>
+</div>
+<div>
+<h2>&nbsp;</h2>
+<table>
+<tr><th></th><th>Section</th><th>What it proves</th></tr>
+<tr><td><b>1</b></td><td>Cat holding block and its plant gallery</td><td>The first room, at full density. The plan you saw, with its exits placed for the rest</td></tr>
+<tr><td><b>2</b></td><td>Rest of the cat wing, both floors, catio</td><td>Stairs, an upper floor, the first look back down into the hall</td></tr>
+<tr><td><b>3</b></td><td>The Garden and its cloister</td><td>Outdoors, the tree, the roof ring: the first big loop</td></tr>
+<tr><td><b>4</b></td><td>Main Hall and the public front</td><td>The hub, the gallery, the Lantern</td></tr>
+<tr><td><b>5</b></td><td>Clinic, service corridor, basement tunnels</td><td>A second wing with its own look; below ground</td></tr>
+<tr><td><b>6</b></td><td>Dog wing, yards, kitchen, the Old Kennels</td><td>The third look; the secret area</td></tr>
+<tr><td><b>7</b></td><td>Service yard, roofs, the way out</td><td>The whole building read from above</td></tr>
+</table>
+<p class="note">Each section is playable on its own and ends on a shut door or a view into the next one. Upper floors, stairs, railings, glazed partitions, outdoor ground and roofs are new kit work, made when their section comes up.</p>
+</div>
+</div>
+
+<h2>If staff walk the building</h2>
+<p class="note">An exploratory idea (Sean, 2026-12-15): account for it in the architecture, do not implement it. The plan already carries it, and these are the choices that make it work.</p>
+<div class="two">
+<div>
+<table>
+<tr><th>The architecture gives</th><th>Where</th></tr>
+<tr><td>A believable round</td><td>The blue lines are it: office → Main Hall → cloister → each wing → kitchen → back. A ring with loops, never a dead end</td></tr>
+<tr><td>Two ways out of every room on the round</td><td>One door for people, at least one cat route: a duct, a transom, a roof, a chute</td></tr>
+<tr><td>Height out of reach</td><td>Anything from 320 up: ducts, the plant gallery, cloister roofs, tall banks, rack tops</td></tr>
+<tr><td>Quiet places no person enters</td><td>Roofs, the pipe crawl, the sump, the Old Kennels, the plant gallery</td></tr>
+<tr><td>Broken sightlines</td><td>Kennel islands, racks, the arcade, cloister piers, glazed partitions you can be seen through but not reached through</td></tr>
+<tr><td>Doors opened by routine</td><td>Every wing meets the cloister at a door a person opens on the round: a shortcut that appears without a key</td></tr>
+<tr><td>A soft landing</td><td>Yellow marks: a caught cat is carried to the nearest kennel bank. Another cat can lift the latch</td></tr>
+</table>
+</div>
+<div>
+<p><b>Where it helps.</b> It gives the human half of the building a reason to exist and makes the cat half worth learning. Staff opening doors is the gentlest possible way to gate a mansion-style building: no keys, no locks, just a person doing their job. Being carried back to a kennel and let out by a friend is a ready-made co-operative moment, and it makes the yellow marks places you remember.</p>
+<p><b>Where it pulls against us.</b> Your own rules say no pressure, and the freedom to mess around. Anything that patrols and catches is pressure, so it has to play as hide-and-seek with a slow, distractible grown-up, never as a chase. The cat's movement is not ready to be tested under pressure: it cannot crouch or hop low, and ledge grabs still miss, which is funny when nothing is at stake and unfair when someone is reaching for you. It is also the largest system we would have taken on: people who walk three floors, open doors and do it in step for two players.</p>
+<p><b>What I would do.</b> Build the architecture for it, which costs nothing extra. When the first wings exist, try one employee on a fixed round who opens doors, tidies what cats knock over and reacts, but cannot catch. If that alone makes the building feel alive, catching is an option on top, not a foundation.</p>
+</div>
+</div>
+
+<h2>Decided on 2026-12-15</h2>
+<ul>
+<li><b>The premise is approved:</b> an old civic building expanded over different decades, with a distinct architectural identity for each wing.</li>
+<li><b>The size is approved:</b> 40 × 28 modules, about 90 × 63 m in the game; ground floor, upper floor, basement and rooftops; about forty named spaces.</li>
+<li><b>The Garden and the Main Hall</b> are the central landmarks.</li>
+<li><b>The Old Kennels</b> are the major hidden area; smaller secrets and discoveries are to be added as each section is designed.</li>
+<li><b>The rooftop</b> is the proposed ending of the chapter.</li>
+<li><b>Seven construction sections,</b> built and validated one at a time. Next: section 1, the cat holding block and its plant gallery.</li>
+<li><b>Every required progression interaction stays solvable solo;</b> multiplayer remains fundamental. No timers, no scores.</li>
+<li><b>Shelter staff</b> remain exploratory: allowed for in the architecture, not implemented.</li>
+</ul>
+</main></body></html>

@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CatVentures - The Pound: Phase 3 plan, the cat holding block</title>
+<style>
+  :root { --bg:#faf8f4; --card:#fff; --text:#20242a; --muted:#5b636e; --line:#e3ddd2; --accent:#a8500a;
+          --zs:#ece8df; --za:#e2e6ea; --zl:#f1e6d2; --zw:#dfe9e4; --zt:#e6e2ee; --wall:#2b3038; --col:#555c66; --char:#3a3f47; --steel:#9aa1aa;
+          --glass:#3b8fc4; --hi:#7a3fb0; --mid:#d2640a; --low:#0d7d86; --yel:#e0ac1c; --k1:#e9e2d0; --k2:#cdbf9f; --k3:#a08e68; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#15171a; --card:#1d2024; --text:#e7e8ea; --muted:#a2a9b3; --line:#30353c; --accent:#f0b35a;
+            --zs:#26282b; --za:#222a31; --zl:#322c20; --zw:#22302a; --zt:#2a2733; --wall:#c9ced6; --col:#8d949e; --char:#aab1ba; --steel:#6f7781;
+            --glass:#6db6e6; --hi:#c79bf0; --mid:#f0a35a; --low:#62d0d8; --yel:#f0c84a; --k1:#5a5546; --k2:#857a5c; --k3:#b7a777; }
+  }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width:72rem; margin:0 auto; padding:1.6rem 1.25rem 3rem; }
+  h1 { font-size:1.6rem; margin:0 0 .2rem; } .sub { color:var(--muted); margin:0 0 1rem; }
+  svg { width:100%; height:auto; display:block; border:1px solid var(--line); border-radius:8px; background:var(--card); }
+  svg text { font-family:"Segoe UI", system-ui, sans-serif; fill:var(--text); }
+  .t { font-size:12px; } .ts { font-size:9.5px; fill:var(--muted); } .tz { font-size:12.5px; font-weight:700; letter-spacing:.04em; } .tb { font-size:12px; font-weight:700; }
+  .cols { display:grid; grid-template-columns:repeat(auto-fit, minmax(20rem, 1fr)); gap:.2rem 2rem; margin-top:1rem; font-size:.93rem; }
+  .cols p { margin:.15rem 0; } b.n { display:inline-block; min-width:1.5rem; color:var(--accent); }
+  i.k { display:inline-block; width:2.2rem; height:.7rem; vertical-align:middle; margin-right:.4rem; border:1px solid var(--line); }
+</style></head><body><main>
+<h1>Phase 3: the cat holding block</h1>
+<p class="sub">Proposed 2026-12-15, north at the top · nothing built · now <b>section 1</b> of the facility master plan (<code>pound-masterplan.html</code>) and to be fitted to it before it is built · map <code>Pound_CatHolding</code>; <code>Pound_RoomKit</code> stays as the test map</p>
+<svg viewBox="0 0 1030 760" role="img" aria-label="Top-down plan of the cat holding block"><defs><marker id="am" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--mid)"/></marker><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="var(--hi)" stroke-width="1" stroke-opacity=".35"/></pattern><pattern id="slat" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="var(--steel)"/><line x1="1" y1="0" x2="1" y2="4" stroke="var(--char)" stroke-width="1.2"/></pattern></defs><rect x="62.0" y="46.0" width="562.5" height="562.5" rx="0" fill="var(--zs)"/>
+<rect x="624.5" y="46.0" width="112.5" height="562.5" rx="0" fill="var(--za)"/>
+<rect x="737.0" y="46.0" width="225.0" height="225.0" rx="0" fill="var(--zl)"/>
+<rect x="737.0" y="271.0" width="225.0" height="225.0" rx="0" fill="var(--zw)"/>
+<rect x="737.0" y="496.0" width="225.0" height="112.5" rx="0" fill="var(--zt)"/>
+<rect x="287.0" y="608.5" width="112.5" height="112.5" rx="0" fill="var(--zt)"/>
+<rect x="632.0" y="53.5" width="97.5" height="547.5" fill="url(#hatch)" stroke="var(--hi)" stroke-width="1.6" stroke-dasharray="5 3"/>
+<rect x="54.5" y="38.5" width="915.0" height="15.0" rx="0" fill="var(--wall)"/>
+<rect x="54.5" y="38.5" width="15.0" height="577.5" rx="0" fill="var(--wall)"/>
+<rect x="54.5" y="601.0" width="255.0" height="15.0" rx="0" fill="var(--wall)"/>
+<rect x="377.0" y="601.0" width="592.5" height="15.0" rx="0" fill="var(--wall)"/>
+<rect x="954.5" y="38.5" width="15.0" height="577.5" rx="0" fill="var(--wall)"/>
+<rect x="617.0" y="158.5" width="15.0" height="112.5" rx="0" fill="var(--wall)"/>
+<rect x="617.0" y="496.0" width="15.0" height="112.5" rx="0" fill="var(--wall)"/>
+<rect x="729.5" y="46.0" width="15.0" height="135.0" rx="0" fill="var(--wall)"/>
+<rect x="729.5" y="248.5" width="15.0" height="45.0" rx="0" fill="var(--wall)"/>
+<rect x="729.5" y="361.0" width="15.0" height="157.5" rx="0" fill="var(--wall)"/>
+<rect x="729.5" y="586.0" width="15.0" height="22.5" rx="0" fill="var(--wall)"/>
+<rect x="737.0" y="263.5" width="135.0" height="15.0" rx="0" fill="var(--wall)"/>
+<rect x="939.5" y="263.5" width="22.5" height="15.0" rx="0" fill="var(--wall)"/>
+<rect x="737.0" y="488.5" width="225.0" height="15.0" rx="0" fill="var(--wall)"/>
+<rect x="279.5" y="608.5" width="15.0" height="120.0" rx="0" fill="var(--wall)"/>
+<rect x="392.0" y="608.5" width="15.0" height="120.0" rx="0" fill="var(--wall)"/>
+<rect x="279.5" y="713.5" width="127.5" height="15.0" rx="0" fill="var(--wall)"/>
+<rect x="62.0" y="490.5" width="112.5" height="11.0" rx="0" fill="var(--char)"/>
+<line x1="74.0" y1="46.0" x2="162.5" y2="46.0" stroke="var(--glass)" stroke-width="4.5"/>
+<line x1="62.0" y1="58.0" x2="62.0" y2="146.5" stroke="var(--glass)" stroke-width="4.5"/>
+<line x1="186.5" y1="46.0" x2="275.0" y2="46.0" stroke="var(--glass)" stroke-width="4.5"/>
+<line x1="299.0" y1="46.0" x2="387.5" y2="46.0" stroke="var(--glass)" stroke-width="4.5"/>
+<line x1="62.0" y1="283.0" x2="62.0" y2="371.5" stroke="var(--glass)" stroke-width="4.5"/>
+<line x1="411.5" y1="46.0" x2="500.0" y2="46.0" stroke="var(--glass)" stroke-width="4.5"/>
+<line x1="62.0" y1="395.5" x2="62.0" y2="484.0" stroke="var(--glass)" stroke-width="4.5"/>
+<line x1="524.0" y1="46.0" x2="612.5" y2="46.0" stroke="var(--glass)" stroke-width="4.5"/>
+<line x1="62.0" y1="508.0" x2="62.0" y2="596.5" stroke="var(--glass)" stroke-width="4.5"/>
+<line x1="624.5" y1="58.0" x2="624.5" y2="146.5" stroke="var(--wall)" stroke-width="1.6" stroke-dasharray="5 4"/>
+<line x1="624.5" y1="283.0" x2="624.5" y2="371.5" stroke="var(--wall)" stroke-width="1.6" stroke-dasharray="5 4"/>
+<line x1="624.5" y1="395.5" x2="624.5" y2="484.0" stroke="var(--wall)" stroke-width="1.6" stroke-dasharray="5 4"/>
+<rect x="50.8" y="34.8" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="163.2" y="34.8" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="275.8" y="34.8" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="388.2" y="34.8" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="500.8" y="34.8" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="613.2" y="34.8" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="725.8" y="34.8" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="838.2" y="34.8" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="950.8" y="34.8" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="50.8" y="597.2" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="163.2" y="597.2" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="275.8" y="597.2" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="388.2" y="597.2" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="500.8" y="597.2" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="613.2" y="597.2" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="725.8" y="597.2" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="838.2" y="597.2" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="950.8" y="597.2" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="50.8" y="147.2" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="50.8" y="259.8" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="50.8" y="372.2" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="50.8" y="484.8" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="613.2" y="147.2" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="613.2" y="259.8" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="613.2" y="372.2" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="613.2" y="484.8" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="725.8" y="147.2" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="725.8" y="259.8" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="725.8" y="372.2" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="725.8" y="484.8" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="950.8" y="147.2" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="950.8" y="259.8" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="950.8" y="372.2" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="950.8" y="484.8" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="838.2" y="259.8" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="838.2" y="484.8" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="163.2" y="484.8" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="275.8" y="709.8" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<rect x="388.2" y="709.8" width="22.5" height="22.5" rx="0" fill="var(--col)"/>
+<path d="M617.0,214.8 L69.5,214.8" fill="none" stroke="var(--char)" stroke-width="47.2"/>
+<path d="M343.2,214.8 L343.2,496.0 A56.2,56.2 0 0 0 399.5,552.2 L617.0,552.2" fill="none" stroke="var(--char)" stroke-width="47.2"/>
+<path d="M617.0,214.8 L69.5,214.8" fill="none" stroke="var(--steel)" stroke-width="45.0"/>
+<path d="M343.2,214.8 L343.2,496.0 A56.2,56.2 0 0 0 399.5,552.2 L617.0,552.2" fill="none" stroke="var(--steel)" stroke-width="45.0"/>
+<rect x="615.0" y="186.8" width="19.0" height="56.0" rx="0" fill="var(--yel)"/>
+<rect x="577.0" y="184.8" width="38.0" height="60.0" rx="0" fill="url(#slat)" stroke="var(--char)" stroke-width="1"/>
+<rect x="615.0" y="524.2" width="19.0" height="56.0" rx="0" fill="var(--yel)"/>
+<rect x="577.0" y="522.2" width="38.0" height="60.0" rx="0" fill="url(#slat)" stroke="var(--char)" stroke-width="1"/>
+<rect x="76.0" y="158.5" width="52.5" height="112.5" rx="0" fill="var(--k3)" stroke="var(--wall)" stroke-width="1.2"/>
+<text x="102.2" y="219.2" class="tb" text-anchor="middle" >3</text>
+<rect x="76.0" y="271.0" width="52.5" height="112.5" rx="0" fill="var(--k2)" stroke="var(--wall)" stroke-width="1.2"/>
+<text x="102.2" y="331.8" class="tb" text-anchor="middle" >2</text>
+<rect x="76.0" y="524.0" width="52.5" height="56.0" rx="0" fill="var(--k2)" stroke="var(--wall)" stroke-width="1.2"/>
+<text x="102.2" y="556.5" class="tb" text-anchor="middle" >2</text>
+<rect x="174.5" y="60.0" width="112.5" height="52.5" rx="0" fill="var(--k2)" stroke="var(--wall)" stroke-width="1.2"/>
+<text x="230.8" y="90.8" class="tb" text-anchor="middle" >2</text>
+<rect x="298.0" y="60.0" width="56.5" height="52.5" rx="0" fill="var(--k1)" stroke="var(--wall)" stroke-width="1.2"/>
+<text x="326.2" y="90.8" class="tb" text-anchor="middle" >1</text>
+<rect x="275.8" y="271.0" width="52.5" height="112.5" rx="0" fill="var(--k3)" stroke="var(--wall)" stroke-width="1.2"/>
+<text x="302.0" y="331.8" class="tb" text-anchor="middle" >3</text>
+<rect x="275.8" y="383.5" width="52.5" height="56.2" rx="0" fill="var(--k1)" stroke="var(--wall)" stroke-width="1.2"/>
+<text x="302.0" y="416.1" class="tb" text-anchor="middle" >1</text>
+<rect x="358.2" y="271.0" width="52.5" height="56.2" rx="0" fill="var(--k3)" stroke="var(--wall)" stroke-width="1.2"/>
+<text x="384.5" y="303.6" class="tb" text-anchor="middle" >3</text>
+<rect x="358.2" y="327.2" width="52.5" height="112.5" rx="0" fill="var(--k2)" stroke="var(--wall)" stroke-width="1.2"/>
+<text x="384.5" y="388.0" class="tb" text-anchor="middle" >2</text>
+<polygon points="102.0,179.0 103.9,183.8 109.1,184.2 105.1,187.5 106.4,192.6 102.0,189.8 97.6,192.6 98.9,187.5 94.9,184.2 100.1,183.8" fill="var(--yel)" stroke="var(--wall)" stroke-width=".8"/>
+<path d="M132.0,186.5 L169.5,186.5" stroke="var(--mid)" stroke-width="2" marker-end="url(#am)"/>
+<polygon points="102.0,235.5 103.9,240.3 109.1,240.7 105.1,244.0 106.4,249.1 102.0,246.3 97.6,249.1 98.9,244.0 94.9,240.7 100.1,240.3" fill="var(--yel)" stroke="var(--wall)" stroke-width=".8"/>
+<path d="M132.0,243.0 L169.5,243.0" stroke="var(--mid)" stroke-width="2" marker-end="url(#am)"/>
+<polygon points="102.0,291.5 103.9,296.3 109.1,296.7 105.1,300.0 106.4,305.1 102.0,302.3 97.6,305.1 98.9,300.0 94.9,296.7 100.1,296.3" fill="var(--yel)" stroke="var(--wall)" stroke-width=".8"/>
+<path d="M132.0,299.0 L169.5,299.0" stroke="var(--mid)" stroke-width="2" marker-end="url(#am)"/>
+<polygon points="102.0,348.0 103.9,352.8 109.1,353.2 105.1,356.5 106.4,361.6 102.0,358.8 97.6,361.6 98.9,356.5 94.9,353.2 100.1,352.8" fill="var(--yel)" stroke="var(--wall)" stroke-width=".8"/>
+<path d="M132.0,355.5 L169.5,355.5" stroke="var(--mid)" stroke-width="2" marker-end="url(#am)"/>
+<rect x="72.0" y="406.0" width="22.5" height="56.0" rx="2" fill="var(--card)" stroke="var(--accent)" stroke-width="2"/>
+<text x="83.2" y="437.5" class="ts" text-anchor="middle" ></text>
+<text x="97.0" y="437.5" class="ts" text-anchor="start" >rack</text>
+<rect x="422.0" y="56.0" width="112.5" height="22.5" rx="2" fill="var(--card)" stroke="var(--accent)" stroke-width="2"/>
+<text x="478.2" y="70.8" class="ts" text-anchor="middle" ></text>
+<text x="478.0" y="89.5" class="ts" text-anchor="middle" >rack</text>
+<rect x="412.0" y="576.0" width="112.5" height="22.5" rx="2" fill="var(--card)" stroke="var(--accent)" stroke-width="2"/>
+<text x="468.2" y="590.8" class="ts" text-anchor="middle" >rack</text>
+<rect x="474.5" y="326.0" width="75.0" height="37.5" rx="2" fill="var(--card)" stroke="var(--accent)" stroke-width="2"/>
+<text x="512.0" y="348.2" class="ts" text-anchor="middle" >table</text>
+<rect x="492.0" y="398.5" width="50.0" height="30.0" rx="2" fill="var(--card)" stroke="var(--wall)" stroke-width="1"/>
+<text x="517.0" y="417.0" class="ts" text-anchor="middle" >trolley</text>
+<rect x="157.0" y="131.0" width="50.0" height="30.0" rx="2" fill="var(--card)" stroke="var(--wall)" stroke-width="1"/>
+<text x="182.0" y="149.5" class="ts" text-anchor="middle" >trolley</text>
+<rect x="547.0" y="101.0" width="50.0" height="30.0" rx="2" fill="var(--card)" stroke="var(--wall)" stroke-width="1"/>
+<text x="572.0" y="119.5" class="ts" text-anchor="middle" >trolley</text>
+<rect x="552.0" y="281.0" width="30.0" height="45.0" rx="2" fill="var(--card)" stroke="var(--wall)" stroke-width="1"/>
+<text x="567.0" y="307.0" class="ts" text-anchor="middle" >carrier</text>
+<rect x="137.0" y="541.0" width="30.0" height="45.0" rx="2" fill="var(--card)" stroke="var(--wall)" stroke-width="1"/>
+<text x="152.0" y="567.0" class="ts" text-anchor="middle" >carrier</text>
+<rect x="187.0" y="566.0" width="35.0" height="30.0" rx="2" fill="var(--card)" stroke="var(--wall)" stroke-width="1"/>
+<text x="204.5" y="584.5" class="ts" text-anchor="middle" >boxes</text>
+<rect x="232.0" y="551.0" width="35.0" height="30.0" rx="2" fill="var(--card)" stroke="var(--wall)" stroke-width="1"/>
+<text x="249.5" y="569.5" class="ts" text-anchor="middle" >box</text>
+<rect x="582.0" y="571.0" width="30.0" height="25.0" rx="2" fill="var(--card)" stroke="var(--wall)" stroke-width="1"/>
+<text x="597.0" y="587.0" class="ts" text-anchor="middle" >bskt</text>
+<rect x="642.0" y="76.0" width="35.0" height="35.0" rx="2" fill="var(--card)" stroke="var(--wall)" stroke-width="1"/>
+<text x="659.5" y="97.0" class="ts" text-anchor="middle" >boxes</text>
+<rect x="689.5" y="391.0" width="32.5" height="30.0" rx="2" fill="var(--card)" stroke="var(--wall)" stroke-width="1"/>
+<text x="705.8" y="409.5" class="ts" text-anchor="middle" >sign</text>
+<rect x="772.0" y="56.0" width="50.0" height="47.5" rx="2" fill="var(--card)" stroke="var(--wall)" stroke-width="1"/>
+<text x="797.0" y="83.2" class="ts" text-anchor="middle" >W</text>
+<rect x="827.0" y="56.0" width="50.0" height="47.5" rx="2" fill="var(--card)" stroke="var(--wall)" stroke-width="1"/>
+<text x="852.0" y="83.2" class="ts" text-anchor="middle" >W</text>
+<rect x="882.0" y="56.0" width="50.0" height="47.5" rx="2" fill="var(--card)" stroke="var(--wall)" stroke-width="1"/>
+<text x="907.0" y="83.2" class="ts" text-anchor="middle" >W</text>
+<rect x="762.0" y="196.0" width="37.5" height="26.0" rx="2" fill="var(--card)" stroke="var(--wall)" stroke-width="1"/>
+<text x="780.8" y="212.5" class="ts" text-anchor="middle" >bskt</text>
+<rect x="842.0" y="171.0" width="75.0" height="37.5" rx="2" fill="var(--card)" stroke="var(--accent)" stroke-width="2"/>
+<text x="879.5" y="193.2" class="ts" text-anchor="middle" >table</text>
+<rect x="927.0" y="346.0" width="27.5" height="52.5" rx="2" fill="var(--card)" stroke="var(--wall)" stroke-width="1"/>
+<text x="940.8" y="375.8" class="ts" text-anchor="middle" >sink</text>
+<rect x="752.0" y="473.5" width="112.5" height="15.0" rx="2" fill="var(--card)" stroke="var(--accent)" stroke-width="2"/>
+<text x="808.2" y="484.5" class="ts" text-anchor="middle" >rack</text>
+<rect x="882.0" y="326.0" width="30.0" height="30.0" rx="2" fill="var(--card)" stroke="var(--wall)" stroke-width="1"/>
+<text x="897.0" y="344.5" class="ts" text-anchor="middle" >bkt</text>
+<rect x="762.0" y="583.5" width="112.5" height="17.5" rx="2" fill="var(--card)" stroke="var(--accent)" stroke-width="2"/>
+<text x="818.2" y="595.8" class="ts" text-anchor="middle" >rack</text>
+<rect x="887.0" y="516.0" width="60.0" height="35.0" rx="2" fill="var(--card)" stroke="var(--wall)" stroke-width="1"/>
+<text x="917.0" y="537.0" class="ts" text-anchor="middle" >boxes</text>
+<rect x="297.0" y="681.0" width="45.0" height="30.0" rx="2" fill="var(--card)" stroke="var(--wall)" stroke-width="1"/>
+<text x="319.5" y="699.5" class="ts" text-anchor="middle" >boxes</text>
+<path d="M682.0,214.8 L343.2,214.8 L343.2,496.0 A56.2,56.2 0 0 0 399.5,552.2 L682.0,552.2 L682.0,214.8 Z" fill="none" stroke="var(--hi)" stroke-width="2.4" stroke-dasharray="7 4"/>
+<path d="M343.2,214.8 L82.0,214.8" fill="none" stroke="var(--hi)" stroke-width="2.4" stroke-dasharray="7 4"/>
+<path d="M102.0,346.0 L84.5,434.0 L118.0,496.0 L102.0,546.0" fill="none" stroke="var(--mid)" stroke-width="2.2" stroke-dasharray="3 3"/>
+<path d="M302.0,413.5 L384.5,391.0 L384.5,299.0" fill="none" stroke="var(--mid)" stroke-width="2.2" stroke-dasharray="3 3"/>
+<path d="M231.0,86.0 L326.0,86.0 L429.5,67.0 L527.0,67.0" fill="none" stroke="var(--mid)" stroke-width="2.2" stroke-dasharray="3 3"/>
+<path d="M682.0,214.8 L787.0,214.8 L905.8,236.0 L905.8,306.0 L787.0,327.2 L682.0,327.2 L682.0,214.8" fill="none" stroke="var(--low)" stroke-width="2.2" stroke-dasharray="1 4" stroke-linecap="round"/>
+<path d="M343.2,266.0 L343.2,446.0" fill="none" stroke="var(--low)" stroke-width="2.2" stroke-dasharray="1 4" stroke-linecap="round"/>
+<path d="M318.0,275.0 l6,10 l-12,0 z" fill="var(--hi)"/>
+<path d="M368.5,275.0 l6,10 l-12,0 z" fill="var(--hi)"/>
+<path d="M121.0,171.0 l6,10 l-12,0 z" fill="var(--hi)"/>
+<circle cx="147.0" cy="326.0" r="10.5" fill="var(--accent)" stroke="var(--card)" stroke-width="1.6"/><text x="147.0" y="330.4" font-size="12.5" font-weight="700" text-anchor="middle" style="fill:#fff">1</text>
+<circle cx="442.0" cy="366.0" r="10.5" fill="var(--accent)" stroke="var(--card)" stroke-width="1.6"/><text x="442.0" y="370.4" font-size="12.5" font-weight="700" text-anchor="middle" style="fill:#fff">2</text>
+<circle cx="367.0" cy="191.0" r="10.5" fill="var(--accent)" stroke="var(--card)" stroke-width="1.6"/><text x="367.0" y="195.4" font-size="12.5" font-weight="700" text-anchor="middle" style="fill:#fff">3</text>
+<circle cx="604.5" cy="171.0" r="10.5" fill="var(--accent)" stroke="var(--card)" stroke-width="1.6"/><text x="604.5" y="175.4" font-size="12.5" font-weight="700" text-anchor="middle" style="fill:#fff">4</text>
+<circle cx="624.5" cy="356.0" r="10.5" fill="var(--accent)" stroke="var(--card)" stroke-width="1.6"/><text x="624.5" y="360.4" font-size="12.5" font-weight="700" text-anchor="middle" style="fill:#fff">5</text>
+<circle cx="849.5" cy="146.0" r="10.5" fill="var(--accent)" stroke="var(--card)" stroke-width="1.6"/><text x="849.5" y="150.4" font-size="12.5" font-weight="700" text-anchor="middle" style="fill:#fff">6</text>
+<circle cx="849.5" cy="391.0" r="10.5" fill="var(--accent)" stroke="var(--card)" stroke-width="1.6"/><text x="849.5" y="395.4" font-size="12.5" font-weight="700" text-anchor="middle" style="fill:#fff">7</text>
+<circle cx="152.0" cy="511.0" r="10.5" fill="var(--accent)" stroke="var(--card)" stroke-width="1.6"/><text x="152.0" y="515.4" font-size="12.5" font-weight="700" text-anchor="middle" style="fill:#fff">8</text>
+<circle cx="912.0" cy="583.5" r="10.5" fill="var(--accent)" stroke="var(--card)" stroke-width="1.6"/><text x="912.0" y="587.9" font-size="12.5" font-weight="700" text-anchor="middle" style="fill:#fff">9</text>
+<circle cx="343.0" cy="666.0" r="10.5" fill="var(--accent)" stroke="var(--card)" stroke-width="1.6"/><text x="343.0" y="670.4" font-size="12.5" font-weight="700" text-anchor="middle" style="fill:#fff">10</text>
+<text x="712.0" y="446.0" class="t" text-anchor="middle" transform="rotate(-90 712.0 446.0)">service aisle</text>
+<text x="849.5" y="246.0" class="tz" text-anchor="middle" >LAUNDRY</text>
+<text x="849.5" y="446.0" class="tz" text-anchor="middle" >WASH ROOM</text>
+<text x="849.5" y="557.0" class="tz" text-anchor="middle" >STORE</text>
+<text x="343.0" y="651.0" class="ts" text-anchor="middle" >exit, shut</text>
+<text x="212.0" y="426.0" class="tz" text-anchor="middle" >CAT HOLDING HALL</text>
+<text x="212.0" y="439.0" class="ts" text-anchor="middle" >900 high, windows north and west</text>
+<text x="343.0" y="39.0" class="ts" text-anchor="middle" style="fill:var(--glass)">windows</text>
+<text x="680.5" y="39.0" class="ts" text-anchor="middle" style="fill:var(--hi)">plant gallery above</text>
+<text x="407.0" y="636.0" class="ts" text-anchor="start" >hall 1125 × 1125 · whole block 1800 × 1350 · grid 225</text></svg>
+<div class="cols">
+<div>
+<p><b class="n">1</b> <b>Start:</b> four kennels on the second tier of the west bank, doors open, facing the room</p>
+<p><b class="n">2</b> <b>The island:</b> two banks back to back, three heights, a cat alley through the middle</p>
+<p><b class="n">3</b> <b>Duct junction</b> over the island: where the high routes meet</p>
+<p><b class="n">4</b> <b>Two yellow hatches</b> with grille ramps into the plant gallery</p>
+<p><b class="n">5</b> <b>The arcade:</b> open bays to the service aisle, clerestory windows above</p>
+</div><div>
+<p><b class="n">6</b> <b>Laundry:</b> three washers, shelves, a table</p>
+<p><b class="n">7</b> <b>Wash room:</b> the sink, supplies; an inner door to the laundry</p>
+<p><b class="n">8</b> <b>Isolation nook</b> behind a low wall you can walk along</p>
+<p><b class="n">9</b> <b>Store</b> off the aisle: racks and boxes</p>
+<p><b class="n">10</b> <b>Vestibule:</b> the way out of the block, shut</p>
+</div><div>
+<p><i class="k" style="background:var(--k1)"></i>kennel bank, 1 tier, top 127.5</p>
+<p><i class="k" style="background:var(--k2)"></i>2 tiers, top 225</p>
+<p><i class="k" style="background:var(--k3)"></i>3 tiers, top 322.5</p>
+<p><i class="k" style="background:var(--steel)"></i>duct, top 445; plant gallery floor 494</p>
+<p><i class="k" style="border:2px solid var(--accent)"></i>new piece: rack, table (and a duct tee)</p>
+</div><div>
+<p><span style="color:var(--hi)">▬ ▬</span> high ring: ducts and plant gallery; ▲ = a way up onto it</p>
+<p><span style="color:var(--mid)">▪ ▪ ▪</span> mid level: bank tops, rack tops, the low wall</p>
+<p><span style="color:var(--low)">· · ·</span> floor loops: through the rooms, through the island's alley</p>
+<p><span style="color:var(--glass)">▬</span> windows · dashed wall = open arcade bay</p>
+</div></div>
+</main></body></html>
