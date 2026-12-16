@@ -2,6 +2,8 @@
 
 **Ruled by Sean in `/Game/Maps/ScaleCalibration` over 2026-09-13 → 09-18 (C-0). The cat's numbers are LOCKED (2026-08-24); the world scales to the cat.** Every number here is in Unreal units (cm). Anything placed in `JPN_UrbanCity` should be checkable against this page; if a new height/gap/opening isn't on it, it either fits an existing band or it needs a ruling — don't invent a fourth tier.
 
+**The pound does not use this card (2026-12-15).** The pound environment is built at 1.5× object scale with its own, partly provisional, space metrics — `Docs/pound-environment.md` §4. This card stays the rule for `JPN_UrbanCity` and the town maps; the two do not mix.
+
 ## 1. Scale rules (three multipliers, not one)
 
 | Rule | Value | Meaning |

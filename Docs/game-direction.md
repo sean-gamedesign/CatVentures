@@ -56,3 +56,18 @@ Claude also described the pitch as a journey that players finish with friends, w
 5. How progress is saved, and whether a friend can join a journey that is already under way (the `PreLogin` gate refuses late joiners today — PR-03).
 6. Whether a space has one answer to work out or several physical ways through. The pitch says "physical problem"; Claude leaned toward several ways through because it replays.
 7. The art route, open since August.
+
+## 8. Direction update — 2026-12-15 (the pound first)
+
+Sean's rulings of 2026-12-13 to 12-15, delivered as pasted briefs he develops with Codex (the decisions are his; the wording may not be). Nothing in §1–§7 is withdrawn.
+
+- **The immediate focus is the animal pound** — the first stop of the pitch. The Japanese town is **parked** until the pound exists.
+- **Multiplayer remains fundamental**, and every space must also work solo.
+- **The chaos match is not the intended primary loop** (§5 stands; its code is still untouched).
+- **Guiding creative statement, adopted 2026-12-15: "A graceful cat in a precarious world."** The emphasis is environmental complexity, exploration, verticality, curiosity and physical mischief.
+- **What Top Shelf taught.** `Proto_TopShelf` (2026-12-15) tried "get up, knock it down, go through" in one dense room. Played: climbing was fun and knocking things over was fun; the visuals were inadequate and the level design far too simple. The brief's summary: it had "confused simple mechanics with simple environments". The answer is a richer, better-made world, not more mechanics.
+- **So the pound is built as "professional greybox art"** to an approved reference image (`Docs/reference/pound/reference.png`): recognisable, functional, modelled objects with a consistent construction language. It may grow into the production art direction; that is not decided.
+- **No new movement-development cycle.** Much time has gone into movement and traversal; Sean does not want to fall back into it. Two traversal corrections were made for the pound and the subject is closed.
+- The four draft pillars (CLAUDE.md, *Project Overview*) are still drafts, not adopted.
+
+Owner of everything about the pound: `Docs/pound-environment.md`.

@@ -2,6 +2,8 @@
 
 **MUST READ before any Blueprint / AnimBP / widget / asset edit driven through the editor, and before adding runtime telemetry.** Split out of CLAUDE.md on 2026-08-16 — text unchanged. Italic `see *Section*` pointers may refer to a sibling doc; the Documentation Map in `CLAUDE.md` says which one owns it.
 
+**Sibling docs (2026-12-15):** the Blender → Unreal asset pipeline and its capture recipes are in `Docs/environment-pipeline.md`; driving and filming the cat by script is in `Docs/scripted-testing.md`.
+
 ## VibeUE (Blueprint/asset editor-control layer)
 
 The Blueprint and asset layer is edited live through **VibeUE**, which since **v5.0 (2026-08-14) is no longer its own MCP server** — it is an *expansion of Unreal 5.8's native MCP*, registering 33 service toolsets + 86 AgentSkills onto Epic's endpoint. This is the established, active workflow — used to inspect `ABP_Cat_V2`, edit widgets, and tune Blueprint defaults live.

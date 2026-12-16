@@ -1,0 +1,67 @@
+# Scripted play testing
+
+**MUST READ before running or changing `Tools/Pound/unreal/pound_scripted.py`, `pound_trials.py` or `Tools/Pound/analysis/`.** Owner of: how the cat is driven and filmed by script, the trial sets, the traps, and the results recorded on 2026-12-15.
+
+## What it is, and what it is not
+
+Editor Python injects real input into a play session every frame (the same path a key takes), records the cat's position, grab state, head and paws, and can film it. It answers **mechanical** questions — does a grab fire here, does the cat end up inside X, did a change alter the path — and gives before / after comparisons.
+
+It does not judge feel, look or camera. Those stay with Sean at the keyboard (`Docs/tooling.md`, PIE workflow).
+
+**Standing rulings (Sean, 2026-12-15):** keep it, extend it only when a task needs it, no testing framework. **Expanding automated movement testing is parked** (`Docs/pound-environment.md` §11): use what exists for a focused check of a change, sized to that change.
+
+## Running a set
+
+```python
+import unreal
+exec(open(r"C:\Projects\CatVentures\Tools\Pound\unreal\pound_scripted.py").read())
+exec(open(r"C:\Projects\CatVentures\Tools\Pound\unreal\pound_trials.py").read())
+run(doors(), name="doors")          # starts a play session and returns at once
+```
+
+- Build the trial list **before** `run` (it reads rig positions from the open map by actor label; that is refused during play).
+- Wait for `Saved/Pound/Scripted/_done.flag` (it appears when the last trial ends), then `finish()` in a **later** call; start the next run in another call. `stop()` gives up early. `status()` reports progress and ticks per second.
+- Results: `Saved/Pound/Scripted/<stamp>_<name>.json` — per trial the spec, where it ended, whether a grab or cling fired, and a per-frame track `t, x, y, z, vz, grabbing, grab_progress, clinging, kicking, vx, vy` (+ bones, + the other machine's copy in a 2-player run).
+
+`trial(name, start, yaw, pre, jump, sprint, after, record, jump_after_travel, move, bones, who, jump2, steer)`: `jump` 0.04 = a tap, 0.7 = a full hold; `jump_after_travel` presses jump after a run-up of that length; `jump2=(delay, hold)` a second press (a kick off a cling); `steer` a different move input once airborne; `who="client"` drives the client's cat.
+
+`run(trials, name, fps=None, film=None, players=1, knobs=None, map_name="Pound_KitReview")`: `fps` caps the frame rate for the session; `film` saves stills from a fixed camera (never measure on a filmed run); `players=2` plays a listen server plus one client in the editor and records each cat on both machines; `knobs={"wall_cling_reach": 45.0}` sets traversal values on that session's cats only, to try a value before anyone changes it.
+
+**Trial sets** (`pound_trials.py`, all for `Pound_KitReview`): `doors()` closed kennels must stay closed, open ones enterable · `grabs()` the ledge-grab set with head and paw tracks · `thin_ledges()` · `metrics()` jump lengths and crawl openings · `mp_set()` · `cling_sweep()`, `cling_steer()`, `cling_intended()` · `reach_limit()`.
+
+**Reading results:** `Tools/Pound/analysis/` (see its README).
+
+## Traps — each of these silently voided a run
+
+- **Editor in the background = 3 ticks a second.** `run` switches the editor's background CPU throttle off and `finish` restores it. Check ticks per second in `status()`. Blender rendering at the same time also drags the rate down.
+- **Stale input subsystem.** Subsystems of earlier play sessions linger; input sent to one goes nowhere. The tool picks the one whose world is the current game world.
+- **`EditorAssetLibrary.load_asset` returns `None` during play.** Input actions are loaded with `unreal.load_object`, and each run keeps its own copies.
+- **Always include cases that must succeed** (an open kennel, a solid block). They are what exposed two void runs. The tool also errors if the cat does not move in trial 1.
+- **Aliasing.** A trotting cat moves exactly 2 cm a frame at 120 fps (4 at 60, 8 at 30). Take-off points a whole number of centimetres apart all meet a wall at the same point of that step — one phase measured many times. Space take-offs by an awkward number (6.37, 9.37, 15.41), and vary timings by more than a frame.
+- **Score "ended on the ledge" before "a cling happened".** A one-frame cling followed by a clean landing is not a loss.
+- **Filming:** Python cannot spawn into the play world, so the tool puts a scene capture in the editor map (tag `PoundTemp`) before play and uses the copy. Its PNGs carry an alpha channel that makes them look empty (flatten it), and it is far darker than the game view (exposure bias about 2.5). `cleanup()` removes the camera afterwards.
+- **A/B of a code change** is possible by flipping it with Live Coding (about 25 s a compile); afterwards confirm from `git diff` that the source is exactly as approved, and remember patches die with the editor.
+- Two players: the net mode cannot be read from Python; the tool checks the saved editor setting says *Play As Listen Server* and sets "number of players" to 2 for the run only.
+
+## Results on record (2026-12-15, `Pound_KitReview`, Sean's PC)
+
+Frame caps were set on a fast PC; that is not the same as slow hardware. Two machines and network delay were never tested.
+
+| Question | Result |
+|---|---|
+| Closed kennel doors (25 approaches: 0, ±25, ±45°, tap / held, pressed / run-up) | 25 of 25 stay out; 10 of 10 open approaches enter — before and after the mantle fix |
+| Mantle fix, 11 scripted grabs | pressed start: body in the solid 0.48 s / 18.9 cm → 0.13 s / 6.3–6.8; head 0.19 s / 13.9 → 0.15 s / 11.1; paws 0.24 s / 8 → 0.07 s / 5.5. Start and landing points moved ≤ 0.07 cm, duration 0.87 s both |
+| Thin ledges, 88 jumps per rate, before → after the fix | 30 fps 68 → 68 · 60 fps 73 → 74 · 120 fps 78 → 78. Ledges ≥ 20 thick at lip 150: 8 of 8 at every rate |
+| Two players (listen server + client, one editor) | same path on both machines (≤ 3 cm apart during a grab), same end point, same overlap figures on the other machine |
+| Wall cling, 78 run-up jumps at reachable ledges | reach 46: 18 lost · reach 45: 0 · reach 43: 0. Disk build with 45: 78 of 78 on the ledge |
+| Cling's own jobs at 45 | plain-wall catches 8 of 8 (always at the top of the jump), kicks 2 of 2, chimney crossings 2 of 2 |
+| Jump rise | tap 125 standing / 144 moving; held 234 at 30 fps, 245 at 60, 247 at 120 |
+| Jump length, level / 100 drop (120 fps) | trot tap 194 / 216 · trot held 260 / 278 · sprint tap 314 / 351 · sprint held 423 / 452 |
+| Crawl openings | all ten pass, down to 30 wide × 46 high |
+| Highest reliable grab at 30 fps | 280: 15 of 15 · 300: about half |
+
+Parked findings from these runs are listed in `Docs/pound-environment.md` §11 and explained in `Docs/traversal.md`.
+
+## Telemetry files
+
+PawPrint writes `Saved/PawPrint/<stamp>_host_*.csv` for every play session, scripted or not, and `pound_playlog.py` (install once per editor session; `Pound_KitReview` only) adds `<stamp>_pound_positions.csv` so a manual round can be placed on the map. A scripted run's PawPrint files share the timestamp of its result JSON — tell Sean which sessions were scripted.
