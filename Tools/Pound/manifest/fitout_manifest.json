@@ -1,0 +1,292 @@
+{
+  "units": "Unreal cm, native: furniture is real-world size x 1.5; the tee, the crawl panel and its cover hang on the grid",
+  "axes": "Blender: X right, front at -Y, Z up. Unreal import flips Y, so a piece's front is +Y in mesh space.",
+  "sockets": {
+    "rack_shelves": [
+      30.0,
+      110.0,
+      190.0,
+      270.0
+    ],
+    "rack_depth": 52.5,
+    "table_top": 127.5,
+    "wall_cap_height": 7.5,
+    "door_leaf_hinge": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "door_leaf_size": [
+      133.0,
+      6.0,
+      306.5
+    ],
+    "crawl_opening": [
+      45.0,
+      60.0
+    ],
+    "crawl_lining_proud": 3.0
+  },
+  "origins": {
+    "rack / rack_narrow / table": "centre of the footprint, at the floor; the rack's braced back is -Y in Unreal mesh space",
+    "wall_cap": "the grid line at the top of the low wall (its underside)",
+    "door_leaf / door_leaf_closed": "its hinge axis at the floor; closed it runs to +X; it opens towards its front",
+    "duct_tee": "where the axes cross; run along X (a sleeve at both ends), branch to the front, ending plain",
+    "wall_crawl": "as a wall panel: centre of the grid line at the floor",
+    "crawl_flap": "on the wall's plaster face at the floor, centred on the opening"
+  },
+  "assets": {
+    "SM_Pound_Rack_168": {
+      "key": "rack",
+      "tris": 1448,
+      "materials": [
+        "MI_Pound_BowlSteel",
+        "MI_Pound_Steel",
+        "MI_Pound_Charcoal"
+      ],
+      "collision_boxes": [
+        [
+          -84.375,
+          84.375,
+          -26.25,
+          26.25,
+          10.0,
+          30.0
+        ],
+        [
+          -84.375,
+          84.375,
+          -26.25,
+          26.25,
+          90.0,
+          110.0
+        ],
+        [
+          -84.375,
+          84.375,
+          -26.25,
+          26.25,
+          170.0,
+          190.0
+        ],
+        [
+          -84.375,
+          84.375,
+          -26.25,
+          26.25,
+          250.0,
+          270.0
+        ]
+      ]
+    },
+    "SM_Pound_Rack_112": {
+      "key": "rack_narrow",
+      "tris": 1448,
+      "materials": [
+        "MI_Pound_BowlSteel",
+        "MI_Pound_Steel",
+        "MI_Pound_Charcoal"
+      ],
+      "collision_boxes": [
+        [
+          -56.25,
+          56.25,
+          -26.25,
+          26.25,
+          10.0,
+          30.0
+        ],
+        [
+          -56.25,
+          56.25,
+          -26.25,
+          26.25,
+          90.0,
+          110.0
+        ],
+        [
+          -56.25,
+          56.25,
+          -26.25,
+          26.25,
+          170.0,
+          190.0
+        ],
+        [
+          -56.25,
+          56.25,
+          -26.25,
+          26.25,
+          250.0,
+          270.0
+        ]
+      ]
+    },
+    "SM_Pound_Table_A": {
+      "key": "table",
+      "tris": 800,
+      "materials": [
+        "MI_Pound_BowlSteel",
+        "MI_Pound_Steel",
+        "MI_Pound_Charcoal"
+      ],
+      "collision_boxes": [
+        [
+          -75.0,
+          75.0,
+          -37.5,
+          37.5,
+          107.5,
+          127.5
+        ]
+      ]
+    },
+    "SM_Pound_Wall_Cap_225": {
+      "key": "wall_cap",
+      "tris": 60,
+      "materials": [
+        "MI_Pound_Concrete"
+      ],
+      "collision_boxes": [
+        [
+          -112.5,
+          112.5,
+          -21.0,
+          21.0,
+          0.0,
+          7.5
+        ]
+      ]
+    },
+    "SM_Pound_Door_A": {
+      "key": "door_leaf",
+      "tris": 948,
+      "materials": [
+        "MI_Pound_LightGrey",
+        "MI_Pound_BowlSteel",
+        "MI_Pound_Steel",
+        "MI_Pound_Charcoal",
+        "MI_Pound_Glass"
+      ],
+      "collision_boxes": [
+        [
+          0.0,
+          133.0,
+          -3.0,
+          3.0,
+          0.0,
+          306.5
+        ]
+      ]
+    },
+    "SM_Pound_Door_A_Closed": {
+      "key": "door_leaf_closed",
+      "tris": 948,
+      "materials": [
+        "MI_Pound_LightGrey",
+        "MI_Pound_BowlSteel",
+        "MI_Pound_Steel",
+        "MI_Pound_Charcoal",
+        "MI_Pound_Glass"
+      ],
+      "collision_boxes": [
+        [
+          0.0,
+          133.0,
+          -3.0,
+          3.0,
+          0.0,
+          306.5
+        ],
+        [
+          -1.0,
+          134.0,
+          -3.0,
+          27.0,
+          0.0,
+          307.5
+        ]
+      ]
+    },
+    "SM_Pound_Duct_Tee": {
+      "key": "duct_tee",
+      "tris": 1848,
+      "materials": [
+        "MI_Pound_Steel",
+        "MI_Pound_Trim"
+      ],
+      "collision_boxes": [
+        [
+          -112.5,
+          112.5,
+          -24.0,
+          24.0,
+          -45.0,
+          45.0
+        ],
+        [
+          -24.0,
+          24.0,
+          -112.5,
+          -24.0,
+          -45.0,
+          45.0
+        ]
+      ]
+    },
+    "SM_Pound_Wall_Crawl_225": {
+      "key": "wall_crawl",
+      "tris": 600,
+      "materials": [
+        "MI_Pound_Plaster",
+        "MI_Pound_Dado",
+        "MI_Pound_Trim"
+      ],
+      "collision_boxes": [
+        [
+          -112.5,
+          -22.5,
+          -15.0,
+          15.0,
+          0.0,
+          450.0
+        ],
+        [
+          22.5,
+          112.5,
+          -15.0,
+          15.0,
+          0.0,
+          450.0
+        ],
+        [
+          -22.5,
+          22.5,
+          -15.0,
+          15.0,
+          60.0,
+          450.0
+        ]
+      ]
+    },
+    "SM_Pound_Crawl_Flap": {
+      "key": "crawl_flap",
+      "tris": 312,
+      "materials": [
+        "MI_Pound_LightGrey",
+        "MI_Pound_DarkGrey",
+        "MI_Pound_Steel"
+      ],
+      "collision_boxes": [
+        [
+          -22.5,
+          22.5,
+          -3.0,
+          33.0,
+          0.0,
+          60.0
+        ]
+      ]
+    }
+  }
+}
