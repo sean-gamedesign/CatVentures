@@ -51,6 +51,20 @@ if UES.get_editor_world().get_name() != MAP_NAME:
         print("CREATED: %s" % MAP_PATH)
 assert UES.get_editor_world().get_name() == MAP_NAME
 
+# UNDO HISTORY. The whole run is one editor transaction that is cancelled at the end, so that hundreds of spawns and
+# deletes do not pile up in the undo history (the reason and the measurements: pound_facility.py, UNDO HISTORY).
+# In host mode the host's own transaction covers this script.
+UNDO = None
+if not HOST:
+    UNDO = unreal.ScopedEditorTransaction("Pound generator (not kept in the undo history)")
+    UNDO.__enter__()
+
+    def _undo_guard(_dt):                         # the same on the next editor tick if the script stops on an error
+        UNDO.cancel()
+        unreal.unregister_slate_post_tick_callback(_UNDO_HANDLE)
+
+    _UNDO_HANDLE = unreal.register_slate_post_tick_callback(_undo_guard)
+
 PROJECT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 MANIFEST_DIR = os.path.join(PROJECT, "Tools", "Pound", "manifest")      # tracked; written by the Blender builds
 
@@ -101,9 +115,20 @@ def spawn(cls, x, y, z, yaw=0.0, pitch=0.0, roll=0.0):
     return EAS.spawn_actor_from_class(cls, unreal.Vector(ORIGIN[0] + x, ORIGIN[1] + y, z), unreal.Rotator(roll=roll, pitch=pitch, yaw=yaw))
 
 
+# In the facility the hall's high east and south windows and the roof monitor look onto built places - the upper
+# corridor, the cat wing's roofs, the roof itself - so their glass is clear there (Sean, 2026-12-16). On its own this
+# map keeps the obscured glass everywhere.
+CLEAR_GLASS = unreal.load_object(None, "/Game/Pound/Materials/MI_Pound_GlassClear.MI_Pound_GlassClear") if HOST else None
+GLASS_SLOT = [str(s.get_editor_property("imported_material_slot_name")) for s in M["window"].get_editor_property("static_materials")].index("MI_Pound_Glass")
+SEEN_THROUGH = ("East_", "South_", "Monitor_")
+
+
 def put(key, x, y, z, label, folder, yaw=0.0, pitch=0.0, roll=0.0, scale=None, see_past=False):
     a = spawn(unreal.StaticMeshActor, x, y, z, yaw, pitch, roll)
     a.static_mesh_component.set_static_mesh(M[key])
+    if HOST and key == "window" and label.startswith(SEEN_THROUGH):
+        assert CLEAR_GLASS, "missing MI_Pound_GlassClear"
+        a.static_mesh_component.set_material(GLASS_SLOT, CLEAR_GLASS)
     if scale:
         a.set_actor_scale3d(unreal.Vector(*scale))
     if see_past:                                 # the camera does not pull in for it
@@ -545,6 +570,7 @@ if not HOST:
     ws = UES.get_editor_world().get_world_settings()
     ws.modify(True)
     ws.set_editor_property("default_game_mode", GM_CLS)
+    UNDO.cancel()
     saved = LES.save_current_level()
 acts = [a for a in EAS.get_all_level_actors() if unreal.Name(ZONE_TAG) in a.tags]
 tris = 0
