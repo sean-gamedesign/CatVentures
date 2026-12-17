@@ -64,6 +64,18 @@ PALETTE = {
     "MI_Pound_Ceiling": ((0.76, 0.755, 0.74), 0.90, 0.0),
     "MI_Pound_SafetyYellow": ((0.78, 0.53, 0.08), 0.62, 0.0),      # batch 2: the hatch frame
     "MI_Pound_Cardboard": ((0.47, 0.37, 0.26), 0.92, 0.0),         # batch 3: the boxes
+    # the facility shell (2026-12-16): outdoor ground, roofs, the Garden - the same numbers as pound_kit/studio.py
+    "MI_Pound_Paving": ((0.52, 0.50, 0.47), 0.85, 0.0),
+    "MI_Pound_Lawn": ((0.29, 0.37, 0.25), 0.95, 0.0),
+    "MI_Pound_Roof": ((0.26, 0.26, 0.27), 0.90, 0.0),
+    "MI_Pound_Water": ((0.20, 0.30, 0.34), 0.12, 0.0),
+    "MI_Pound_Bark": ((0.27, 0.23, 0.19), 0.92, 0.0),
+    "MI_Pound_Leaf": ((0.24, 0.35, 0.21), 0.90, 0.0),
+    "MI_Pound_Soil": ((0.16, 0.13, 0.11), 0.95, 0.0),
+    # a wing's own dado: not a mesh slot - pound_facility.py puts it on the dado slot of that wing's walls
+    "MI_Pound_Dado_Clinic": ((0.30, 0.37, 0.34), 0.72, 0.0),
+    "MI_Pound_Dado_Dog": ((0.29, 0.34, 0.42), 0.72, 0.0),
+    "MI_Pound_Dado_Public": ((0.42, 0.34, 0.30), 0.72, 0.0),
 }
 SPECIAL = ("MI_Pound_Glass", "MI_Pound_Lamp")     # slots that are not the flat master: see _specials()
 GLASS_GLOW, GLASS_OPACITY = (1.1, 1.3, 1.5), 0.32  # window glass: emissive colour (linear) and opacity
@@ -194,14 +206,45 @@ def _specials():
     return out
 
 
-def materials():
-    """Master + instances. Safe to re-run: existing assets are kept and their values re-applied."""
+def _glass_clear():
+    """Clear glazing for a window that looks onto something built (pound_facility.py swaps it onto the glass slot):
+    nearly see-through, a faint tint and a sheen, no glow. Made once; never re-saved."""
+    path = MAT_DIR + "/MI_Pound_GlassClear"
+    m = _load(path)
+    if m:
+        return m
+    m = AT.create_asset("MI_Pound_GlassClear", MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property("two_sided", True)
+    m.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE)
+    col = MEL.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -500, -100)
+    col.set_editor_property("constant", unreal.LinearColor(0.42, 0.50, 0.54, 1.0))
+    op = MEL.create_material_expression(m, unreal.MaterialExpressionConstant, -500, 100)
+    op.set_editor_property("r", 0.10)
+    ro = MEL.create_material_expression(m, unreal.MaterialExpressionConstant, -500, 200)
+    ro.set_editor_property("r", 0.06)
+    assert MEL.connect_material_property(col, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    assert MEL.connect_material_property(op, "", unreal.MaterialProperty.MP_OPACITY)
+    assert MEL.connect_material_property(ro, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m, False)
+    print("CREATED: %s" % path)
+    return m
+
+
+def materials(only=None):
+    """Master + instances. Safe to re-run: existing assets are kept and their values re-applied.
+    only = a list of instance names: make or refresh just those (the others are not touched, so not re-saved)."""
     parent = _master()
-    _specials()
+    if only is None:
+        _specials()
+    _glass_clear()
     out = {}
     entries = {k: v + (0.0, 90.0) for k, v in PALETTE.items()}
     entries.update(REVIEW)
     for name, (rgb, rough, metal, grout, tile) in entries.items():
+        if only is not None and name not in only:
+            continue
         path = "%s/%s" % (MAT_DIR, name)
         mi = _load(path)
         if not mi:

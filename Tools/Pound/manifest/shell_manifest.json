@@ -1,0 +1,402 @@
+{
+  "units": "Unreal cm, native. Everything here hangs on the 225 grid except the tree and the fountain",
+  "axes": "Blender: X right, front at -Y, Z up. Unreal import flips Y, so a piece's front is +Y in mesh space.",
+  "sockets": {
+    "arch_opening": [
+      183.0,
+      381.5
+    ],
+    "arch_spring": 290.0,
+    "glazed_glass_from": 36.0,
+    "glazed_head": 317.5,
+    "tree_ring": [
+      150.0,
+      42.0
+    ],
+    "tree_height": 1060.0,
+    "tree_crown_radius": 460.0,
+    "tree_low_limb": [
+      -385.0,
+      -335.0,
+      387.0
+    ],
+    "ground_thickness": 15.0,
+    "roof_deck_thickness": 36.0,
+    "dwarf_wall_top": 60.0,
+    "eaves_top": 52.0,
+    "eaves_cap_top": 58.0,
+    "yard_wall_top": 330.0,
+    "yard_post_top": 346.0,
+    "fence_top": 322.0,
+    "fountain_rim": [
+      173.0,
+      44.0
+    ],
+    "fountain_water": 32.0
+  },
+  "origins": {
+    "arch / glazed": "as a wall panel: centre of the grid line at the floor; the same on both faces",
+    "tree": "centre of the trunk at the ground; the low limb leaves towards -X, +Y in Unreal mesh space",
+    "paving / lawn / roof_deck": "centre of the module, on its TOP face",
+    "dwarf_wall": "centre of the grid line at the floor (it stands in an arch bay, between the two columns)",
+    "eaves / eaves_cap": "the grid line / the node at the wall head: their underside",
+    "yard_wall / fence": "centre of the grid line at the ground",
+    "yard_post / fence_post": "the node at the ground",
+    "fountain": "centre of the basin at the ground"
+  },
+  "assets": {
+    "SM_Pound_Arch_225": {
+      "key": "arch",
+      "tris": 864,
+      "materials": [
+        "MI_Pound_Plaster",
+        "MI_Pound_Concrete"
+      ],
+      "collision_boxes": [
+        [
+          -112.5,
+          -91.5,
+          -15.0,
+          15.0,
+          0.0,
+          450.0
+        ],
+        [
+          91.5,
+          112.5,
+          -15.0,
+          15.0,
+          0.0,
+          450.0
+        ],
+        [
+          -91.5,
+          91.5,
+          -15.0,
+          15.0,
+          381.5,
+          450.0
+        ],
+        [
+          -91.5,
+          -64.0,
+          -15.0,
+          15.0,
+          355.393042443367,
+          381.5
+        ],
+        [
+          64.0,
+          91.5,
+          -15.0,
+          15.0,
+          355.393042443367,
+          381.5
+        ]
+      ]
+    },
+    "SM_Pound_Glazed_225": {
+      "key": "glazed",
+      "tris": 720,
+      "materials": [
+        "MI_Pound_Plaster",
+        "MI_Pound_Dado",
+        "MI_Pound_Charcoal",
+        "MI_Pound_Glass"
+      ],
+      "collision_boxes": [
+        [
+          -112.5,
+          112.5,
+          -15.0,
+          15.0,
+          0.0,
+          450.0
+        ]
+      ]
+    },
+    "SM_Pound_Tree_A": {
+      "key": "tree",
+      "tris": 4520,
+      "materials": [
+        "MI_Pound_Bark",
+        "MI_Pound_Leaf",
+        "MI_Pound_Concrete",
+        "MI_Pound_Soil"
+      ],
+      "collision_boxes": [
+        [
+          -36.0,
+          36.0,
+          -36.0,
+          36.0,
+          0.0,
+          300.0
+        ],
+        [
+          -150.0,
+          150.0,
+          -62.0,
+          62.0,
+          0.0,
+          42.0
+        ],
+        [
+          -62.0,
+          62.0,
+          -150.0,
+          150.0,
+          0.0,
+          42.0
+        ],
+        [
+          -106.0,
+          106.0,
+          -106.0,
+          106.0,
+          0.0,
+          42.0
+        ]
+      ]
+    },
+    "SM_Pound_Paving_225": {
+      "key": "paving",
+      "tris": 60,
+      "materials": [
+        "MI_Pound_Paving",
+        "MI_Pound_Grout"
+      ],
+      "collision_boxes": [
+        [
+          -112.5,
+          112.5,
+          -112.5,
+          112.5,
+          -15.0,
+          0.0
+        ]
+      ]
+    },
+    "SM_Pound_Lawn_225": {
+      "key": "lawn",
+      "tris": 12,
+      "materials": [
+        "MI_Pound_Lawn"
+      ],
+      "collision_boxes": [
+        [
+          -112.5,
+          112.5,
+          -112.5,
+          112.5,
+          -15.0,
+          0.0
+        ]
+      ]
+    },
+    "SM_Pound_Roof_Deck_225": {
+      "key": "roof_deck",
+      "tris": 12,
+      "materials": [
+        "MI_Pound_Roof"
+      ],
+      "collision_boxes": [
+        [
+          -112.5,
+          112.5,
+          -112.5,
+          112.5,
+          -36.0,
+          0.0
+        ]
+      ]
+    },
+    "SM_Pound_Dwarf_Wall_180": {
+      "key": "dwarf_wall",
+      "tris": 44,
+      "materials": [
+        "MI_Pound_Plaster",
+        "MI_Pound_Concrete"
+      ],
+      "collision_boxes": [
+        [
+          -91.5,
+          91.5,
+          -21.0,
+          21.0,
+          0.0,
+          60.0
+        ]
+      ]
+    },
+    "SM_Pound_Eaves_180": {
+      "key": "eaves",
+      "tris": 44,
+      "materials": [
+        "MI_Pound_Concrete"
+      ],
+      "collision_boxes": [
+        [
+          -90.5,
+          90.5,
+          -21.0,
+          21.0,
+          0.0,
+          52.0
+        ]
+      ]
+    },
+    "SM_Pound_Eaves_Cap": {
+      "key": "eaves_cap",
+      "tris": 52,
+      "materials": [
+        "MI_Pound_Concrete"
+      ],
+      "collision_boxes": [
+        [
+          -24.0,
+          24.0,
+          -24.0,
+          24.0,
+          0.0,
+          58.0
+        ]
+      ]
+    },
+    "SM_Pound_Yard_Wall_225": {
+      "key": "yard_wall",
+      "tris": 76,
+      "materials": [
+        "MI_Pound_Concrete"
+      ],
+      "collision_boxes": [
+        [
+          -112.5,
+          112.5,
+          -17.0,
+          17.0,
+          0.0,
+          330.0
+        ]
+      ]
+    },
+    "SM_Pound_Yard_Post": {
+      "key": "yard_post",
+      "tris": 108,
+      "materials": [
+        "MI_Pound_Concrete"
+      ],
+      "collision_boxes": [
+        [
+          -19.0,
+          19.0,
+          -19.0,
+          19.0,
+          0.0,
+          346.0
+        ]
+      ]
+    },
+    "SM_Pound_Fence_225": {
+      "key": "fence",
+      "tris": 664,
+      "materials": [
+        "MI_Pound_Charcoal"
+      ],
+      "collision_boxes": [
+        [
+          -112.5,
+          112.5,
+          -6.0,
+          6.0,
+          0.0,
+          322.0
+        ]
+      ]
+    },
+    "SM_Pound_Fence_Post": {
+      "key": "fence_post",
+      "tris": 204,
+      "materials": [
+        "MI_Pound_Charcoal",
+        "MI_Pound_Steel"
+      ],
+      "collision_boxes": [
+        [
+          -4.5,
+          4.5,
+          -4.5,
+          4.5,
+          0.0,
+          329.0
+        ]
+      ]
+    },
+    "SM_Pound_Fountain_A": {
+      "key": "fountain",
+      "tris": 1240,
+      "materials": [
+        "MI_Pound_Concrete",
+        "MI_Pound_Water"
+      ],
+      "collision_boxes": [
+        [
+          -173.0,
+          173.0,
+          -173.0,
+          -139.0,
+          0.0,
+          44.0
+        ],
+        [
+          -173.0,
+          173.0,
+          139.0,
+          173.0,
+          0.0,
+          44.0
+        ],
+        [
+          -173.0,
+          -139.0,
+          -139.0,
+          139.0,
+          0.0,
+          44.0
+        ],
+        [
+          139.0,
+          173.0,
+          -139.0,
+          139.0,
+          0.0,
+          44.0
+        ],
+        [
+          -139.0,
+          139.0,
+          -139.0,
+          139.0,
+          0.0,
+          6.0
+        ],
+        [
+          -22.0,
+          22.0,
+          -22.0,
+          22.0,
+          6.0,
+          148.0
+        ],
+        [
+          -62.0,
+          62.0,
+          -62.0,
+          62.0,
+          148.0,
+          162.0
+        ]
+      ]
+    }
+  }
+}

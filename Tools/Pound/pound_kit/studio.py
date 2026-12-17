@@ -79,6 +79,14 @@ def palette():
         "dark": _mat("MI_Pound_DarkGrey", (0.17, 0.175, 0.185), 0.80),
         "fabric": _mat("MI_Pound_Fabric", (0.44, 0.44, 0.45), 0.95),
         "bowl": _mat("MI_Pound_BowlSteel", (0.60, 0.61, 0.63), 0.42, 0.35),
+        # the facility shell (2026-12-16): outdoor ground, roofs, the Garden
+        "paving": _mat("MI_Pound_Paving", (0.52, 0.50, 0.47), 0.85),
+        "lawn": _mat("MI_Pound_Lawn", (0.29, 0.37, 0.25), 0.95),
+        "roof": _mat("MI_Pound_Roof", (0.26, 0.26, 0.27), 0.90),
+        "water": _mat("MI_Pound_Water", (0.20, 0.30, 0.34), 0.12),
+        "bark": _mat("MI_Pound_Bark", (0.27, 0.23, 0.19), 0.92),
+        "leaf": _mat("MI_Pound_Leaf", (0.24, 0.35, 0.21), 0.90),
+        "soil": _mat("MI_Pound_Soil", (0.16, 0.13, 0.11), 0.95),
         "floor": _mat("Studio_Floor", (0.47, 0.47, 0.48), 0.65),
         "wall": _mat("Studio_Wall", (0.66, 0.65, 0.63), 0.85),
     }
