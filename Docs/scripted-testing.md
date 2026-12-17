@@ -1,6 +1,6 @@
 # Scripted play testing
 
-**MUST READ before running or changing `Tools/Pound/unreal/pound_scripted.py`, `pound_trials.py` or `Tools/Pound/analysis/`.** Owner of: how the cat is driven and filmed by script, the trial sets, the traps, and the results recorded on 2026-12-15.
+**MUST READ before running or changing `Tools/Pound/unreal/pound_scripted.py`, `pound_trials.py` or `Tools/Pound/analysis/`.** Owner of: how the cat is driven and filmed by script, the trial sets, the traps, and the results on record (2026-12-15 and 2026-12-16).
 
 ## What it is, and what it is not
 
@@ -42,6 +42,9 @@ run(doors(), name="doors")          # starts a play session and returns at once
 - **Filming:** Python cannot spawn into the play world, so the tool puts a scene capture in the editor map (tag `PoundTemp`) before play and uses the copy. Its PNGs carry an alpha channel that makes them look empty (flatten it), and it is far darker than the game view (exposure bias about 2.5). `cleanup()` removes the camera afterwards.
 - **A/B of a code change** is possible by flipping it with Live Coding (about 25 s a compile); afterwards confirm from `git diff` that the source is exactly as approved, and remember patches die with the editor.
 - Two players: the net mode cannot be read from Python; the tool checks the saved editor setting says *Play As Listen Server* and sets "number of players" to 2 for the run only.
+- **A test line along a grid line runs into the pier at the node.** In the facility, walk mid-cell. Three "failed" routes of 2026-12-16 were this.
+- **`run()` straight after `finish()` fails** (the play session is still closing and there is no editor world): start the next run in a later call. Do not `print` what `finish()` returns.
+- **A frame-rate reading must list long frames,** not only the average: an average of 100 fps hid a 1.5 s stall every minute.
 
 ## Results on record (2026-12-15, `Pound_KitReview`, Sean's PC)
 
@@ -85,4 +88,16 @@ Focused checks sized to each batch, with trials written ad hoc (start poses are 
 | Laundry basket: in and out | 2 of 3 (lands on the rim first; keep walking and it drops in) |
 | Open box: in | 0 of 2 (a short hop perched on the rim; a running tap cleared the whole box) |
 
-Not scripted: dropping from the duct onto the tall bank (the landing strip is 89 deep), anything with two players, the camera. After playing the furnished bay Sean reported ledge-grab problems around the sink; they are recorded in `Docs/pound-environment.md` §11 and deliberately not investigated.
+## Results on record — `Pound_CatHolding` and `Pound_Facility` (2026-12-16, 30 fps)
+
+Trials written in the call that ran them (`map_name=` the map), sized to one question: can the place be played as designed. Raw files in `Saved/Pound/Scripted/`; the frame-rate tour is in `Docs/pound-environment.md` §12.
+
+| Question | Result |
+|---|---|
+| Section 1, 56 trials: out of each of the four start kennels; the three ways up, step by step; the duct ring and both ramps; the store's opening, the alley, under the table; what is shut stays shut | All as designed after four layout changes (`Docs/pound-environment.md` §10). Onto the table or the carrier roof 4 of 5: a jump from right under a table's edge goes nowhere |
+| Ground-floor shell, 27 trials: one through each kind of opening, and the long routes across the building | All arrive. A tap jump clears the arcade's low wall and lands on the tree's ring; at the fountain it carries into the basin |
+| Complete shell, 50 routes: stair A up and down; stair C four flights up and four down; stair B six flights up and two down, its roof door and yard door; the ramp up, down and down its middle; the fire escape to the dog hall's roof (z 743); ten upper-floor door routes; nine basement routes, the crawls to the sump and to the Old Kennels among them; four walks along the low roofs (all at z 518, no drop) | 50 of 50, after three test lines were moved off grid lines and one pier was taken out of the delivery bay's mouth |
+
+The trials walk straight lines: they say nothing about feel, the camera in narrow places, or two cats.
+
+Not scripted in `Pound_RoomKit`: dropping from the duct onto the tall bank (the landing strip is 89 deep), anything with two players, the camera. After playing the furnished bay Sean reported ledge-grab problems around the sink; they are recorded in `Docs/pound-environment.md` §11 and deliberately not investigated.

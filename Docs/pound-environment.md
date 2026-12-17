@@ -4,12 +4,14 @@
 
 **Where the words come from.** Sean's rulings in this phase arrived as pasted briefs he develops with Codex. The decisions are his; the wording may not be. Text in quotation marks below is from those briefs — do not present it as something Sean typed unless it says so.
 
-## 1. Start here (state at the end of 2026-12-15)
+## 1. Start here (state at the end of 2026-12-16)
 
-- **What we are building:** the animal pound the cats break out of, as **a whole explorable facility** — the complete development focus. The approved master plan is §8.
-- **Branch:** `feat/pound-environment`.
-- **Done:** Phase 0 (investigation), Phase 1 (the kennel benchmark), all of Phase 2 — the kit at native 1.5×, and kit batches 1 (architecture), 2 (utilities and the first high route) and 3 (furniture, equipment, props). **All three batches are visually approved by Sean.** The furnished review bay is map `Pound_RoomKit`. The facility master plan is approved as the working architectural direction.
-- **Next task: Phase 3, section 1 — the cat holding block and its plant gallery,** a new map `Pound_CatHolding`. Fit the existing holding-block proposal (`Docs/plans/pound-holding-block-plan.html`) into the master plan (`Docs/plans/pound-masterplan.html`), then build the playable level from the kit. `Pound_RoomKit` stays as the development and test map. No movement work, AI, objectives or complex puzzles.
+- **What we are building:** the animal pound the cats break out of, as **one continuous, interconnected facility** — the complete development focus. The approved master plan is §8.
+- **Branch:** `feat/pound-environment`, pushed.
+- **Done:** Phases 0–2 (the kennel benchmark, the kit at native 1.5×, kit batches 1–3, all visually approved by Sean). **Phase 3, section 1 — `Pound_CatHolding`,** the furnished cat holding block. **The complete shell of the whole facility — `Pound_Facility`:** basement, ground floor, upper floor and walkable roofs, with section 1 furnished inside it and nothing else furnished (§7, §8). Kit batches 4–6 were made for them (§6).
+- **Sean on the shell,** after walking the ground floor: "I'm extremely happy with the direction." He walked the complete shell the same day and had it committed; what he found is in §8, what he has not yet ruled on in §12.
+- **Extensive environment construction and furnishing are PAUSED (Sean, 2026-12-16).** Sections 2–7 stay an unfurnished shell for now.
+- **Next phase: gameplay development.** It begins with an assessment of the existing systems and the planning of the first playable co-operative encounter inside Cat Holding, provisionally titled **The Lockdown**. **Its implementation is not approved.** The direction and the proposals behind it: `Docs/game-direction.md` §10 and the creative bible, `Docs/creative-bible/creative-bible.md`.
 - **Needs Sean's approval:** anything in §11 (parked), any change to movement, multiplayer, engine, packaging or Steam, commits, pushes, and edits to `CLAUDE.md` or `Docs/`. Provisional dimensions and modelling decisions inside an approved scope are Claude's to make sensibly (§4); say what was chosen.
 - **Working rhythm (refined by Sean on 2026-12-15):** a short investigation → **a concise chat summary** → Sean's go → build → look at every Blender and Unreal result → an illustrated HTML report **at the completed milestone**, with real renders and reference comparisons → Sean plays. No elaborate HTML proposals, diagrams or mock-ups before a build unless he asks or a significant design decision warrants them (the master plan was such a case). Read docs selectively, decide autonomously inside the approved scope, do not investigate hypothetical edge cases, hand established repetitive modelling to a cheaper model. "I want the majority of our time and token expenditure going towards building the game."
 
@@ -23,6 +25,9 @@
 - **The pound should have enough depth and ambition to carry an entire adventure by itself. Whether it becomes the whole game is undecided.**
 - **Why this phase exists — the Top Shelf lesson.** The `Proto_TopShelf` experiment (2026-12-15) was played: climbing was fun and knocking things over was fun, but the visuals were inadequate and the level design far too simple. The brief's own summary: it had "confused simple mechanics with simple environments". The project had **zero static meshes** until this phase; every earlier space was scaled engine cubes.
 - **Do not fall back into movement development.** Sean, 2026-12-15: "we're starting to get lost in the weeds." Two traversal corrections were made for the pound and the subject is closed (§11). Keep the creative momentum in building the actual environment.
+- **One building (Sean, 2026-12-16).** The pound must end up one continuous, interconnected playable environment: a permanent shell first, furnished section by section afterwards. It is a conventional persistent level — no World Partition, no One File Per Actor — kept regenerable by tagged zones and one central plan file (§7).
+- **What he asks of the architecture, in every brief of 2026-12-16:** destinations visible above and beyond; looking back into familiar places from new viewpoints ("I particularly like the opportunity to look back down into the starting hall"); landmarks, and a different silhouette on each side of the Garden; interconnected vertical circulation; room for future cat shortcuts, exploration and co-operation; a distinct atmosphere below ground; a roof network round the Garden; dead-end cat openings that hint at a way up. Walking the ground floor, seeing something interesting in the distance or above made him want to investigate: "Preserve and build upon that."
+- **Story and gameplay direction of 2026-12-16** (ordinary cats, a lockdown, something waking underground; gameplay development next) is in `Docs/game-direction.md` §10.
 
 ## 3. Art direction
 
@@ -35,6 +40,9 @@
 - **Arrangement:** the staff stepped away in the middle of the working day. Nothing is square to the walls unless it is fixed to one.
 - Sean prefers the kennel's corner-cut door to the reference's rounded one. Soft goods may get softer later.
 - **Lighting:** the warm reference light is the target, with sun **raking across kennel fronts**. The first pass (batch 3) is in `pound_roomkit.py`: sun 25° high, warm, 18 lux, turned to rake the middle of the floor; a cooler sky fill at 2.4; exposure 1.5; lamps reduced to a fill; bloom 0.15; Lumen final gather 2. Not to be polished further until a complete environment exists; permanent settings also wait for a weaker test machine (not yet named).
+- **Wings are told apart by a subtle tinted dado** (2026-12-16): clinic sage, dog-wing slate, public-front terracotta; below ground a dark painted band on raw walls; in the Old Kennels aged limewash with an oxblood band. Everything else stays the restrained monochrome greybox, and safety yellow stays reserved. Whether the tints are subtle enough is Sean's to judge (§12).
+- **Glass:** obscured where nothing is built outside; clear (`MI_Pound_GlassClear`) wherever a window faces something built. In the facility map only, section 1's high east and south windows and its roof monitor are clear.
+- **Lighting in the facility is working light, not designed lighting** — enough to walk every room. One rig in `pound_facility.py` (`build_rig`): sun 25° high, 16 lux (25° or 40° is open, §12); a sky light giving 3.5 times what section 1's own map has (accepted by Sean: shade out of doors was nearly black); exposure locked per place by bounded volumes (indoors 0.9, cloister 1.3, open air 2.0, basement 0.2); plain ceiling lamps in every room, their colour temperature by wing (cat and service 4300 K, clinic 5200, dog wing 5600, public rooms 3600, cloister 3100, basement 3900, Old Kennels 3300). Each section gets designed lighting when it is furnished.
 - **Images in `Docs/reference/pound/`:** `reference.png`; the kennel (`kennel_blender_hero.png`, `kennel_reference_blender_unreal.jpg`); batch 1 (`batch1_*`); batch 2 (`batch2_reference_blender_unreal.jpg`, `batch2_kit_sheet.jpg`, `batch2_unreal_closeups.jpg`); batch 3 (`batch3_reference_unreal.jpg`, `batch3_kit_sheet.jpg`, `batch3_unreal_bay.jpg`, `batch3_unreal_closeups.jpg`, `batch3_before_after.jpg`).
 
 ## 4. Scale and metrics
@@ -59,8 +67,14 @@
 | Crawl opening | 45 wide × 60 high (the cat passes 30 × 46) | Provisional starting value |
 | Height module 225, wall 30 thick, column 45, dado rail top 127.5, glazing from 225 | — | Batch 1, approved with it |
 | Clear wall between two columns | 180 | Follows from grid and column: nothing 225 long fits between columns (the long shelf is 168.75) |
+| Storey | 450 clear + 44 slab = **494** floor to floor; basement floor −494, upper floor and low roofs 494, two-storey roofs 988 | In use in the facility |
+| Tall volumes | holding hall 900 (roof 944, monitor 1169) · dog hall 675 (roof 719) · Main Hall 1350 (roof 1394, Lantern 1844) | In use; each is one number, none ruled on |
+| Corridor | one module, 195 clear | In use; for Sean to judge at walking pace |
+| Stair | riser 24.7, going 39.375 (about 32°); a flight rises 247 over 354.375 and is 180 wide; two flights a storey; a landing slab 25 thick is the top riser | In use; every flight walked by script |
+| Rail, ramp, fire escape | rail 150 high · a ramp module rises 123.5 over 225 · fire-escape flight 105 wide | In use |
+| Pipe tunnel / basement crawl | 330 high / 75 high | In use |
 
-Sean on the provisional values: use them "to make sensible design decisions. We can refine dimensions when we experience them inside the actual environment." He has not yet ruled on hall 900 vs 675, corridor width, crawl size or gap bands; the rig for judging them is in `Pound_KitReview`.
+Sean on the provisional values: use them "to make sensible design decisions. We can refine dimensions when we experience them inside the actual environment." He has not yet ruled on hall 900 vs 675, corridor width, crawl size or gap bands; the rig for judging them is in `Pound_KitReview`, and since 2026-12-16 the real rooms are in `Pound_Facility`.
 
 **The cat, as measured on this branch** (`PrimeCatBase` carries the throwaway feel-test overrides: trot 240, sprint 390 — `Docs/movement-feel.md`):
 
@@ -89,8 +103,10 @@ Size anything the player must clear from the 30 fps figures.
 | 2 batch 1 | Architecture | **Done, approved** |
 | 2 batch 2 | Ventilation ducts, mounting hardware, service hatch, grilles, pipework; the first high route | **Done, approved** |
 | 2 batch 3 | Furniture, equipment and props; the furnished bay; first lighting pass | **Done, approved** |
-| 3 | **The facility, built in seven sections (§8). Section 1: the cat holding block and its plant gallery — map `Pound_CatHolding`** | **Next** |
-| 4 | Gameplay — objectives, puzzles, perhaps staff | Not started; nothing designed. The power-cord puzzle is not assumed to survive |
+| 3 section 1 | The cat holding block and its plant gallery, furnished — map `Pound_CatHolding`; kit batch 4 | **Done 2026-12-16**, played by Sean |
+| 3 shell | The whole facility as one shell on four levels — map `Pound_Facility` (step 1 the ground floor, step 2 the upper floor, basement, stairs and roofs); kit batches 5 and 6 | **Done 2026-12-16**, walked by Sean, committed |
+| 3 furnishing | Sections 2–7 furnished one at a time, each taking over its cells from the shell | **Paused** (Sean, 2026-12-16) |
+| 4 | Gameplay development — first an assessment of the existing systems and a plan for the first playable co-operative encounter in Cat Holding, provisionally "The Lockdown" | **Next. Implementation not approved.** The power-cord puzzle is not assumed to survive |
 
 Each milestone is shown as reference vs Blender vs Unreal, with a map Sean can play.
 
@@ -121,9 +137,18 @@ Everything is generated by scripts in `Tools/Pound/` (`Docs/environment-pipeline
 - Props: `Towel_Folded`, `Towel_Stack`, `Box_A`, `Box_B`, `Box_Open` (flaps out, hollow), `Tub` + `Tub_Lid`, `Bowl_B` (wide), `Bowl_Stack`, `Bottle_Pump`, `Bottle_Spray`, `Bucket`, `Sign_WetFloor`, `Shelf_112`, `Shelf_168`, `Shelf_Bracket`.
 - Materials added: `MI_Pound_SafetyYellow`, `MI_Pound_Cardboard`.
 
-**Shared:** `pound_kit/bay.py` assembles the review bay in Blender for every build; **`Tools/Pound/roomkit_furnish.py` is the one furnishing list** read by both the Blender bay and the Unreal generator.
+**Fit-out, batch 4** (`pound_kit/fitout.py` and `links.py`, 9 meshes, 8,412 tris, made for section 1): `Rack_168`, `Rack_112` (steel racks), `Table_A`, `Wall_Cap_225` (coping for a low wall), `Door_A` / `Door_A_Closed` (a door leaf, open and shut), `Duct_Tee`, `Wall_Crawl_225` (a wall panel with a 45 × 60 cat opening) and `Crawl_Flap` (its bolted cover).
 
-**Still to make, when their section comes up:** a duct tee, a steel shelving rack, a steel table, a cap for low partition walls; then stairs, upper floors and railings, glazed partitions, door leaves, outdoor ground, roofs.
+**Shell, batch 5** (`pound_kit/civic.py` and `grounds.py`, 14 meshes, 8,620 tris): `Arch_225` (round arch), `Glazed_225` (glazed screen), `Tree_A`; `Paving_225`, `Lawn_225`, `Roof_Deck_225`, `Dwarf_Wall_180` (the arcade's low wall), `Eaves_180`, `Eaves_Cap`, `Yard_Wall_225`, `Yard_Post`, `Fence_225`, `Fence_Post`, `Fountain_A`. Eleven materials came with it, among them the three wing dado tints and the clear glass.
+
+**Vertical circulation, batch 6** (`pound_kit/vertical.py`, 9 meshes, 3,688 tris): `Stair_Flight`, `Stair_Rail`, `Rail_225`, `Rail_Post`, `Skylight_225`, `Grate_225`, `Tank_A`, `Ramp_225`, `Escape_Flight`. Flights and ramps are a convex ramp in collision (§10). Four materials for below ground: `Cellar`, `Dado_Cellar`, `OldPlaster`, `Dado_Old`.
+
+- The whole kit is 97 meshes. The walls, floors, columns and windows of batch 1 build every room of the facility; nothing was modelled per room.
+- No collision yet on the tree's limbs and crown, or on the two rainwater pipes that lead the eye from the catio and the dog runs up to the roofs.
+
+**Shared:** `pound_kit/bay.py` assembles the review bay in Blender for every build; **`Tools/Pound/roomkit_furnish.py` is the one furnishing list** of `Pound_RoomKit`, read by both the Blender bay and the Unreal generator; `Tools/Pound/catholding_furnish.py` is section 1's.
+
+**Still to make, when their section comes up:** furniture and equipment for the other wings (clinic, dog wing, kitchen, public rooms), door leaves outside section 1, the Main Hall's front doors.
 
 ## 7. Maps
 
@@ -131,15 +156,16 @@ Everything is generated by scripts in `Tools/Pound/` (`Docs/environment-pipeline
 |---|---|---|
 | `Pound_RoomKit` | **The development and test bay** — kept as such. A 900 × 900 × 900 hall corner built only from kit pieces: two kennel banks, the 450 room behind a kit door furnished as a laundry, a plant room above it behind the yellow hatch, the route duct and the high run, pipes, and 49 placed pieces of furniture and props. 344 generated actors, about 159,000 triangles. | `Tools/Pound/unreal/pound_roomkit.py` + `Tools/Pound/roomkit_furnish.py` |
 | `Pound_KitReview` | The kennel kit at native scale in a stand-in hall (900 bay + 675 bay) and the **metrics rig**: reach pillars, thin ledges, gap pads, long-jump strips, crawl openings, ducts, corridors, a 450 room, corners. The original scripted trial sets run here. | `Tools/Pound/unreal/pound_kitreview.py` |
-| `Pound_CatHolding` | **Not built yet.** Section 1 of the facility. | to be written |
+| `Pound_Facility` | **The whole building — the map to open and play.** Basement, ground floor, upper floor and roofs on the master plan's 40 × 28 grid; section 1 stands in it furnished, the rest is an unfurnished shell (§8). 6,917 generated actors, 1.68 M triangles; a full rebuild takes about 15 s. A conventional level: no World Partition, no file per actor. Play starts in one of section 1's four kennels. | `Tools/Pound/unreal/pound_facility.py`, which reads the one plan file `Tools/Pound/facility_plan.py`, and runs section 1's generator inside the map |
+| `Pound_CatHolding` | **Section 1 on its own, furnished and playable.** 1800 × 1125, plan modules (2, 9) to (10, 14): the 900-high holding hall with nine kennel banks (31 kennels, no two banks alike; four start kennels at three heights on the west bank), a kennel island with a 90-wide alley under the duct, the service aisle, laundry, wash room, a store entered only through a cat-sized opening, and the plant gallery behind two yellow hatches, closing the duct ring. Three ways up to the ducts, all in small steps. 880 generated actors, about 498,000 triangles, 248 furnishings and props. | `Tools/Pound/unreal/pound_catholding.py` + `Tools/Pound/catholding_furnish.py` |
 | `Proto_TopShelf` | The experiment that led here (§2). Kept, not developed. | `Tools/Blockout/proto_topshelf.py` |
 | `Proto_PoundBlock`, `Proto_PowerCord` | Power-cord prototypes (`Docs/match-destruction.md`). Kept, not developed. | `Tools/Blockout/` |
 
-All generated maps are idempotent (tags `PoundGen` / `PoundRig`): change a number in the script and run it again; never hand-move generated actors. None is on `MapsToCook`.
+All generated maps are idempotent (tags `PoundGen` / `PoundRig`; in the facility also `Zone_<name>`, so one zone can be wiped and rebuilt alone): change a number in the script or the plan and run it again; never hand-move generated actors. None is on `MapsToCook`. How the facility generator is run: `Docs/environment-pipeline.md` → *Generated maps*.
 
 ## 8. The facility master plan (approved 2026-12-15 as the working architectural direction)
 
-**The plan itself — four floor plans, the vertical connection diagram, the build order — is `Docs/plans/pound-masterplan.html`** (self-contained; made by `Docs/plans/pound-masterplan.py`). Read it before designing any section. Nothing in it is built.
+**The plan itself — four floor plans, the vertical connection diagram, the build order — is `Docs/plans/pound-masterplan.html`** (self-contained; made by `Docs/plans/pound-masterplan.py`). Read it before designing any section. Its shell is built — *The shell as built* below says where the building differs from the drawing.
 
 - **An old civic building expanded over different decades**, so each wing has its own architectural identity: the industrial cat hall (west), the tiled clinic (north), the concrete dog block (east), the grand public Main Hall (south).
 - **40 × 28 modules — about 90 × 63 m in the game.** Ground floor, upper floor, a part basement and the rooftops; about forty named spaces.
@@ -153,7 +179,21 @@ All generated maps are idempotent (tags `PoundGen` / `PoundRig`): change a numbe
 - **Design the whole, build in sections.** "Be ambitious with the design and disciplined with the implementation." Scale must not come from bigger rooms or empty corridors: keep the bay's density.
 - **Puzzle sites** are marked on the plan as places built to hold a future interaction; no puzzle is designed. The architecture should support later gameplay without being rebuilt.
 
-**Section 1 as first proposed** is `Docs/plans/pound-holding-block-plan.html`: a 1125 × 1125 hall, 900 high, with an arcade onto a service aisle, laundry, wash room and store, and a plant gallery above the aisle; four start kennels on the second tier of the west bank; a kennel island with a cat alley; a duct ring closed by the plant gallery. It was drawn before the master plan and **must be fitted to it** (its exits, the cat corridor on its south side, the observation corridor that looks down into it from the upper floor). Sean wants to "start inside a kennel, emerge into a space that immediately inspires curiosity".
+**Section 1 as first proposed** is `Docs/plans/pound-holding-block-plan.html`: a 1125 × 1125 hall, 900 high, with an arcade onto a service aisle, laundry, wash room and store, and a plant gallery above the aisle; four start kennels on the second tier of the west bank; a kennel island with a cat alley; a duct ring closed by the plant gallery. Sean wanted to "start inside a kennel, emerge into a space that immediately inspires curiosity". **It was built on 2026-12-16, fitted to the master plan** (§7), with four choices of Claude's that Sean has played and not ruled on: starts at three heights instead of all on the second tier; the alley widened from 60 to 90 so the duct roofs it; a high duct run along the north windows, as in the reference; the store's door shut, so the store is a find.
+
+### The shell as built (2026-12-16)
+
+`Pound_Facility` holds every space of the master plan as plain architecture. Only section 1 is furnished; outside it there are no door leaves, no furniture and no designed lighting, so rooms read as empty volumes.
+
+- **Ground floor:** every room of the plan; the Garden with its tree and fountain inside a cloister of round arches (a low wall in most bays, which a cat hops over); the Main Hall, 1350 high under its Lantern, entered beneath the piers of its gallery; the cat corridor, 13 modules long, on the long west–east line; the yards, the forecourt and the boundary wall. On foot 31 of the 33 ground-floor places are reached through doors; the catio and the dog runs only through cat-sized openings, by design.
+- **Upper floor:** the observation corridor, linen room, quiet ward and landing over the cat wing; **the glazed bridge** along the Garden's north side; the lab, the surgery gallery round its open well, the on-call room and an upper passage over the clinic; the Main Hall's gallery on three sides; the manager's office, the archive, the staff room and a link over the alley.
+- **Basement:** the old laundry, the pipe tunnels (330 high), the boiler room, the delivery bay and its ramp up to the service yard, the cold store, lost property, the sump (reached by a crawl 75 high) and the culvert. **The Old Kennels** lie under the dog wing with their own materials and barred fronts, and are reached only through a crawl from the cold store.
+- **Roofs:** walkable low roofs at 494 run unbroken along the west, south and east sides of the Garden. **The ring is not closed at one level:** the north side is the bridge, one storey up. Roof lights look down into the rooms below, and **the roof monitor over section 1 looks straight down on the start kennels.** The clinic's roof carries the water tank; the dog hall's roof (719) is reached by the fire escape.
+- **Links between floors, built:** stair A in the Main Hall (to the gallery); stair B in its tower by the service yard (basement to roof, with a roof door); stair C in the cat wing (basement to upper floor); the fire escape; the delivery ramp. The roofs are reached without any cat-only route: doors from the cat wing's landing, the gallery and the staff room, stair B's roof door and the fire escape.
+- **Links reserved, not built:** the laundry chute (it would cut through section 1's finished laundry), the Garden scaffolding, the dumbwaiter (its shaft is kept clear on three floors), the cat route up the tree (no collision on its limbs). Section 1's third hatch, its covered opening to the south and the store's door stay shut for later sections.
+- **Departures from the drawing that Sean accepted (2026-12-16):** stair B as a 2 × 3 tower on the yard side; stair C at 3 × 2, with Isolation one module smaller; stair A inside the Main Hall; the dog wing's door on row 14; the clinic's back passage takes the dog hall's north-west cell, so the staff route meets the cloister; an open-air alley along row 18 between the dog wing and the public front; house lamps and locked exposures in a shell first described as sun and sky only; the stronger sky light; and **the loss of the view from section 1's ducts out to the Garden**, traded for the upper floor's views. Decisions made while building the upper floor and basement are not yet ruled on (§12).
+- **What Sean found walking it.** Seeing something interesting in the distance or above made him want to investigate. From the Garden he recognised the roof of the room he had started in, went back, climbed the ducts and looked out toward the Garden. In the crawl toward the Old Kennels he could only find his way back by the light behind him — the creative bible asks to keep that anchor. (The last two come from the bible's record of his walkthrough; he did not send them as a brief.)
+- **A view that is weaker than promised:** from the upper observation corridor only the upper half of the start hall shows — ducts and high windows over the plant gallery's roof, not the kennels or the floor. The view down is from the roof monitor.
 
 **Composition guidelines** (from Phase 0, still guidelines, not rules — the place should feel "naturally constructed"): a room must not become a linear staircase; at most two step-ups in a row; high places form a ring; heights not in sorted order; the first move is down or across; a hatch is reachable two ways. At 1.5× every object is one step easier than at 2×; keep vertical progression through composition, varied elevations, gaps and interconnected routes. **"Don't compensate by changing the cat's movement."**
 
@@ -161,8 +201,8 @@ All generated maps are idempotent (tags `PoundGen` / `PoundRig`): change a numbe
 
 ## 9. Reports and plans
 
-- **Tracked:** `Docs/plans/pound-masterplan.html` and `pound-holding-block-plan.html` with their generator scripts; the images in `Docs/reference/pound/`.
-- **Local only** (`Saved/.Aura/plans/`, git-ignored, this PC): the illustrated reports of every step, `pound-*-2026-12-15.html` — Phase 0, the kennel, step 1, the mantle fix, batches 1, 2 and 3, the batch 2 proposal, and the first drafts of the two plans. Their findings are in this doc, `Docs/traversal.md` and `Docs/scripted-testing.md`. Scripted results are in `Saved/Pound/Scripted/`.
+- **Tracked:** `Docs/plans/pound-masterplan.html` and `pound-holding-block-plan.html` with their generator scripts; the images in `Docs/reference/pound/`; the creative bible and its artwork in `Docs/creative-bible/`.
+- **Local only** (`Saved/.Aura/plans/`, git-ignored, this PC): the illustrated reports of every step, `pound-*-2026-12-15.html` — Phase 0, the kennel, step 1, the mantle fix, batches 1, 2 and 3, the batch 2 proposal, and the first drafts of the two plans — and the three of 2026-12-16: `pound-phase3-section1-…`, `pound-facility-shell-step1-…` and `pound-facility-shell-step2-…` (plans of every level, overviews, cat-height views, the sun comparison, the frame-rate tour). Their findings are in this doc, `Docs/traversal.md` and `Docs/scripted-testing.md`. Scripted results are in `Saved/Pound/Scripted/`.
 
 ## 10. Rules learned the hard way
 
@@ -177,6 +217,17 @@ All generated maps are idempotent (tags `PoundGen` / `PoundRig`): change a numbe
 - **Everything the cat can climb into, it can get out of** — checked for the carrier, the drum, the basin and the basket.
 - **Keep the sink and thin-rimmed props off every required route** (§11).
 
+From section 1 and the shell (2026-12-16), all found by scripted play and fixed in the layout, never in the cat:
+
+- **Every required way up is a chain of steps of about 125 or less** (a tap jump). A held jump from the floor straight at a tall face — a two-tier bank — ends in a wall cling.
+- **Keep 20 or more clear behind a landing edge.** The grab tests the spot it will land on: an open box 20 from the edge of a bank top made it fail.
+- **A table is boarded from a little way off:** it has no face underneath to grab, so a jump from right under its edge goes nowhere. A step up onto a wall shelf wants 80 or less (100 from a trolley clung).
+- **A jump across a gap onto a higher top clings and drops** (low kennel to a two-tier top across the alley): put a step in between.
+- **Start kennels:** the door stands at 90° and the kennel south of each start is shut, so a neighbour's door never swings across the opening view.
+- **The cat cannot climb stairs as steps** (its step is 10, a riser 24.7). A flight is a ramp in collision, about 32°, inside the 44.8° it can walk; the same for the delivery ramp and the fire escape.
+- **A tap jump clears a 60-high wall** (the arcade's low wall) and lands on the tree's stone ring; at the fountain it carries over the rim into the basin.
+- **A hall's wall beside a storey is built in storey pieces** (ground piece, string course, upper piece), not in 225 tiers, so floors and openings line up on both sides.
+
 ## 11. Deliberately parked — do not reopen unprompted
 
 Sean, 2026-12-15: no further movement investigations, tuning, animation changes, automated-testing expansions or networking investigations "unless something genuinely prevents us from building or playing the environment". Record a new finding in one line and carry on. Optional interactions being imperfect must not hold the level back: "Design around the known traversal limitations."
@@ -189,5 +240,28 @@ Sean, 2026-12-15: no further movement investigations, tuning, animation changes,
 - The held jump is 12 lower at 30 fps than at 120.
 - A cat pressed against any wall has its head 5–8 cm inside it; the fixed mantle still dips the head 11 cm for 0.15 s.
 - Entering a bottom kennel from flat against it is a one-frame chance.
-- **Never judged:** the camera inside hollow things (the drum, the carrier, under the sink, the 181-high plant room) and when starting inside a kennel; two cats in the furnished bay; frame rate (the bay is about 159,000 triangles; a section of the facility will be several times that).
+- **Never judged:** the camera inside hollow things (the drum, the carrier, under the sink, the 181-high plant gallery, the store's opening, the basement crawls) and in narrow places; two or more cats anywhere in the pound; a weaker PC. Nobody but Sean has played any of it.
 - Details and numbers of the movement items: `Docs/traversal.md` → *Pound-phase corrections*.
+
+**Parked by Sean on 2026-12-16:** multiplayer testing in the facility, camera edge cases and lower-end hardware. **Paused:** furnishing sections 2–7, designed lighting per section, and any further extensive construction. **Reserved in the shell, not built:** the laundry chute, the Garden scaffolding, the dumbwaiter, collision on the tree's limbs and on the two rainwater pipes, door leaves outside section 1, the Main Hall's front doors.
+
+## 12. Open with Sean, and known issues (2026-12-16)
+
+**Decisions he has not made** (asked in the step 2 report; he committed the shell without ruling on them):
+
+1. **The sun: 25° as built, or 40°.** At 25° most of the Garden's floor is in shade; at 40° about half the lawn is in sun, and section 1's hall and the Main Hall change little. Claude recommends 40°. It is one number (`POUND_SUN`).
+2. **The house lamps' shadows.** Frame rate in play fell from about 100 fps with the ground floor alone to 47–120 with the complete shell (Sean's PC, editor viewport size; slowest on the low roofs and from the forecourt into the Main Hall). The measured cause is the 125 shadow-casting lamps, not the number of pieces: with lamp shadows off the slowest views ran at 118 fps against 45, while hiding about 1,000 pieces gained 6–13. Options measured and not applied, because each changes the look: switch lamps off beyond 4,500 (46 → 61–69) or beyond 3,000 (71–117), or distance-field shadows (66–94). Claude recommends deciding when each section gets its own lighting. Instancing is not justified by these numbers ("Avoid premature optimization. Use instancing where measurements justify it.").
+3. **The upper corridor's weak view into the start hall** (§8): accept it, or later open section 1's shut third hatch between the corridor and the plant gallery as the cat's way back down.
+4. **The roof monitor's glass** was made clear in the facility map, which goes beyond the east and south windows he approved. The view down from the roof needs it.
+5. **Decisions made while building step 2:** the kitchen gave one module to the dumbwaiter shaft; the doors of the stair tower and of the intake moved one bay to meet the landings; the upper passage and the link over the alley; a roof door from the staff room; a rail round the terrace; the pier in the mouth of the delivery bay removed so the ramp can be walked down its middle; lamps in every upper and basement room.
+6. **The Old Kennels' crawl is open,** so the place can be walked. How it is hidden is a design matter.
+7. **Still unruled from earlier:** the tall volumes and the corridor width (§4), the crawl size, whether the wing tints are subtle enough and the cloister lamps too warm, the tree's stone ring standing on both long sightlines, and section 1's four choices (§8).
+
+**Known issues, none fixed:**
+
+- **The "camera does not pull in" setting does not hold.** The generators ask doors, rails, fences and small hollow props to ignore the Camera channel. Found 2026-12-16: in `Pound_Facility` none of 6,714 static-mesh actors ignores it, neither that map's file nor `Pound_CatHolding`'s contains the setting, and `Pound_RoomKit` lost it when it was reloaded and saved. Probable cause, read from memory of the engine and not tested: a static-mesh component left on "use default collision" takes its collision back from the mesh whenever it re-registers or loads. Probable fix: switch that flag off (or set a collision profile) in the three generators' placement functions, then regenerate the maps. Sean has played both maps in this state.
+- **`Pound_RoomKit.umap` shows as modified in git and is deliberately left so** — neither committed nor discarded. Established from the editor log and the two files: Sean opened and played the map on the morning of 2026-12-16; it was unsaved by 07:56; the importer's save-everything step wrote it to disk at 08:31 at the start of the batch 4 import. Same actors as the committed file (340 static-mesh actors, the same lights and player starts); what differs is the camera setting above and some light bookkeeping, 3.4 KB in all. Suggested end: regenerate it from `pound_roomkit.py` when the camera setting is fixed, which replaces both versions.
+- **The editor Python tool saves every unsaved package before an import** (`pound_import.start_import`). An unsaved map of Sean's goes to disk with it.
+- **Renderer warnings in the complete shell:** "[VSM] One Pass Projection max lights overflow" and "Non-Nanite Marking Job Queue overflow". No shadow fault was seen in about 45 captures.
+- **Long frames:** none over 50 ms on the frame-rate tour; the longest in two minutes standing in the Garden was 45 ms. The hitches Sean felt every minute or two were the editor's undo history (`Docs/environment-pipeline.md` → *Traps*), fixed.
+- **Editor memory** with the facility open: about 4 GB working set, 11 GB committed.

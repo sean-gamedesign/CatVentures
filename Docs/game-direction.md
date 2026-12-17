@@ -88,3 +88,34 @@ Sean's rulings from the same day's later briefs (again his decisions, in wording
 - **Shelter staff are an exploratory idea, not an approved feature:** AI employees going about their day who occasionally catch a cat, comically and recoverably. The architecture allows for it; nothing is implemented. Claude's assessment is in `Docs/pound-environment.md` §8.
 - **The polished, stylised greybox look is a potential production art direction** (not decided), and all three kit batches are approved at that standard.
 - **How the work is run** (the working agreement in `CLAUDE.md`): keep planning concise and proportionate, keep looking at every result, report with illustrated pages at finished milestones, avoid needless technical investigation, and spend the time building the environment.
+
+## 10. Direction update — 2026-12-16 (the creative bible; gameplay next)
+
+**The creative bible, working draft 01, is `Docs/creative-bible/creative-bible.md`.** Codex wrote it for Sean from his walkthrough and story discussion of 2026-12-16; it was brought into the repository unchanged at his request and is the Markdown master from now on (its PDF and HTML were presentation copies and are not tracked). This section does not repeat it; it says what in it is settled.
+
+**How to read it.** The bible labels its passages: **Direction** is Sean's current intent, **Observed** describes the shell or a walkthrough, **Pitch** is a creative possibility, **Test** is a question a prototype could answer. **Only Direction is established.** In its own words: "A painting or a scene written here does not settle the lore", and "This draft grants no build approval." A pitch becomes direction only with Sean's approval. Nothing in §1–§9 is withdrawn except where *Changed* says so below.
+
+**Established — the bible's Direction passages (Sean's decisions, in Codex's wording):**
+
+- **Be a cat.** Ordinary cats. They never speak: players have voice chat and a meow to call each other with.
+- **Find your way together.** Every required physical problem works for one cat; friends share the work, make it faster, improvise another answer or make a mess. No score, no countdown, no penalty for stopping to play (as §9).
+- **Learn a building.** A mental map formed through repeated views, wrong turns, discoveries and shortcuts; the freedom to split up; finding each other again is a pleasure (as §9).
+- **Let the mood change.** Real warmth upstairs, something genuinely eerie below, and room for the relief of a friend doing something ridiculous.
+- **The frame of the story.** A lockdown opens some kennels. **Escape comes first.** **Something supernatural has awakened underground;** the cats discover a larger story while trying to leave, and the mystery grows through discovery. What the presence is, and how it ends, are open.
+
+**Changed from §1 and §3.** The bible records, as existing project direction, that "No Japanese setting is assumed" and that "The destination beyond the Pound remains undecided for this draft." Read it as: the route beyond the pound — the Japanese town, Cat Island — is open again, not a working assumption. Sean has not restated the pitch of §1 in his own words; ask him before treating the town or the island as dropped for good.
+
+**Exploratory — pitches and tests in the bible, none approved for building:**
+
+- A playable opening: a normal shift, a tremor, the lights fail, emergency lamps come on, several latches release.
+- Two ways the mystery might first show itself: water that runs to a drain upstairs and later rises toward a grate in the Old Kennels; a call from beneath the floor that answers a player's meow in the same rhythm.
+- A role for each part of the building: Cat Holding as home, the Garden as reunion, the Main Hall as a promise of outside, the clinic as partial information, the dog wing as scale.
+- **Sean's pressure-plate proposal:** one cat holds a door open for another and is left behind the glass — how does the last cat get out? The bible stages it with a movable weight, a solo answer and recovery safeguards to prototype one at a time.
+- Experiments for later: carrying or dragging by mouth, two cats' combined weight, the vent and the loose board, the observer in the surgery gallery, the helpful human who returns a loose cat ("Staff patrols and capture still need a separate decision").
+- One expressive meow, tested for direction and distance with voice chat off, with an optional visible cue.
+- The blackout shown by what stops; a sound for each place; the storybook as one illustrated opening page that cuts to the same view inside the kennel. The paintings explore an illustrated finish; the final rendering style stays open.
+- A proposed playtest in two passes: "the last cat" (the physical interaction), then "a reason to stay" (the story's invitation).
+
+**Open story questions (the bible's own list):** what woke and what it wants; what ties this shelter to it; what would make a player stay when a way out appears; whether the storybook frames one adventure or many places.
+
+**The next phase (Sean, 2026-12-16).** Extensive environment construction and furnishing are paused — the complete shell of the pound exists (`Docs/pound-environment.md`). **Gameplay development comes next: first an assessment of the existing systems, then the planning of the first playable co-operative encounter inside Cat Holding, provisionally titled The Lockdown. Its implementation is not approved.** The systems to assess are the cat and its verbs (`Docs/catbase.md`, `Docs/traversal.md`), carrying and the prop sync, the power-cord prototype and the match layer (`Docs/match-destruction.md`), objectives (`Docs/objectives.md`) and impact response (`Docs/impact-response.md`).

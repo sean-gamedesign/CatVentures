@@ -30,9 +30,10 @@ For Codex. **The golden rules above apply to every agent.** In this project Code
 ## Where to read
 
 - `CLAUDE.md` — the project overview, the current state, the documentation map, build instructions and gotchas. Authoritative.
-- `Docs/pound-environment.md` — the current work: the animal pound, its art standard, scale, metrics, kit (batches 1–3, all approved), maps, the facility master plan in summary, rules learned and parked issues.
-- `Docs/plans/pound-masterplan.html` — the facility master plan, approved 2026-12-15 as the working architectural direction: four floor plans, the links between floors, human and cat-only routes, seven construction sections. `pound-holding-block-plan.html` beside it is section 1 as first proposed. **Next task: Phase 3, section 1 — the cat holding block and its plant gallery.**
-- `Docs/game-direction.md` — what the game is.
+- `Docs/pound-environment.md` — the pound: its art standard, scale, metrics, kit (batches 1–6), maps, the facility master plan in summary and the complete shell as built (`Pound_Facility`, 2026-12-16), rules learned, parked issues, and the decisions Sean has not yet made. **State at the end of 2026-12-16: the shell of the whole building exists and section 1 (Cat Holding) is furnished; extensive environment construction and furnishing are paused; the next phase is gameplay development, starting with an assessment of the existing systems and a plan for the first co-operative encounter in Cat Holding, provisionally "The Lockdown". Its implementation is not approved.**
+- `Docs/plans/pound-masterplan.html` — the facility master plan, approved 2026-12-15 as the working architectural direction: four floor plans, the links between floors, human and cat-only routes, seven construction sections. `pound-holding-block-plan.html` beside it is section 1 as first proposed; both are built as far as the shell goes.
+- `Docs/game-direction.md` — what the game is; §10 says what the creative bible settles and what it only proposes.
+- `Docs/creative-bible/creative-bible.md` — the creative bible (working draft 01, 2026-12-16), with its artwork in `art/` beside it. **This repository copy is the Markdown master:** edit it here, date new decisions and say who made them, and move a pitch into Direction only with Sean's approval.
 - `Docs/environment-pipeline.md`, `Docs/scripted-testing.md` — how assets are made and how the cat is tested by script.
 - `Docs/reference/pound/reference.png` — the approved visual benchmark; the other images in that folder show the approved kennel and kit batches 1, 2 and 3 against it, in Blender and in Unreal.
 
