@@ -1,0 +1,478 @@
+{
+  "units": "Unreal cm, native. Stair numbers: riser 24.7, going 39.375, 10 risers -> a flight rises 247.0 over 354.375",
+  "axes": "Blender: X right, front at -Y, Z up. Unreal import flips Y, so a piece's front is +Y in mesh space.",
+  "sockets": {
+    "stair_rise": 247.0,
+    "stair_run": 354.375,
+    "stair_riser": 24.7,
+    "stair_going": 39.375,
+    "stair_width": 180.0,
+    "escape_width": 105.0,
+    "rail_height": 150.0,
+    "ramp_rise": 123.5,
+    "skylight_opening": 135.0,
+    "skylight_top": 77.0,
+    "grate_opening": 120.0,
+    "tank_top": 455.0
+  },
+  "origins": {
+    "stair / escape": "foot of the first riser, centre of the width, on the lower floor; climbs along +X",
+    "stair_rail": "the same origin, in the XZ plane at y = 0 (the map moves it onto a stringer)",
+    "rail": "centre of its length at the floor; the one post is at the -X end",
+    "rail_post": "centre at the floor",
+    "skylight": "centre of the cell at the CEILING line; the roof surface is at z = 44",
+    "grate": "centre of the cell at ground level; the slab goes down",
+    "tank": "centre of the base",
+    "ramp": "the low end, centre of the width, at the low level; climbs along +X"
+  },
+  "assets": {
+    "SM_Pound_Stair_Flight": {
+      "key": "stair",
+      "tris": 256,
+      "materials": [
+        "MI_Pound_Concrete",
+        "MI_Pound_Charcoal"
+      ],
+      "collision_boxes": [],
+      "collision_hulls": [
+        [
+          [
+            -39.375,
+            -90.0,
+            0.0
+          ],
+          [
+            24.0,
+            -90.0,
+            0.0
+          ],
+          [
+            354.375,
+            -90.0,
+            207.0
+          ],
+          [
+            354.375,
+            -90.0,
+            247.0
+          ],
+          [
+            -39.375,
+            90.0,
+            0.0
+          ],
+          [
+            24.0,
+            90.0,
+            0.0
+          ],
+          [
+            354.375,
+            90.0,
+            207.0
+          ],
+          [
+            354.375,
+            90.0,
+            247.0
+          ]
+        ]
+      ]
+    },
+    "SM_Pound_Stair_Rail": {
+      "key": "stair_rail",
+      "tris": 544,
+      "materials": [
+        "MI_Pound_Charcoal",
+        "MI_Pound_Steel"
+      ],
+      "collision_boxes": [],
+      "collision_hulls": [
+        [
+          [
+            0.0,
+            -3.0,
+            0.0
+          ],
+          [
+            354.375,
+            -3.0,
+            247.0
+          ],
+          [
+            354.375,
+            -3.0,
+            387.0
+          ],
+          [
+            0.0,
+            -3.0,
+            165.0
+          ],
+          [
+            0.0,
+            3.0,
+            0.0
+          ],
+          [
+            354.375,
+            3.0,
+            247.0
+          ],
+          [
+            354.375,
+            3.0,
+            387.0
+          ],
+          [
+            0.0,
+            3.0,
+            165.0
+          ]
+        ]
+      ]
+    },
+    "SM_Pound_Rail_225": {
+      "key": "rail",
+      "tris": 368,
+      "materials": [
+        "MI_Pound_Charcoal",
+        "MI_Pound_Steel"
+      ],
+      "collision_boxes": [
+        [
+          -112.5,
+          112.5,
+          -3.0,
+          3.0,
+          0.0,
+          150.0
+        ]
+      ],
+      "collision_hulls": []
+    },
+    "SM_Pound_Rail_Post": {
+      "key": "rail_post",
+      "tris": 32,
+      "materials": [
+        "MI_Pound_Charcoal"
+      ],
+      "collision_boxes": [],
+      "collision_hulls": []
+    },
+    "SM_Pound_Skylight_225": {
+      "key": "skylight",
+      "tris": 228,
+      "materials": [
+        "MI_Pound_Ceiling",
+        "MI_Pound_Roof",
+        "MI_Pound_Concrete",
+        "MI_Pound_Charcoal",
+        "MI_Pound_Glass"
+      ],
+      "collision_boxes": [
+        [
+          -112.5,
+          112.5,
+          -112.5,
+          -67.5,
+          0.0,
+          44.0
+        ],
+        [
+          -112.5,
+          112.5,
+          67.5,
+          112.5,
+          0.0,
+          44.0
+        ],
+        [
+          -112.5,
+          -67.5,
+          -67.5,
+          67.5,
+          0.0,
+          44.0
+        ],
+        [
+          67.5,
+          112.5,
+          -67.5,
+          67.5,
+          0.0,
+          44.0
+        ],
+        [
+          -79.5,
+          79.5,
+          -79.5,
+          79.5,
+          44.0,
+          77.0
+        ]
+      ],
+      "collision_hulls": []
+    },
+    "SM_Pound_Grate_225": {
+      "key": "grate",
+      "tris": 268,
+      "materials": [
+        "MI_Pound_Paving",
+        "MI_Pound_Concrete",
+        "MI_Pound_Charcoal"
+      ],
+      "collision_boxes": [
+        [
+          -112.5,
+          112.5,
+          -112.5,
+          112.5,
+          -15.0,
+          0.0
+        ]
+      ],
+      "collision_hulls": []
+    },
+    "SM_Pound_Tank_A": {
+      "key": "tank",
+      "tris": 1316,
+      "materials": [
+        "MI_Pound_Charcoal",
+        "MI_Pound_Steel"
+      ],
+      "collision_boxes": [
+        [
+          -135.0,
+          135.0,
+          -135.0,
+          135.0,
+          150.0,
+          430.0
+        ],
+        [
+          -100.0,
+          -90.0,
+          -100.0,
+          -90.0,
+          0.0,
+          150.0
+        ],
+        [
+          -100.0,
+          -90.0,
+          90.0,
+          100.0,
+          0.0,
+          150.0
+        ],
+        [
+          90.0,
+          100.0,
+          -100.0,
+          -90.0,
+          0.0,
+          150.0
+        ],
+        [
+          90.0,
+          100.0,
+          90.0,
+          100.0,
+          0.0,
+          150.0
+        ]
+      ],
+      "collision_hulls": []
+    },
+    "SM_Pound_Ramp_225": {
+      "key": "ramp",
+      "tris": 276,
+      "materials": [
+        "MI_Pound_Concrete"
+      ],
+      "collision_boxes": [],
+      "collision_hulls": [
+        [
+          [
+            0.0,
+            -112.5,
+            0.0
+          ],
+          [
+            225.0,
+            -112.5,
+            123.5
+          ],
+          [
+            225.0,
+            -112.5,
+            103.5
+          ],
+          [
+            0.0,
+            -112.5,
+            -20.0
+          ],
+          [
+            0.0,
+            112.5,
+            0.0
+          ],
+          [
+            225.0,
+            112.5,
+            123.5
+          ],
+          [
+            225.0,
+            112.5,
+            103.5
+          ],
+          [
+            0.0,
+            112.5,
+            -20.0
+          ]
+        ]
+      ]
+    },
+    "SM_Pound_Escape_Flight": {
+      "key": "escape",
+      "tris": 400,
+      "materials": [
+        "MI_Pound_Charcoal",
+        "MI_Pound_Steel"
+      ],
+      "collision_boxes": [],
+      "collision_hulls": [
+        [
+          [
+            -39.375,
+            -52.5,
+            0.0
+          ],
+          [
+            24.0,
+            -52.5,
+            0.0
+          ],
+          [
+            354.375,
+            -52.5,
+            207.0
+          ],
+          [
+            354.375,
+            -52.5,
+            247.0
+          ],
+          [
+            -39.375,
+            52.5,
+            0.0
+          ],
+          [
+            24.0,
+            52.5,
+            0.0
+          ],
+          [
+            354.375,
+            52.5,
+            207.0
+          ],
+          [
+            354.375,
+            52.5,
+            247.0
+          ]
+        ],
+        [
+          [
+            0.0,
+            -54.0,
+            24.7
+          ],
+          [
+            354.375,
+            -54.0,
+            247.0
+          ],
+          [
+            354.375,
+            -54.0,
+            387.0
+          ],
+          [
+            0.0,
+            -54.0,
+            165.0
+          ],
+          [
+            0.0,
+            -50.0,
+            24.7
+          ],
+          [
+            354.375,
+            -50.0,
+            247.0
+          ],
+          [
+            354.375,
+            -50.0,
+            387.0
+          ],
+          [
+            0.0,
+            -50.0,
+            165.0
+          ]
+        ],
+        [
+          [
+            0.0,
+            50.0,
+            24.7
+          ],
+          [
+            354.375,
+            50.0,
+            247.0
+          ],
+          [
+            354.375,
+            50.0,
+            387.0
+          ],
+          [
+            0.0,
+            50.0,
+            165.0
+          ],
+          [
+            0.0,
+            54.0,
+            24.7
+          ],
+          [
+            354.375,
+            54.0,
+            247.0
+          ],
+          [
+            354.375,
+            54.0,
+            387.0
+          ],
+          [
+            0.0,
+            54.0,
+            165.0
+          ]
+        ]
+      ]
+    }
+  }
+}

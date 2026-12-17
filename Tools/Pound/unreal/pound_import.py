@@ -76,6 +76,12 @@ PALETTE = {
     "MI_Pound_Dado_Clinic": ((0.30, 0.37, 0.34), 0.72, 0.0),
     "MI_Pound_Dado_Dog": ((0.29, 0.34, 0.42), 0.72, 0.0),
     "MI_Pound_Dado_Public": ((0.42, 0.34, 0.30), 0.72, 0.0),
+    # the basement (2026-12-16, step 2): raw walls with a dark painted band; the Old Kennels' aged limewash and oxblood band.
+    # Not mesh slots either: pound_facility.py puts them on the plaster and dado slots below ground.
+    "MI_Pound_Cellar": ((0.40, 0.40, 0.39), 0.92, 0.0),
+    "MI_Pound_Dado_Cellar": ((0.25, 0.26, 0.27), 0.80, 0.0),
+    "MI_Pound_OldPlaster": ((0.55, 0.51, 0.44), 0.93, 0.0),
+    "MI_Pound_Dado_Old": ((0.30, 0.21, 0.18), 0.80, 0.0),
 }
 SPECIAL = ("MI_Pound_Glass", "MI_Pound_Lamp")     # slots that are not the flat master: see _specials()
 GLASS_GLOW, GLASS_OPACITY = (1.1, 1.3, 1.5), 0.32  # window glass: emissive colour (linear) and opacity
@@ -362,9 +368,10 @@ def finish_import(names=None, man="kit_manifest.json"):
         tris = sm.get_num_triangles(0)
         if tris != want["tris"]:
             problems.append("%s: %d triangles, Blender had %d" % (n, tris, want["tris"]))
-        coll = SMES.get_simple_collision_count(sm)
-        if coll != len(want["collision_boxes"]):
-            problems.append("%s: %d collision shape(s), the file had %d" % (n, coll, len(want["collision_boxes"])))
+        coll = SMES.get_simple_collision_count(sm) + SMES.get_convex_collision_count(sm)      # boxes + convex hulls
+        shapes = len(want["collision_boxes"]) + len(want.get("collision_hulls", []))     # boxes, and the ramps' convex hulls
+        if coll != shapes:
+            problems.append("%s: %d collision shape(s), the file had %d" % (n, coll, shapes))
         b = sm.get_bounding_box()
         nan = SMES.get_nanite_settings(sm).get_editor_property("enabled")
         bs = SMES.get_lod_build_settings(sm, 0)
