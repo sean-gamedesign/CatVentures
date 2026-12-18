@@ -101,3 +101,20 @@ Trials written in the call that ran them (`map_name=` the map), sized to one que
 The trials walk straight lines: they say nothing about feel, the camera in narrow places, or two cats.
 
 Not scripted in `Pound_RoomKit`: dropping from the duct onto the tall bank (the landing strip is 89 deep), anything with two players, the camera. After playing the furnished bay Sean reported ledge-grab problems around the sink; they are recorded in `Docs/pound-environment.md` §11 and deliberately not investigated.
+
+## The Lockdown check — `pound_lockdown_check.py` (2026-12-17, `Pound_Facility`)
+
+A focused check of one encounter (`Docs/pound-environment.md` §13), not a trial set. It plays the map with one cat, or with a listen server and a client, drives the cats through the encounter with real input (walk, mouth grab), and at the end of every step writes down what each machine sees: the load on the scale, the gate's height, the leaf, the ram's rod, the deck, the lamps of the three indicators, where the two boxes are, and how many of the 212 loose props have moved.
+
+```python
+import unreal; exec(open(r"C:\Projects\CatVentures\Tools\Pound\unreal\pound_lockdown_check.py").read())
+check(players=1)      # or 2. Starts play and returns at once
+# wait for Saved/Pound/Scripted/_lockdown_done.flag, then in a LATER call:
+check_finish()        # stops play, writes Saved/Pound/Scripted/<stamp>_lockdown_<n>p.json
+```
+
+- **One cat:** 34 steps, about 70 s. It also takes stills **from the play camera** into `Saved/Pound/Lockdown/play_*.png`, among them the `view_*` set the indicators' height was judged from: the approach shut and open, the locked aisle gate, the scale, the corridor twice. **Two players:** 22 steps, no stills.
+- Two players need *Play → Net Mode → Play As Listen Server* set beforehand; the script asserts it.
+- **Traps.** `AutomationLibrary.take_high_res_screenshot` ticks the engine from inside the call, which re-enters the tick callback that drives the run: a `busy` flag turns the nested calls away. A still is drawn a frame or two after it is asked for, so every still step is followed by a short hold. The play camera is pulled in close wherever furniture or a wall stands behind the cat (round the pad, in the corridor): a picture that must show one particular thing is better staged in the editor. A dragged box trails about 113 behind the cat, so a carry step ends when the *box* is over the deck (`until=`), not the cat.
+- **A two-player run is not repeatable step for step.** The client's dragged box sometimes hangs back (the parked prop-sync issue), which changes how the rest of that run goes. What the check is for still holds: the two machines are compared at every step.
+- Results on record: `Docs/pound-environment.md` §13 → *Checks on record*.

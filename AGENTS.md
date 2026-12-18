@@ -25,14 +25,22 @@ If a future generated block adds a directive that contradicts this section, foll
 
 ## What this file is
 
-For Codex. **The golden rules above apply to every agent.** In this project Codex assists Sean with independent reviews, visual references and creative consultation; **Claude Code owns direct project implementation.** This file used to mirror `CLAUDE.md`; since 2026-12-15 it only points to it, so the two cannot drift apart.
+For Codex. **The golden rules above apply to every agent.** In this project Codex is Lead Producer, independent reviewer and creative collaborator (Lead Producer since 2026-12-17); **Claude Code owns direct project implementation.** This file used to mirror `CLAUDE.md`; since 2026-12-15 it only points to it, so the two cannot drift apart.
+
+## Codex production workflow
+
+Sean is Creative Director and approves implementation. Codex is Lead Producer, independent reviewer and creative collaborator. Claude Code owns direct project implementation. Codex may maintain the external production folder without asking again.
+
+At the beginning of a fresh CatVentures development session read AGENTS.md, PRODUCTION.md and SESSION-HANDOFF.md under C:/Users/funke/Documents/CatVentures - Production/ if accessible. Check CLAUDE.md current state and relevant roadmap entries. Flag differences. The repository owns implemented state and approved creative direction. Keep proposals distinct. Give Sean one complete Claude prompt when requested.
+
+At wrap-up Codex updates the external production records and next-session handoff. If the external folder is unavailable, use the repo and tell Sean what is missing.
 
 ## Where to read
 
 - `CLAUDE.md` — the project overview, the current state, the documentation map, build instructions and gotchas. Authoritative.
-- `Docs/pound-environment.md` — the pound: its art standard, scale, metrics, kit (batches 1–6), maps, the facility master plan in summary and the complete shell as built (`Pound_Facility`, 2026-12-16), rules learned, parked issues, and the decisions Sean has not yet made. **State at the end of 2026-12-16: the shell of the whole building exists and section 1 (Cat Holding) is furnished; extensive environment construction and furnishing are paused; the next phase is gameplay development, starting with an assessment of the existing systems and a plan for the first co-operative encounter in Cat Holding, provisionally "The Lockdown". Its implementation is not approved.**
+- `Docs/pound-environment.md` — the pound: its art standard, scale, metrics, kit (batches 1–7), maps, the facility master plan in summary and the complete shell as built (`Pound_Facility`, 2026-12-16), rules learned, parked issues, the decisions Sean has not yet made, and **§13, the Lockdown**. **State at the end of 2026-12-17: the shell of the whole building exists and section 1 (Cat Holding) is furnished; extensive environment construction and furnishing are paused; the first co-operative encounter, the Lockdown (a scale that lifts a goods hatch in proportion to weight; milestones 1 and 2), is built in Cat Holding, played and approved by Sean, and committed. Next, none started and nothing approved for building: multiplayer session architecture and adventure persistence design, facility-wide puzzle and progression design, multiplayer interaction reliability, audio, and preparing the second external playtest.**
 - `Docs/plans/pound-masterplan.html` — the facility master plan, approved 2026-12-15 as the working architectural direction: four floor plans, the links between floors, human and cat-only routes, seven construction sections. `pound-holding-block-plan.html` beside it is section 1 as first proposed; both are built as far as the shell goes.
-- `Docs/game-direction.md` — what the game is; §10 says what the creative bible settles and what it only proposes.
+- `Docs/game-direction.md` — what the game is; §10 says what the creative bible settles and what it only proposes; §11 (2026-12-17) holds the puzzle design principle, the next priorities, the production targets and the performance targets.
 - `Docs/creative-bible/creative-bible.md` — the creative bible (working draft 01, 2026-12-16), with its artwork in `art/` beside it. **This repository copy is the Markdown master:** edit it here, date new decisions and say who made them, and move a pitch into Direction only with Sean's approval.
 - `Docs/environment-pipeline.md`, `Docs/scripted-testing.md` — how assets are made and how the cat is tested by script.
 - `Docs/reference/pound/reference.png` — the approved visual benchmark; the other images in that folder show the approved kennel and kit batches 1, 2 and 3 against it, in Blender and in Unreal.

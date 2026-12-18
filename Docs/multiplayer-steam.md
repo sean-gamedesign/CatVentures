@@ -37,10 +37,11 @@ Known/deferred: `steam_appid.txt` never actually stages into the archive (the `A
 
 Sean, 2026-11-25: "i really want to buckle down and try and get this game into next summers NextFest but im not sure how reasonable that is".
 
-**Dates and rules** — from Valve's Steamworks page for the June 2027 edition (`partner.steamgames.com/doc/marketing/upcoming_events/nextfest/june_2027`), read through a web search on 2026-11-25. **Re-check that page before relying on any of them.**
-- The Fest runs **14–21 June 2027**.
+**Dates and rules** — from Valve's Steamworks page for the June 2027 edition, <https://partner.steamgames.com/doc/marketing/upcoming_events/nextfest/june_2027>. First read through a web search on 2026-11-25; **read again from the page itself on 2026-12-17. Re-check that page before relying on any of them.**
+- The Fest runs **14–21 June 2027**, 10 am PDT to 10 am PDT.
 - **Registration closes 25 April 2027, 11:59 pm PDT.**
-- Everything required is submitted for review by **31 May 2027**.
+- **Everything required is submitted for review by 24 May 2027.** *(Corrected 2026-12-17. From 2026-11-25 this doc said 31 May, the date the web search of that day gave; Valve's page lists May 24.)*
+- For a demo that should be live when the press preview starts (**3 June**, 10 am PDT), the demo build and the store page are submitted for review by **10 May**.
 - **A game can appear in Next Fest once.** The store page must be public and the demo publicly playable when it starts.
 
 **Claude's read (opinion, given to Sean, not yet answered):** June is a stretch; the autumn Fest is realistic (it has run each October in recent years — the autumn 2027 date was not announced). Aim at June anyway, with two gates:
@@ -51,6 +52,8 @@ Sean, 2026-11-25: "i really want to buckle down and try and get this game into n
 **What a demo needs that does not exist yet:** settings, a real pause menu, a first minute that teaches the controls, a performance pass, a Shipping build (Playtest 1 shipped Development on purpose — *Shipping a build to Steam* above), a store page and a trailer. A Fest player usually downloads a demo alone, so the demo has to hold up solo.
 
 **Unknown, and they decide it:** Sean's hours per week until May; whether a public store page exists yet (not checked); the art route (buy / generate / model — open since August).
+
+**Production targets (Sean, 2026-12-17; "subject to review"):** 29 January 2027 Playtest 2 · 19 March 2027 a fully playable demo · 30 April 2027 release candidate · 14 June 2027 the Fest begins. Against Valve's dates above: registration (25 April) falls five days before the release candidate, and the 24 May review deadline comes after it. They replace nothing in Claude's read above, which stays as the opinion it was. Codex, as Lead Producer, keeps the working roadmap outside the repository (`CLAUDE.md` → *Working agreement*); these four dates are the ones Sean had recorded here, with the next priorities, in `Docs/game-direction.md` §11.
 
 ## Session lifecycle
 

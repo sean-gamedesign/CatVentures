@@ -119,6 +119,15 @@ finish_import(man="arch_manifest.json")       # materials by slot name, checks, 
 - **Against the reference:** put reference, Blender and Unreal in one image (`Docs/reference/pound/` has examples from every batch).
 - **A capture is as big as the editor viewport was at that moment** (1830 × 837 one hour, 2560 × 1408 the next). The horizontal field of view is fixed, so to compare two sets crop the taller one to the other's shape.
 
+## Loose props (Geometry Collections from kit meshes)
+
+A prop a cat can move in multiplayer has to be a Geometry Collection: the prop sync, the carry and the bump-push work on nothing else (`Docs/match-destruction.md` → *Intact props are server-authoritative*). `Tools/Pound/loose_props.py` lists which kit props are loose and what each weighs; `Tools/Pound/unreal/pound_loose.py` builds `/Game/Pound/Loose/GC_Pound_<Thing>` from `SM_Pound_<Thing>`: one unfractured piece with the mesh's geometry, materials and authored box collision. Run it again after a kit mesh or a mass changes: it rebuilds each collection in place, so placed props keep their reference. A furnishing list needs no change: `pound_catholding.py` places any piece whose kind is in the table as an `ACatLooseProp`. What they are for: `Docs/pound-environment.md` §13.
+
+- **The engine's Geometry Collection factory cannot be used from a script.** It always ends in a modal "Choose Dataflow Setup" window, which hangs an editor Python call until somebody closes it. Make the empty asset with `AssetTools.create_asset(name, dir, unreal.GeometryCollection, None)` and fill it with `unreal.CatPoundEditorLibrary.build_loose_collection(gc, mesh, mass_kg)` (C++, editor only), as `pound_loose.py` does.
+- `pound_import.py` sets `used_with_geometry_collections` on `M_Pound_Master`, so loose props render with the kit's materials.
+- **A Geometry Collection pushes apart bodies that start overlapping at the speed of `BodyInstance.MaxDepenetrationVelocity`.** Furnishing lists overlap by a few centimetres in places; uncapped, a stack burst apart the moment it woke. `ACatLooseProp` caps it at 12 cm/s.
+- **A lamp's lens is its own small master material,** `M_Pound_Lens` (`Tint`, `Glow`), made by `pound_import.lens_materials()`; the kit master has no emissive input.
+
 ## Traps
 
 - **The editor's git integration stages assets when it saves them.** A later save leaves the index holding an old version: `git add` each asset again immediately before committing.

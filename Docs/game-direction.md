@@ -119,3 +119,45 @@ Sean's rulings from the same day's later briefs (again his decisions, in wording
 **Open story questions (the bible's own list):** what woke and what it wants; what ties this shelter to it; what would make a player stay when a way out appears; whether the storybook frames one adventure or many places.
 
 **The next phase (Sean, 2026-12-16).** Extensive environment construction and furnishing are paused — the complete shell of the pound exists (`Docs/pound-environment.md`). **Gameplay development comes next: first an assessment of the existing systems, then the planning of the first playable co-operative encounter inside Cat Holding, provisionally titled The Lockdown. Its implementation is not approved.** The systems to assess are the cat and its verbs (`Docs/catbase.md`, `Docs/traversal.md`), carrying and the prop sync, the power-cord prototype and the match layer (`Docs/match-destruction.md`), objectives (`Docs/objectives.md`) and impact response (`Docs/impact-response.md`).
+
+## 11. Direction update — 2026-12-17 (the first encounter played; a design principle; targets; what comes next)
+
+Everything here is from Sean's briefs of 2026-12-17, which he develops with Codex: the decisions are his, the wording may not be. Nothing in §1–§10 is withdrawn.
+
+**The Lockdown is built and he has played it.** The pressure-plate proposal of §10 became a scale that lifts a gate in proportion to the weight on it (milestone 1), and was then made legible as a trolley bay beside a goods hatch (milestone 2). He was "very happy" with both. It feels fairly easy, and that is right for an opening encounter: no difficulty changes until fresh players have been watched. One cat holding the gate up for another with its body is a feature. What was built, his rulings on it and its open issues: `Docs/pound-environment.md` §13.
+
+**A design principle for every puzzle from now on.** "Design the facility for the humans who operate it. Let the cats discover how to exploit it." After playing milestone 2 he refined it: **"Design the facility for humans, let the cats exploit it, and prioritize readability from the player's perspective."** With it: "Every mechanism should have a believable purpose within the functioning facility. Players should learn how to interact with the environment through observation, experimentation and physical feedback." No HUD indicators, floating prompts, objective markers, numbers, progress bars or tutorial text. How it is applied: `Docs/pound-environment.md` §13.
+
+**Where the larger structure is heading (context he gave; none of it approved for building).** Gradually unlocked, interconnected exploration on the principles of §9: escape Cat Holding, find the Garden and the Main Hall, find the main exterior gate and the three missing physical components that release it; wings, upper floors, roofs and the underground opening up; permanent shortcuts; coming back with new knowledge or objects; players separating and finding each other again. The supernatural story stays parked for a session of its own.
+
+**Next priorities, in the order he listed them (none started; nothing approved for building):**
+
+1. Multiplayer session architecture and adventure persistence design (hosting, joining, leaving, saving, resuming).
+2. Facility-wide puzzle and progression design.
+3. Focused multiplayer interaction reliability (the client's sticking drag and the 48-prop sync limit — `Docs/pound-environment.md` §13).
+4. Dedicated audio development (the hooks and the list of files wanted: the same section).
+5. Preparation for the second external playtest.
+
+**Production targets — "subject to review":**
+
+| Date | Target |
+|---|---|
+| 29 January 2027 | Playtest 2 |
+| 19 March 2027 | A fully playable demo |
+| 30 April 2027 | Release candidate |
+| 14 June 2027 | Steam Next Fest begins |
+
+Valve's own deadlines for the Fest are in `Docs/multiplayer-steam.md` → *Steam Next Fest*. Taking part in June is still a target and not a commitment.
+
+**Performance targets (established 2026-12-17):**
+
+| Platform | Target |
+|---|---|
+| PC | 60 fps |
+| Base PS5 | 60 fps |
+| Xbox Series X | 60 fps |
+| Xbox Series S | 30 fps |
+
+"High visual quality remains important on every platform." Future rendering investigations may consider alternatives to Lumen, including custom ray-traced global illumination approaches. **No rendering change or investigation is approved, and no console work has been asked for.** For scale: play in the complete shell measured 47–120 fps on Sean's PC on 2026-12-16 (`Docs/pound-environment.md` §12).
+
+**How production is run.** Codex is now Lead Producer, alongside its independent reviews, visual references and creative consultation. It keeps the production records (roadmap, decisions, playtests, backlog, session handoff) outside the repository and owns them; Claude Code keeps repository implementation and technical documentation. The repository owns implemented state and approved creative direction, and an entry in the external roadmap is not a build approval. The startup routine is in `AGENTS.md` and `CLAUDE.md` → *Working agreement*.

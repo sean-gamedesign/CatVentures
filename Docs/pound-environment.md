@@ -4,14 +4,15 @@
 
 **Where the words come from.** Sean's rulings in this phase arrived as pasted briefs he develops with Codex. The decisions are his; the wording may not be. Text in quotation marks below is from those briefs — do not present it as something Sean typed unless it says so.
 
-## 1. Start here (state at the end of 2026-12-16)
+## 1. Start here (state at the end of 2026-12-17)
 
 - **What we are building:** the animal pound the cats break out of, as **one continuous, interconnected facility** — the complete development focus. The approved master plan is §8.
 - **Branch:** `feat/pound-environment`, pushed.
 - **Done:** Phases 0–2 (the kennel benchmark, the kit at native 1.5×, kit batches 1–3, all visually approved by Sean). **Phase 3, section 1 — `Pound_CatHolding`,** the furnished cat holding block. **The complete shell of the whole facility — `Pound_Facility`:** basement, ground floor, upper floor and walkable roofs, with section 1 furnished inside it and nothing else furnished (§7, §8). Kit batches 4–6 were made for them (§6).
 - **Sean on the shell,** after walking the ground floor: "I'm extremely happy with the direction." He walked the complete shell the same day and had it committed; what he found is in §8, what he has not yet ruled on in §12.
 - **Extensive environment construction and furnishing are PAUSED (Sean, 2026-12-16).** Sections 2–7 stay an unfurnished shell for now.
-- **Next phase: gameplay development.** It begins with an assessment of the existing systems and the planning of the first playable co-operative encounter inside Cat Holding, provisionally titled **The Lockdown**. **Its implementation is not approved.** The direction and the proposals behind it: `Docs/game-direction.md` §10 and the creative bible, `Docs/creative-bible/creative-bible.md`.
+- **Gameplay development has begun: The Lockdown, milestones 1 and 2, is built, played and approved (Sean, 2026-12-17).** The first co-operative encounter, inside Cat Holding in `Pound_Facility`: a scale that lifts a goods hatch in proportion to the weight on it, 212 loose props that count as weight, three-lamp indicators, a hydraulic ram, a sign and floor paint. Committed and pushed. **Everything about it is in §13.**
+- **Next (Sean, 2026-12-17), in the order he listed them — none started, nothing approved for building:** multiplayer session architecture and adventure persistence design; facility-wide puzzle and progression design; focused multiplayer interaction reliability (§13, *Known issues*); dedicated audio development (§13 holds the hooks and the list of files wanted); preparation for the second external playtest. His production targets and performance targets: `Docs/game-direction.md` §11. The direction and the proposals behind the gameplay: `Docs/game-direction.md` §10–§11 and the creative bible, `Docs/creative-bible/creative-bible.md`.
 - **Needs Sean's approval:** anything in §11 (parked), any change to movement, multiplayer, engine, packaging or Steam, commits, pushes, and edits to `CLAUDE.md` or `Docs/`. Provisional dimensions and modelling decisions inside an approved scope are Claude's to make sensibly (§4); say what was chosen.
 - **Working rhythm (refined by Sean on 2026-12-15):** a short investigation → **a concise chat summary** → Sean's go → build → look at every Blender and Unreal result → an illustrated HTML report **at the completed milestone**, with real renders and reference comparisons → Sean plays. No elaborate HTML proposals, diagrams or mock-ups before a build unless he asks or a significant design decision warrants them (the master plan was such a case). Read docs selectively, decide autonomously inside the approved scope, do not investigate hypothetical edge cases, hand established repetitive modelling to a cheaper model. "I want the majority of our time and token expenditure going towards building the game."
 
@@ -106,7 +107,8 @@ Size anything the player must clear from the 30 fps figures.
 | 3 section 1 | The cat holding block and its plant gallery, furnished — map `Pound_CatHolding`; kit batch 4 | **Done 2026-12-16**, played by Sean |
 | 3 shell | The whole facility as one shell on four levels — map `Pound_Facility` (step 1 the ground floor, step 2 the upper floor, basement, stairs and roofs); kit batches 5 and 6 | **Done 2026-12-16**, walked by Sean, committed |
 | 3 furnishing | Sections 2–7 furnished one at a time, each taking over its cells from the shell | **Paused** (Sean, 2026-12-16) |
-| 4 | Gameplay development — first an assessment of the existing systems and a plan for the first playable co-operative encounter in Cat Holding, provisionally "The Lockdown" | **Next. Implementation not approved.** The power-cord puzzle is not assumed to survive |
+| 4 | Gameplay development — an assessment of the existing systems, then the first co-operative encounter in Cat Holding, **The Lockdown**: milestone 1 (the scale, the gate, loose weighted props) and milestone 2 (the mechanism made legible as a trolley bay and goods hatch: lamps, ram, sign, paint); kit batch 7 | **Done 2026-12-17**, both milestones played and approved by Sean, committed (§13) |
+| 5 | Design before more building: multiplayer session architecture and adventure persistence; facility-wide puzzle and progression. Then interaction reliability, audio, and preparing Playtest 2 | **Next** (Sean, 2026-12-17). Nothing started; no implementation approved |
 
 Each milestone is shown as reference vs Blender vs Unreal, with a map Sean can play.
 
@@ -143,7 +145,11 @@ Everything is generated by scripts in `Tools/Pound/` (`Docs/environment-pipeline
 
 **Vertical circulation, batch 6** (`pound_kit/vertical.py`, 9 meshes, 3,688 tris): `Stair_Flight`, `Stair_Rail`, `Rail_225`, `Rail_Post`, `Skylight_225`, `Grate_225`, `Tank_A`, `Ramp_225`, `Escape_Flight`. Flights and ramps are a convex ramp in collision (§10). Four materials for below ground: `Cellar`, `Dado_Cellar`, `OldPlaster`, `Dado_Old`.
 
-- The whole kit is 97 meshes. The walls, floors, columns and windows of batch 1 build every room of the facility; nothing was modelled per room.
+**Mechanism, batch 7** (`pound_kit/mechanism.py`, 11 meshes, 6,478 tris, made for the Lockdown — §13): `Scale_Base` + `Scale_Deck` (footprint 216 × 188, deck 154 × 126, resting 12 high), `Sash_Frame` + `Sash_Gate` (a vertical gate for a 135-wide door, travel 135, a yellow bottom rail), `Indicator_Stack` (three lenses in one housing, 56 high), `Control_Housing`, `Sign_Trolley`, `FloorMark_Trolley`, `FloorMark_Corner`, `Ram_Barrel` + `Ram_Rod`. Seven of them were modelled by Sonnet 5.5 to a written spec. Materials added: **`M_Pound_Lens`** (a second master, with `Tint` and `Glow`) and `MI_Pound_Lens_Red` / `_Amber` / `_Green`; `MI_Pound_FloorPaint`; `MI_Pound_ConduitBlue` (in use) and `MI_Pound_ConduitTeal` (turned down by Sean, kept for the comparison).
+
+**Loose props** (`Tools/Pound/loose_props.py`, `unreal/pound_loose.py`): 14 Geometry Collections, `/Game/Pound/Loose/GC_Pound_<Thing>`, each one unfractured piece built from the batch 3 prop mesh of the same name, with its box collision and an authored mass. They are what a cat carries, pushes and weighs things down with (§13).
+
+- The whole kit is 108 meshes. The walls, floors, columns and windows of batch 1 build every room of the facility; nothing was modelled per room.
 - No collision yet on the tree's limbs and crown, or on the two rainwater pipes that lead the eye from the catio and the dog runs up to the roofs.
 
 **Shared:** `pound_kit/bay.py` assembles the review bay in Blender for every build; **`Tools/Pound/roomkit_furnish.py` is the one furnishing list** of `Pound_RoomKit`, read by both the Blender bay and the Unreal generator; `Tools/Pound/catholding_furnish.py` is section 1's.
@@ -160,6 +166,8 @@ Everything is generated by scripts in `Tools/Pound/` (`Docs/environment-pipeline
 | `Pound_CatHolding` | **Section 1 on its own, furnished and playable.** 1800 × 1125, plan modules (2, 9) to (10, 14): the 900-high holding hall with nine kennel banks (31 kennels, no two banks alike; four start kennels at three heights on the west bank), a kennel island with a 90-wide alley under the duct, the service aisle, laundry, wash room, a store entered only through a cat-sized opening, and the plant gallery behind two yellow hatches, closing the duct ring. Three ways up to the ducts, all in small steps. 880 generated actors, about 498,000 triangles, 248 furnishings and props. | `Tools/Pound/unreal/pound_catholding.py` + `Tools/Pound/catholding_furnish.py` |
 | `Proto_TopShelf` | The experiment that led here (§2). Kept, not developed. | `Tools/Blockout/proto_topshelf.py` |
 | `Proto_PoundBlock`, `Proto_PowerCord` | Power-cord prototypes (`Docs/match-destruction.md`). Kept, not developed. | `Tools/Blockout/` |
+
+**Since 2026-12-17 `Pound_Facility` also holds the Lockdown:** zone `Lockdown` (tag `Zone_Lockdown`, 21 actors, `Tools/Pound/unreal/pound_lockdown.py`), a layer that only adds actors on top of section 1, and section 1's small furnishings are loose props there (212 `ACatLooseProp`, the kennels' bowls included). `POUND_ZONES = ["Lockdown"]` rebuilds the zone alone in about a second. **`Pound_CatHolding`, the stand-alone map, has not been regenerated since:** it still has static furnishings and no Lockdown. §13.
 
 All generated maps are idempotent (tags `PoundGen` / `PoundRig`; in the facility also `Zone_<name>`, so one zone can be wiped and rebuilt alone): change a number in the script or the plan and run it again; never hand-move generated actors. None is on `MapsToCook`. How the facility generator is run: `Docs/environment-pipeline.md` → *Generated maps*.
 
@@ -203,6 +211,8 @@ All generated maps are idempotent (tags `PoundGen` / `PoundRig`; in the facility
 
 - **Tracked:** `Docs/plans/pound-masterplan.html` and `pound-holding-block-plan.html` with their generator scripts; the images in `Docs/reference/pound/`; the creative bible and its artwork in `Docs/creative-bible/`.
 - **Local only** (`Saved/.Aura/plans/`, git-ignored, this PC): the illustrated reports of every step, `pound-*-2026-12-15.html` — Phase 0, the kennel, step 1, the mantle fix, batches 1, 2 and 3, the batch 2 proposal, and the first drafts of the two plans — and the three of 2026-12-16: `pound-phase3-section1-…`, `pound-facility-shell-step1-…` and `pound-facility-shell-step2-…` (plans of every level, overviews, cat-height views, the sun comparison, the frame-rate tour). Their findings are in this doc, `Docs/traversal.md` and `Docs/scripted-testing.md`. Scripted results are in `Saved/Pound/Scripted/`.
+
+- **The Lockdown's milestone pages** (local, the same folder): `pound-lockdown-milestone1-2026-12-17.html` and `pound-lockdown-milestone2-2026-12-17.html`, each with a folder of the same name holding its pictures and the script that made it. The play-camera stills and the conduit comparison are in `Saved/Pound/Lockdown/`.
 
 ## 10. Rules learned the hard way
 
@@ -265,3 +275,96 @@ Sean, 2026-12-15: no further movement investigations, tuning, animation changes,
 - **Renderer warnings in the complete shell:** "[VSM] One Pass Projection max lights overflow" and "Non-Nanite Marking Job Queue overflow". No shadow fault was seen in about 45 captures.
 - **Long frames:** none over 50 ms on the frame-rate tour; the longest in two minutes standing in the Garden was 45 ms. The hitches Sean felt every minute or two were the editor's undo history (`Docs/environment-pipeline.md` → *Traps*), fixed.
 - **Editor memory** with the facility open: about 4 GB working set, 11 GB committed.
+
+## 13. The Lockdown — the trolley bay and the goods hatch (milestones 1 and 2, 2026-12-17)
+
+**MUST READ before touching `CatScaleGate.h/.cpp`, `Tools/Pound/loose_props.py`, `unreal/pound_loose.py`, `unreal/pound_lockdown.py`, `unreal/pound_lockdown_check.py`, kit batch 7 or `/Game/Pound/Loose/`.** The first co-operative encounter, inside Cat Holding in `Pound_Facility`. Built on 2026-12-17 in two milestones; Sean played both, approved both and had them committed. Text in quotation marks is from his briefs (see the note at the top of this file).
+
+### What it is
+
+- Sean's pressure-plate proposal (`Docs/game-direction.md` §10), built on Claude's recommendation as a **scale** and not a switch. A weighing pad on the free floor of the holding hall lifts a vertical gate over the hall's south door **in proportion to what stands on it**: one cat's weight lifts it 64, and a cat passes from 47. Step off and it comes down. The hall's south door is the exit; the aisle's south door has the same gate with no scale and stays shut.
+- **Anything loose counts as weight.** A cat on the pad lets a friend out and is left behind; a cat alone drags or knocks loose things onto the pad until the gate stays up (two big boxes hold it at 51). Solo-solvable, quicker with a friend, and open to answers nobody planned: a cat standing in the doorway holds the gate up with its body, and Sean ruled that a feature.
+- **Players learn it from physical feedback only:** "no objective markers, numerical weight indicators, progress bars or tutorial text".
+- **The fiction (milestone 2):** a trolley bay beside a goods hatch. A loaded trolley on the pad pumps the hatch open hydraulically, so staff carry through with full hands; it shuts when the trolley leaves. The control housing, the ram, the sign, the floor paint and the lamps all say that.
+
+### The design principle (Sean, 2026-12-17 — for every puzzle from now on)
+
+"Design the facility for the humans who operate it. Let the cats discover how to exploit it." After playing milestone 2 he refined it: **"Design the facility for humans, let the cats exploit it, and prioritize readability from the player's perspective."**
+
+- **Say what the staff use a mechanism for before designing the puzzle,** and start from the room and its constraints. The scale and gate became a trolley bay because the pad sits beside the door and the leaf only lifts 135. "Every mechanism should have a believable purpose within the functioning facility."
+- **The staff test for every added part.** He cut a proposed needle gauge on the scale: staff would not need it in normal operation, and the lamps, the moving deck, the ram and the gate already say enough. An extra indicator is added only when looking in the engine shows a real visibility problem.
+- **Where a believable mounting and the player's view disagree, the player's view wins.** The lamps were first hung at a person's eye level; from the play camera they sat too high and he had them lowered (*Where it stands*, below).
+- **Everything is diegetic.** Visual languages in use: **safety yellow** for cat traversal openings and safety details, kept scarce (here, the gate's bottom rail); **red / amber / green lamps** for a mechanism's state from the cat's point of view; **the faded blue conduit** for the line that joins a control to the thing it moves, with neutral clips and housings; ordinary plumbing stays neutral; floor paint stays low in contrast.
+- Lamps in the future blackout: he will "establish emergency backup power" when the lockdown sequence is designed. Do not design round it now.
+
+### The parts, and the numbers a player feels
+
+All in `Source/CatVentures/Public/CatScaleGate.h`. The numbers are the classes' defaults; the generator sets only what depends on the meshes, plus the lamp values.
+
+| Class | What it does | Numbers |
+|---|---|---|
+| `ACatLooseProp` | An unbreakable one-piece Geometry Collection a cat can carry by mouth, push and swat; tag `HeavyProp`. It starts **asleep**, so every machine has it exactly where it was placed, and the server wakes it when a cat comes near. It replicates so the prop sync tracks it (`Docs/match-destruction.md` → *Intact props are server-authoritative*) | `Weight` in cats = mass / 100 · `WakeRadius` 150 · push-out speed for bodies that start overlapping capped at 12 cm/s |
+| `ACatScalePlate` | Every tick the server counts the grounded cats whose feet are over the deck and the loose props whose centre is over it and that no cat is holding, into one replicated `Load`. The deck sinks on a spring; that is cosmetic, per machine | `CatWeight` 1 · deck rests at 12 and sinks 9 × (Load / 2)^0.5 · spring 3 Hz, damping 0.45 |
+| `ACatSashGate` | Height = `Load` × `LiftPerUnit`, one replicated `Height`. Coming down, the server sweeps under the leaf and **rests it on whatever is there** (a cat, a box); it never presses down. On each machine the leaf bounces a little on stopping and on shutting (upward only), and the `Rod` component (the ram's rod and lift arm) rides with it. `GetGateState()` gives Shut / Partial / Passable | `LiftPerUnit` 64 · `MaxLift` 135 · up 70 cm/s, down 45 cm/s · `PassableClearance` 47 (the cat's capsule top is 46.2) · bounce 2.2 / 1.0 |
+| `ACatGateIndicator` | Three lenses in one housing and a small spill light. Each machine reads its own gate: **red** shut, **amber** up but under 47, **green** a cat fits — right while the gate moves, settles and rests on something. Nothing replicated. The lamps fade like filaments and the green one flashes once when it is first reached | fade 0.12 s · flash × 2.6 for 0.45 s · class defaults 12 / 0.3 / 5 cd; **the generator sets lit 5.0, dark 0.08 and a 1.4 cd spill placed inside the housing**, tuned by eye in the hall's daylight |
+| `UCatPoundEditorLibrary` | `BuildLooseCollection`: builds a Geometry Collection from a kit mesh (editor only; `Docs/environment-pipeline.md` → *Loose props*) | |
+
+Measured in play: a cat on the pad, load 1.00, deck down 6.4, gate 64. One big box, 0.40, gate 25.6, amber. Two, 0.80, gate 51.2, green. A gate coming down on a cat rests at about 48 and the cat walks out from under it.
+
+**Loose props.** `Tools/Pound/loose_props.py` is the one table, 100 = one cat: bottles 6; bowl 8; wide bowl, folded towel and tub lid 10; wet-floor sign 15; bowl stack and open box 20; small box, towel stack and bucket 25; tub 30; the big box 40. `pound_catholding.py` places every furnishing whose kind is in the table as an `ACatLooseProp`: 212 in `Pound_Facility`. Identical things behave the same (Sean). The weights and the gate's speeds are accepted provisionally.
+
+**`CatBase` changed in one place** (`UpdateBulldozerPush`): a `HeavyProp`-tagged prop is no longer charged, it is bump-pushed at any speed (`Docs/catbase.md` → the physics bumper).
+
+### Where it stands (block coordinates of section 1)
+
+- **The scale** at (827, 935), turned 90°, on the only free floor between the hall table, the linen trolley, the south table and the south rack. **The gate** at (562.5, 1140), on the corridor face of the south wall; the locked one at (1237.5, 1140). The hall's south door leaf is not placed in the facility: standing open, it hid the gate.
+- **The conduit** runs from the scale's junction box across the floor and up the door's east jamb to the control housing (underside at 300). Pipes and elbows are the **faded blue**; clips and the housing are neutral. Sean chose it from a three-way comparison (neutral, muted teal, faded blue): "The teal is too visually dominant under our lighting." `POUND_CONDUIT = "neutral"` or `"teal"` builds the two he turned down.
+- **The indicators, all three with their underside at 62: lamps at 74, 90 and 106.** Hall side clamped to the conduit's riser; corridor side on the corridor face of the column beside the door; the third by the locked aisle gate, always red (what "shut" looks like before anyone has found the scale).
+  - *Why the riser and not the column, as his concept had it:* from the scale the south rack hid the column. On the riser the pad looks straight at it, so no indicator was needed at the scale.
+  - *Why so low:* they were first built at a person's eye level (underside 236 and 200). After playing he found them too high from the gameplay camera and gave "approximately 90–110 cm above the floor as an initial reference": the player should see the lamps and the opening under the gate together. Checked from the play camera at a middle lamp of 100 and of 90: in the hall both read; in the corridor the wall behind the cat pushes the camera in close and low, and at 100 the top lamp left the screen. At 90 the corridor view holds green and amber whole and most of red. `POUND_LAMPS_Z` tries another height.
+- **The ram** on the door's west jamb, hall side. **The trolley sign** on the column, at a person's eye level (190). **Floor paint:** a trolley in the lane a cat comes down from the hall, and four corner marks round the pad, three of them half hidden under furniture. He approved them as they are and wants the furniture left where it is.
+- **The linen trolley the sign means does not move;** its towels are the removable load. A pushable trolley would be the heavy two-cat drag, which is not approved.
+
+### Sean's rulings (2026-12-17)
+
+- **After milestone 1:** "very happy with the result". It feels fairly easy, and that is right for an opening encounter: **no difficulty changes until fresh players have been watched.** A cat holding the gate up for another with its body is a feature. Keep wedging with objects and other unplanned answers where practical. Loose props are unbreakable for now.
+- **After milestone 2:** very happy; "The service entrance feels much more integrated into the facility". Approved as built: the ram (he missed it on his first playthrough and appreciated it on the second — leave it), the three-state lamps, the red lamp on the locked aisle gate, the lamp spill, the settle, the floor markings and the sign. Keep the eight silent sound hooks. Two adjustments, both made: the blue conduit and the lower lamps. "consider Milestone 2 complete for this stage."
+- **Not approved, by his word:** a lockdown sequence, more rooms or encounters, a heavy two-cat drag, staff AI, anything supernatural, menus, packaging, unrelated movement or environment changes.
+
+### Checks on record (2026-12-17, scripted play — `Docs/scripted-testing.md` → *The Lockdown check*)
+
+- **One cat:** none of the 212 props moves before a cat comes near; a cat on the pad lifts the gate to 64; a shut gate stops a cat; the gate rests on a cat at about 48 and the cat walks out; one box, amber at 25.6; two boxes, green at 51.2, and the cat walks out with nobody on the pad. The ram's rod is at the leaf's height at every step.
+- **Listen server and a client:** the load, the deck and the gate at rest are the same on both; the lamps are the same at all 22 steps of every run; boxes at rest within 0.1 cm; the gate up to 2.7 cm apart while it moves; no network warnings.
+- **Not tested:** wedging the gate with an object (the same code path as resting on a cat); real latency (play-in-editor only); more than two cats; fresh players.
+
+### Known issues — parked by Sean for a dedicated assessment before Playtest 2
+
+- **A client's dragged box can hang back on that client** while the server's copy follows the cat. In five scripted two-player runs the gap at release was 158 (the pose was rejected and the box glided 205 to the server's place), 37, 3, 10 and 78 cm. At 78 the server adopted the client's place, so the box ended short of the pad and that run's last steps went differently. Both machines agreed afterwards every time. It is prop-sync work (`Docs/match-destruction.md`).
+- **The prop sync sends at most 48 poses a tick (RV-09).** With 212 loose props in one room, more than 48 moving at once will outrun it. Not yet provoked.
+- Dragging the big box is slow, about 60 cm/s. Props ease out of authored overlaps at 12 cm/s when first woken (27 pairs of section 1's dressing start overlapping, by up to 7).
+- Round the pad and in the corridor the play camera is pulled in close by the furniture and the wall behind the cat.
+- The Chaos HUD still shows. There is no sound.
+
+### Sound — the hooks, and the files wanted (for the audio milestone)
+
+Eight `USoundBase` slots exist on the placed actors and are empty. Each machine plays them from what its own scale and gate do, so nothing more is replicated: put an asset in a slot and it plays.
+
+| Slot | When it fires | What to record or source |
+|---|---|---|
+| Scale · `LoadSound` | weight comes onto the deck; louder for more | a steel plate taking weight: a short creak with a low hydraulic sigh. 3 variants |
+| Scale · `UnloadSound` | weight leaves | the spring letting go: a lighter creak and a tick. 2 variants |
+| Gate · `StartSound` | the leaf starts to move | a valve opening and the leaf taking up its slack. 2 variants |
+| Gate · `MoveLoopSound` | while it moves | a low hydraulic hum, the bars rattling faintly in their guides. 1 loop, about 2 s |
+| Gate · `StopSound` | it stops anywhere above the floor; scaled by how far it travelled | a clunk and a short settling rattle, to go with the bounce. 3 variants |
+| Gate · `ShutSound` | the bottom rail lands | heavy steel on a rubber strip, then the bounce. 2 variants |
+| Gate · `PassableSound` | the leaf first clears a cat's height | one distinct mechanical latch clack: the confirmation that goes with the green flash. 1 |
+| Indicator · `RelaySound` | the lamps change | a relay click. 2 variants |
+
+**Not wired — each needs a small hook first:** loose props hitting things, by material (cardboard thud, plastic tub knock, steel bowl clang with a ring, bucket clatter, bottle tock, towel flump: 2 or 3 each, about 15 files); props dragged along the floor (cardboard on tile, plastic on tile: 2 loops); **the meow**, which is silent today (3 variants); room tone for the hall and the corridor (2 loops). About sixteen files for the mechanism and twenty or so more for the rest.
+
+### Running it
+
+- Rebuild the zone alone: `import unreal; POUND_ZONES = ["Lockdown"]; exec(open(r"C:\Projects\CatVentures\Tools\Pound\unreal\pound_facility.py").read())`. Rebuild section 1 with it (`["CatHolding", "Lockdown"]`) after staging anything in the editor: it puts every prop back.
+- After a kit prop mesh or a mass changes: run `unreal/pound_loose.py`, then rebuild `CatHolding`.
+- A reflected C++ change needs the closed-editor build (`CLAUDE.md` → *Build & Development*).
+- Play it by script: `Docs/scripted-testing.md` → *The Lockdown check*.
