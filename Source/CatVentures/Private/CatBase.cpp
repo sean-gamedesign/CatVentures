@@ -605,7 +605,14 @@ void ACatBase::UpdateBulldozerPush(float DeltaTime)
 				// A fast enough charge shatters the prop on contact; a walk/trot just bumps
 				// it (below the threshold we neither shatter NOR push — shoving an intact
 				// prop self-destructs it on collision strain, the "walking broke a bunch" bug).
-				if (bLocal && MoveSpeed >= ChargeShatterSpeed)   // owner-only: fires RPCs
+				// An unbreakable prop (the HeavyProp tag: the power plug, the pound's loose props) is
+				// never charged (2026-12-17): the multicast would refuse it anyway, and this branch
+				// used to send that RELIABLE call every tick a sprinting cat touched one and then skip
+				// the bump-push — so a sprint shoved nothing and flooded the channel. It falls through
+				// to the bump-push instead, at any speed.
+				static const FName HeavyPropTag(TEXT("HeavyProp"));
+				const bool bUnbreakable = Comp->GetOwner() && Comp->GetOwner()->ActorHasTag(HeavyPropTag);
+				if (bLocal && MoveSpeed >= ChargeShatterSpeed && !bUnbreakable)   // owner-only: fires RPCs
 				{
 					AActor* PropActor = Comp->GetOwner();
 					if (HasAuthority()) Multicast_BumperHitGC(PropActor, GetActorLocation());
