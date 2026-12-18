@@ -77,7 +77,7 @@ UC, BC, RC = PLAN["CELLS"]["U"], PLAN["CELLS"]["B"], PLAN["CELLS"]["R"]
 Z_B, Z_U, Z_R = PLAN["LEVELS"]["B"], PLAN["LEVELS"]["U"], PLAN["LEVELS"]["R"]      # -494 | 494 | 988
 ZONES = PLAN["ZONES"]
 ZI = {z: n for n, z in enumerate(ZONES)}
-EXTRA = ["Stairs", "Roofs", "Rig"]
+EXTRA = ["Stairs", "Roofs", "Rig", "Lockdown"]      # Lockdown: the encounter layer, built by pound_lockdown.py after section 1
 DO = list(globals().get("POUND_ZONES") or (ZONES + EXTRA))
 assert all(z in ZONES or z in EXTRA for z in DO), "unknown zone in %s" % DO
 

@@ -25,7 +25,8 @@ LEVELS = {"B": -(ROOM_H + SLAB), "G": 0.0, "U": ROOM_H + SLAB, "R": 2 * (ROOM_H 
 # Zones are regenerated one at a time. Their ORDER is who owns a shared wall: the zone listed first.
 ZONES = ["CatHolding", "Garden", "MainHall", "CatWing", "Public", "Clinic", "DogWing", "ServiceYard", "Site",
          "CatUpper", "ClinicUpper", "PublicUpper", "Basement"]
-EXTERNAL = {"CatHolding": "pound_catholding.py"}   # zones another generator builds: the shell leaves their cells and walls alone
+EXTERNAL = {"CatHolding": "pound_catholding.py",   # zones another generator builds: the shell leaves their cells and walls alone
+            "Lockdown": "pound_lockdown.py"}       # the first encounter (2026-12-17): a layer of its own on top of section 1
 
 ROOMS = {}
 
