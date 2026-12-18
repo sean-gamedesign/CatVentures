@@ -123,7 +123,37 @@ GLASS_SLOT = [str(s.get_editor_property("imported_material_slot_name")) for s in
 SEEN_THROUGH = ("East_", "South_", "Monitor_")
 
 
+# LOOSE PROPS (2026-12-17, the first Lockdown milestone). Every small prop named in Tools/Pound/loose_props.py is
+# placed as a physical ACatLooseProp - a Geometry Collection built from the same kit mesh by pound_loose.py - with
+# the weight a scale reads. That goes for the furnishing list AND for the bowls inside the kennels: a bowl is a bowl.
+# Furniture stays a static mesh. Same pose, same label; nothing else about the room changes.
+_loose = {}
+with open(os.path.join(PROJECT, "Tools", "Pound", "loose_props.py"), "r", encoding="utf-8") as fh:
+    exec(fh.read(), _loose)
+LOOSE_CLS = unreal.load_class(None, "/Script/CatVentures.CatLooseProp")
+assert LOOSE_CLS, "no ACatLooseProp class: build the C++ first"
+LOOSE_GC = {}
+for _key in _loose["LOOSE"]:
+    _n = _loose["collection_name"](M[_key].get_name())
+    LOOSE_GC[_key] = unreal.load_object(None, "%s/%s.%s" % (_loose["COLLECTION_DIR"], _n, _n))
+    assert LOOSE_GC[_key], "missing %s: run Tools/Pound/unreal/pound_loose.py first" % _n
+F_LOOSE = "Pound/Loose"
+LOOSE_PLACED = []
+
+
+def put_loose(key, x, y, z, label, yaw=0.0):
+    a = spawn(LOOSE_CLS, x, y, z, yaw)
+    a.get_editor_property("body").set_rest_collection(LOOSE_GC[key])
+    a.set_editor_property("weight", _loose["weight"](key))
+    _common(a, label, F_LOOSE)
+    LOOSE_PLACED.append(label)
+    return a
+
+
 def put(key, x, y, z, label, folder, yaw=0.0, pitch=0.0, roll=0.0, scale=None, see_past=False):
+    if key in LOOSE_GC:
+        assert not pitch and not roll and not scale, "a loose prop is placed upright and unscaled: %s" % label
+        return put_loose(key, x, y, z, label, yaw)
     a = spawn(unreal.StaticMeshActor, x, y, z, yaw, pitch, roll)
     a.static_mesh_component.set_static_mesh(M[key])
     if HOST and key == "window" and label.startswith(SEEN_THROUGH):
@@ -329,8 +359,9 @@ for k, (x, y) in enumerate([(AX + G, 0.0), (RX, 0.0), (RX, G), (RX, 2 * G), (AX 
 # ---------------------------------------------------------------- door leaves
 # A leaf's origin is its hinge; closed it runs along its +X and its front is +Y. Opening it adds to its yaw.
 LEAF_HALF, LEAF_SET = 66.5, 12.0                  # hinge to the door's centre line | the leaf's plane, in from the wall's centre
-if HOST:                                          # the cat corridor is built beyond them: both stand open, into this section
-    put("door_leaf", bx(2) + LEAF_HALF, HY - LEAF_SET, 0.0, "Door_hall_south_open", F_DOOR, yaw=180.0 + 104.0, see_past=True)
+if HOST:                                          # the cat corridor is built beyond them
+    # The hall's south doorway has NO leaf in the facility (2026-12-17): a sash gate closes it from the corridor side
+    # (pound_lockdown.py), and a leaf standing open at 104 degrees hid that gate from the whole east half of the hall.
     put("door_leaf", AXC + LEAF_HALF, HY - LEAF_SET, 0.0, "Door_aisle_south_open", F_DOOR, yaw=180.0 + 91.0, see_past=True)
 else:
     put("door_leaf_closed", bx(2) + LEAF_HALF, HY - LEAF_SET, 0.0, "Door_hall_south_SHUT", F_DOOR, yaw=180.0)
@@ -487,8 +518,10 @@ with open(os.path.join(PROJECT, "Tools", "Pound", "catholding_furnish.py"), "r",
     exec(fh.read(), _furnish)
 SEE_PAST = ("carrier", "carrier_door", "basket", "box_open", "bucket", "washer_door", "sign")   # small or hollow: the camera does not pull in for them
 LAYOUT = _furnish["layout"](FURN["sockets"], FIT["sockets"])
-for e in LAYOUT:
+
+for e in LAYOUT:                                  # put() itself places the loose ones as physical props
     put(e["key"], e["x"], e["y"], e["z"], e["label"], F_FURN, yaw=e["yaw"], see_past=e["key"] in SEE_PAST)
+N_LOOSE = len(LOOSE_PLACED)
 
 # ---------------------------------------------------------------- outside
 if not HOST:
@@ -577,9 +610,9 @@ tris = 0
 for a in acts:
     if isinstance(a, unreal.StaticMeshActor) and a.static_mesh_component.static_mesh:
         tris += a.static_mesh_component.static_mesh.get_num_triangles(0)
-REPORT = "BUILT: %d %s + %d %s actor(s) in %s | %d triangles placed | %d furnishings | grille ramp %.1f deg | starts %s | saved %s" % (
+REPORT = "BUILT: %d %s + %d %s actor(s) in %s | %d triangles placed (static meshes) | %d furnishings; %d loose props with the kennels' bowls | grille ramp %.1f deg | starts %s | saved %s" % (
     len([a for a in acts if unreal.Name(TAG) in a.tags]), TAG,
-    len([a for a in acts if unreal.Name(RIG_TAG) in a.tags]), RIG_TAG, MAP_NAME, tris, len(LAYOUT), RAMP,
+    len([a for a in acts if unreal.Name(RIG_TAG) in a.tags]), RIG_TAG, MAP_NAME, tris, len(LAYOUT), N_LOOSE, RAMP,
     [tuple(round(v) for v in s) for s in STARTS], saved)
 print(REPORT)
 os.makedirs(os.path.join(PROJECT, "Saved", "Pound"), exist_ok=True)
