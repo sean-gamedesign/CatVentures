@@ -1,0 +1,467 @@
+{
+  "units": "Unreal cm, native. Scale: deck rests at top z = 12 and sinks up to 9. Gate: leaf 160 high, lifts up to 135 behind the fixed upper grille.",
+  "axes": "Blender: X right, front at -Y, Z up. Unreal import flips Y, so a piece's front is +Y in mesh space.",
+  "sockets": {
+    "scale": {
+      "deck_size": [
+        154.0,
+        126.0
+      ],
+      "deck_rest_z": 12.0,
+      "deck_travel": 9.0,
+      "footprint": [
+        216.0,
+        188.0
+      ],
+      "junction_y": -110.0
+    },
+    "gate": {
+      "gate_height": 160.0,
+      "gate_width": 143.0,
+      "max_lift": 135.0,
+      "post_outer": 84.0,
+      "head_top": 340.0,
+      "half_width": 89.5
+    },
+    "indicator": {
+      "lens_z": [
+        44.0,
+        28.0,
+        12.0
+      ],
+      "lens_order": [
+        "red",
+        "amber",
+        "green"
+      ],
+      "height": 56.0
+    },
+    "control": {
+      "size": [
+        22.0,
+        46.0,
+        23.0
+      ],
+      "gland_y": -16.0
+    },
+    "ram": {
+      "x": -78.5,
+      "y": 39.0,
+      "barrel_top": 152.0,
+      "travel": 135.0
+    },
+    "marks": {
+      "corner_arm": 36.0,
+      "trolley": [
+        70.0,
+        64.0
+      ]
+    }
+  },
+  "origins": {
+    "scale_base": "centre of the 216 (x) x 188 (y) footprint on the floor (z = 0); front (junction box) at Blender -Y",
+    "scale_deck": "centre of its TOP face (top z = 0, underside -2.5); rests with its origin at z = 12 above the base origin",
+    "sash_frame": "on the wall face plane (y = 0), centre of the door opening in x, on the floor; everything projects to Blender -Y",
+    "sash_gate": "same x / y as the frame; z = 0 is the bottom edge of the leaf (rubber strip); lifts along +Z",
+    "indicator_stack": "on the mounting face (y = 0), centred in x, z = 0 at the bottom of the housing; projects to Blender -Y (turn 180 about Z for a hall-side wall)",
+    "control_housing": "on the wall face (y = 0), centred in x, z = 0 at the bottom of the box; the gland collar (pipe radius 4.5) is on the underside at y = -16",
+    "sign_trolley": "on the wall face (y = 0) at the centre of the 30 x 30 plate; projects to Blender -Y",
+    "floormark_trolley": "centre of the pictogram on the floor (z = 0); icon top toward Blender +Y; paint z 0.15 .. 0.35",
+    "floormark_corner": "the OUTER corner of the L at the origin; arms along +X and +Y; paint z 0.15 .. 0.35",
+    "ram_barrel": "same as sash_frame (corridor wall face y = 0, centre of the opening, floor); the barrel stands on the HALL side at x = -78.5, y = 39",
+    "ram_rod": "same as sash_gate; rod, clevis and lift arm; lifted with the leaf by the same amount"
+  },
+  "assets": {
+    "SM_Pound_Scale_Base": {
+      "key": "scale_base",
+      "tris": 432,
+      "materials": [
+        "MI_Pound_Steel",
+        "MI_Pound_Charcoal",
+        "MI_Pound_DarkGrey",
+        "MI_Pound_Trim"
+      ],
+      "collision_boxes": [],
+      "collision_hulls": [
+        [
+          [
+            108.0,
+            -94.0,
+            0.0
+          ],
+          [
+            108.0,
+            94.0,
+            0.0
+          ],
+          [
+            108.0,
+            -94.0,
+            0.8
+          ],
+          [
+            108.0,
+            94.0,
+            0.8
+          ],
+          [
+            78.5,
+            -64.5,
+            12.0
+          ],
+          [
+            78.5,
+            64.5,
+            12.0
+          ],
+          [
+            77.3,
+            -63.3,
+            12.0
+          ],
+          [
+            77.3,
+            63.3,
+            12.0
+          ],
+          [
+            77.3,
+            -63.3,
+            0.0
+          ],
+          [
+            77.3,
+            63.3,
+            0.0
+          ]
+        ],
+        [
+          [
+            -108.0,
+            94.0,
+            0.0
+          ],
+          [
+            108.0,
+            94.0,
+            0.0
+          ],
+          [
+            -108.0,
+            94.0,
+            0.8
+          ],
+          [
+            108.0,
+            94.0,
+            0.8
+          ],
+          [
+            -78.5,
+            64.5,
+            12.0
+          ],
+          [
+            78.5,
+            64.5,
+            12.0
+          ],
+          [
+            -77.3,
+            63.3,
+            12.0
+          ],
+          [
+            77.3,
+            63.3,
+            12.0
+          ],
+          [
+            -77.3,
+            63.3,
+            0.0
+          ],
+          [
+            77.3,
+            63.3,
+            0.0
+          ]
+        ],
+        [
+          [
+            -108.0,
+            -94.0,
+            0.0
+          ],
+          [
+            -108.0,
+            94.0,
+            0.0
+          ],
+          [
+            -108.0,
+            -94.0,
+            0.8
+          ],
+          [
+            -108.0,
+            94.0,
+            0.8
+          ],
+          [
+            -78.5,
+            -64.5,
+            12.0
+          ],
+          [
+            -78.5,
+            64.5,
+            12.0
+          ],
+          [
+            -77.3,
+            -63.3,
+            12.0
+          ],
+          [
+            -77.3,
+            63.3,
+            12.0
+          ],
+          [
+            -77.3,
+            -63.3,
+            0.0
+          ],
+          [
+            -77.3,
+            63.3,
+            0.0
+          ]
+        ],
+        [
+          [
+            -108.0,
+            -94.0,
+            0.0
+          ],
+          [
+            108.0,
+            -94.0,
+            0.0
+          ],
+          [
+            -108.0,
+            -94.0,
+            0.8
+          ],
+          [
+            108.0,
+            -94.0,
+            0.8
+          ],
+          [
+            -78.5,
+            -64.5,
+            12.0
+          ],
+          [
+            78.5,
+            -64.5,
+            12.0
+          ],
+          [
+            -77.3,
+            -63.3,
+            12.0
+          ],
+          [
+            77.3,
+            -63.3,
+            12.0
+          ],
+          [
+            -77.3,
+            -63.3,
+            0.0
+          ],
+          [
+            77.3,
+            -63.3,
+            0.0
+          ]
+        ]
+      ]
+    },
+    "SM_Pound_Scale_Deck": {
+      "key": "scale_deck",
+      "tris": 328,
+      "materials": [
+        "MI_Pound_Steel",
+        "MI_Pound_BowlSteel"
+      ],
+      "collision_boxes": [
+        [
+          -77.0,
+          77.0,
+          -63.0,
+          63.0,
+          -6.0,
+          0.0
+        ]
+      ],
+      "collision_hulls": []
+    },
+    "SM_Pound_Sash_Frame": {
+      "key": "sash_frame",
+      "tris": 1736,
+      "materials": [
+        "MI_Pound_Steel",
+        "MI_Pound_DarkGrey",
+        "MI_Pound_Charcoal",
+        "MI_Pound_Trim"
+      ],
+      "collision_boxes": [
+        [
+          72.0,
+          84.0,
+          -13.0,
+          0.0,
+          0.0,
+          312.0
+        ],
+        [
+          -84.0,
+          -72.0,
+          -13.0,
+          0.0,
+          0.0,
+          312.0
+        ],
+        [
+          -89.5,
+          89.5,
+          -18.0,
+          0.0,
+          312.0,
+          340.0
+        ],
+        [
+          -72.0,
+          72.0,
+          -14.0,
+          6.0,
+          150.0,
+          312.0
+        ]
+      ],
+      "collision_hulls": []
+    },
+    "SM_Pound_Sash_Gate": {
+      "key": "sash_gate",
+      "tris": 1036,
+      "materials": [
+        "MI_Pound_Steel",
+        "MI_Pound_SafetyYellow",
+        "MI_Pound_Charcoal"
+      ],
+      "collision_boxes": [
+        [
+          -71.5,
+          71.5,
+          -14.0,
+          6.0,
+          0.0,
+          160.0
+        ]
+      ],
+      "collision_hulls": []
+    },
+    "SM_Pound_Indicator_Stack": {
+      "key": "indicator_stack",
+      "tris": 1044,
+      "materials": [
+        "MI_Pound_DarkGrey",
+        "MI_Pound_Steel",
+        "MI_Pound_Charcoal",
+        "MI_Pound_Lens_Red",
+        "MI_Pound_Lens_Amber",
+        "MI_Pound_Lens_Green"
+      ],
+      "collision_boxes": [],
+      "collision_hulls": []
+    },
+    "SM_Pound_Control_Housing": {
+      "key": "control_housing",
+      "tris": 432,
+      "materials": [
+        "MI_Pound_WarmWhite",
+        "MI_Pound_LightGrey",
+        "MI_Pound_Steel",
+        "MI_Pound_Charcoal"
+      ],
+      "collision_boxes": [],
+      "collision_hulls": []
+    },
+    "SM_Pound_Sign_Trolley": {
+      "key": "sign_trolley",
+      "tris": 454,
+      "materials": [
+        "MI_Pound_WarmWhite",
+        "MI_Pound_Charcoal",
+        "MI_Pound_Steel"
+      ],
+      "collision_boxes": [],
+      "collision_hulls": []
+    },
+    "SM_Pound_FloorMark_Trolley": {
+      "key": "floormark_trolley",
+      "tris": 168,
+      "materials": [
+        "MI_Pound_FloorPaint"
+      ],
+      "collision_boxes": [],
+      "collision_hulls": []
+    },
+    "SM_Pound_FloorMark_Corner": {
+      "key": "floormark_corner",
+      "tris": 16,
+      "materials": [
+        "MI_Pound_FloorPaint"
+      ],
+      "collision_boxes": [],
+      "collision_hulls": []
+    },
+    "SM_Pound_Ram_Barrel": {
+      "key": "ram_barrel",
+      "tris": 600,
+      "materials": [
+        "MI_Pound_Steel",
+        "MI_Pound_Charcoal",
+        "MI_Pound_Trim"
+      ],
+      "collision_boxes": [
+        [
+          -84.5,
+          -72.5,
+          30.0,
+          45.0,
+          0.0,
+          152.0
+        ]
+      ],
+      "collision_hulls": []
+    },
+    "SM_Pound_Ram_Rod": {
+      "key": "ram_rod",
+      "tris": 232,
+      "materials": [
+        "MI_Pound_BowlSteel",
+        "MI_Pound_Charcoal",
+        "MI_Pound_Steel"
+      ],
+      "collision_boxes": [],
+      "collision_hulls": []
+    }
+  }
+}

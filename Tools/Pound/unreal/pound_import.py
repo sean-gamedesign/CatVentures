@@ -82,6 +82,13 @@ PALETTE = {
     "MI_Pound_Dado_Cellar": ((0.25, 0.26, 0.27), 0.80, 0.0),
     "MI_Pound_OldPlaster": ((0.55, 0.51, 0.44), 0.93, 0.0),
     "MI_Pound_Dado_Old": ((0.30, 0.21, 0.18), 0.80, 0.0),
+    # the Lockdown, milestone 2 (2026-12-17). Floor paint: bay marks and pictograms, kept low in contrast against the tile.
+    "MI_Pound_FloorPaint": ((0.66, 0.65, 0.62), 0.60, 0.0),
+    # A conduit that joins two interactive mechanisms. EXPLORATORY: two candidates for Sean to compare with the neutral
+    # pipe (teal = his reference #398C89, blue = #5C7C9C). Not mesh slots: pound_lockdown.py puts one on the conduit's
+    # pipes and elbows when asked. Ordinary plumbing stays MI_Pound_WarmWhite.
+    "MI_Pound_ConduitTeal": ((0.041, 0.262, 0.25), 0.60, 0.0),
+    "MI_Pound_ConduitBlue": ((0.107, 0.202, 0.332), 0.60, 0.0),
 }
 SPECIAL = ("MI_Pound_Glass", "MI_Pound_Lamp")     # slots that are not the flat master: see _specials()
 GLASS_GLOW, GLASS_OPACITY = (1.1, 1.3, 1.5), 0.32  # window glass: emissive colour (linear) and opacity
@@ -114,6 +121,10 @@ def _master():
         return m
     m = AT.create_asset("M_Pound_Master", MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
     assert m, "could not create " + path
+    # The loose props (Tools/Pound/loose_props.py) are Geometry Collections wearing these instances. Without this
+    # usage flag saved on the master, a COOKED build draws them in the default grey (the editor sets it on the fly
+    # and hides the problem). Set on the existing asset on 2026-12-17; here so a rebuilt master has it too.
+    m.set_editor_property("used_with_geometry_collections", True)
 
     def scalar(name, value, x, y):
         e = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, x, y)
@@ -271,6 +282,63 @@ def materials(only=None):
     return out
 
 
+# The gate indicator's three lenses (the Lockdown, milestone 2): name: the lens's tint (linear)
+LENS = {
+    "MI_Pound_Lens_Red": (1.0, 0.055, 0.035),
+    "MI_Pound_Lens_Amber": (1.0, 0.40, 0.025),
+    "MI_Pound_Lens_Green": (0.07, 1.0, 0.18),
+}
+
+
+def lens_materials():
+    """One small master, M_Pound_Lens - a dark glassy tint that glows by its "Glow" parameter, which ACatGateIndicator
+    drives at run time - and an instance for each colour, named like the mesh slots. A lens at rest (Glow 0.3) is dark
+    but still tells you its colour. Made once; safe to re-run."""
+    path = MAT_DIR + "/M_Pound_Lens"
+    m = _load(path)
+    if not m:
+        m = AT.create_asset("M_Pound_Lens", MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
+        assert m, "could not create " + path
+        tint = MEL.create_material_expression(m, unreal.MaterialExpressionVectorParameter, -800, -100)
+        tint.set_editor_property("parameter_name", "Tint")
+        tint.set_editor_property("default_value", unreal.LinearColor(1.0, 1.0, 1.0, 1.0))
+        glow = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -800, 140)
+        glow.set_editor_property("parameter_name", "Glow")
+        glow.set_editor_property("default_value", 0.3)
+        body = MEL.create_material_expression(m, unreal.MaterialExpressionConstant, -800, -260)
+        body.set_editor_property("r", 0.14)
+        rough = MEL.create_material_expression(m, unreal.MaterialExpressionConstant, -400, 260)
+        rough.set_editor_property("r", 0.22)
+        base = MEL.create_material_expression(m, unreal.MaterialExpressionMultiply, -500, -200)
+        assert MEL.connect_material_expressions(tint, "", base, "A")
+        assert MEL.connect_material_expressions(body, "", base, "B")
+        lit = MEL.create_material_expression(m, unreal.MaterialExpressionMultiply, -500, 40)
+        assert MEL.connect_material_expressions(tint, "", lit, "A")
+        assert MEL.connect_material_expressions(glow, "", lit, "B")
+        assert MEL.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
+        assert MEL.connect_material_property(lit, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+        assert MEL.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+        MEL.recompile_material(m)
+        EAL.save_loaded_asset(m, False)
+        print("CREATED: %s" % path)
+    out = {}
+    for name, rgb in LENS.items():
+        p = "%s/%s" % (MAT_DIR, name)
+        mi = _load(p)
+        if not mi:
+            mi = AT.create_asset(name, MAT_DIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+            assert mi, "could not create " + p
+            print("CREATED: %s" % p)
+        if mi.get_editor_property("parent") != m:
+            MEL.set_material_instance_parent(mi, m)
+        MEL.set_material_instance_vector_parameter_value(mi, "Tint", unreal.LinearColor(rgb[0], rgb[1], rgb[2], 1.0))
+        MEL.update_material_instance(mi)
+        EAL.save_loaded_asset(mi, False)
+        out[name] = mi
+    print("LENSES: %d instance(s) of M_Pound_Lens" % len(out))
+    return out
+
+
 def manifest(name="kit_manifest.json"):
     """kit_manifest.json = the kennel kit; arch_manifest.json = the architecture (batch 1)."""
     with open(os.path.join(MANIFEST_DIR, name), "r", encoding="utf-8") as fh:
@@ -346,8 +414,8 @@ def finish_import(names=None, man="kit_manifest.json"):
     """Assign the kit materials by slot name, check every mesh against the manifest, save."""
     man = manifest(man)
     names = list(names or man["assets"].keys())
-    mats = {n: _load("%s/%s" % (MAT_DIR, n)) for n in tuple(PALETTE) + SPECIAL}
-    assert all(mats.values()), "run materials() first"
+    mats = {n: _load("%s/%s" % (MAT_DIR, n)) for n in tuple(PALETTE) + SPECIAL + tuple(LENS)}
+    assert all(mats.values()), "run materials() first (and lens_materials() for the indicator's lenses): missing %s" % [n for n, m in mats.items() if not m]
     report, problems = [], []
     for n in names:
         path = "%s/%s" % (MESH_DIR, n)

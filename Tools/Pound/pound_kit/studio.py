@@ -87,6 +87,12 @@ def palette():
         "bark": _mat("MI_Pound_Bark", (0.27, 0.23, 0.19), 0.92),
         "leaf": _mat("MI_Pound_Leaf", (0.24, 0.35, 0.21), 0.90),
         "soil": _mat("MI_Pound_Soil", (0.16, 0.13, 0.11), 0.95),
+        # the Lockdown, milestone 2 (2026-12-17): floor paint, and the three indicator lenses (emissive in Unreal:
+        # M_Pound_Lens, made by pound_import.lens_materials(); here they are plain colours for the previews)
+        "paint": _mat("MI_Pound_FloorPaint", (0.66, 0.65, 0.62), 0.60),
+        "lens_red": _mat("MI_Pound_Lens_Red", (0.60, 0.05, 0.04), 0.25),
+        "lens_amber": _mat("MI_Pound_Lens_Amber", (0.75, 0.38, 0.03), 0.25),
+        "lens_green": _mat("MI_Pound_Lens_Green", (0.06, 0.50, 0.12), 0.25),
         "floor": _mat("Studio_Floor", (0.47, 0.47, 0.48), 0.65),
         "wall": _mat("Studio_Wall", (0.66, 0.65, 0.63), 0.85),
     }
