@@ -32,7 +32,7 @@
 
 namespace
 {
-	const TCHAR* RoleTag(const AActor* Actor)
+	const TCHAR* GateRoleTag(const AActor* Actor)
 	{
 		return Actor->HasAuthority() ? TEXT("SRV") : TEXT("CLI");
 	}
@@ -115,7 +115,7 @@ void ACatLooseProp::BeginPlay()
 	if (!Body->GetRestCollection())
 	{
 		UE_LOG(LogCatVentures, Warning, TEXT("[Loose] %s '%s' has no body asset — run Tools/Pound/unreal/pound_loose.py"),
-			RoleTag(this), *GetName());
+			GateRoleTag(this), *GetName());
 	}
 
 	// Only the server ticks, and only until a cat has woken the body.
@@ -210,7 +210,7 @@ void ACatScalePlate::BeginPlay()
 	HeardLoad = Load;
 	ApplyDeck();
 	UE_LOG(LogCatVentures, Log, TEXT("[Scale] %s '%s' ready — deck %.0f x %.0f, travel %.1f cm, bottoms out at %.1f cats"),
-		RoleTag(this), *GetName(), DeckSize.X, DeckSize.Y, DeckTravel, FullLoad);
+		GateRoleTag(this), *GetName(), DeckSize.X, DeckSize.Y, DeckTravel, FullLoad);
 }
 
 bool ACatScalePlate::IsOverDeck(const FVector& WorldPoint, float BelowCm) const
@@ -649,7 +649,7 @@ void ACatGateIndicator::Tick(float DeltaTime)
 		if (Now == ECatGateState::Passable) FlashAge = 0.0f;
 		State = Now;
 		PlayIfSet(this, RelaySound, GetActorLocation(), 0.7f);
-		UE_LOG(LogCatVentures, Log, TEXT("[Indicator] %s '%s' %s"), RoleTag(this), *GetName(),
+		UE_LOG(LogCatVentures, Log, TEXT("[Indicator] %s '%s' %s"), GateRoleTag(this), *GetName(),
 			Now == ECatGateState::Shut ? TEXT("RED") : (Now == ECatGateState::Partial ? TEXT("AMBER") : TEXT("GREEN")));
 	}
 	FlashAge += DeltaTime;

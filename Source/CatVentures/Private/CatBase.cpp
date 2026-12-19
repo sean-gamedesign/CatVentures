@@ -2733,8 +2733,19 @@ void ACatBase::Multicast_Grab_Implementation(UPrimitiveComponent* GrabbedComp, F
 	// Snap the constraint to the grab target offset (80 cm ahead of socket_mouth).
 	GrabConstraint->SetWorldLocation(GrabTargetLocation->GetComponentLocation());
 
-	// Wake the target body on THIS machine's solver before binding the constraint.
-	GrabbedComp->WakeRigidBody(BoneName);
+	// Wake the target body on THIS machine's solver before binding the constraint — where this
+	// machine simulates it: the server, the carrying client (SetLocalCarry above has just made its
+	// copy a body of its own) and anything the prop sync does not track. A guest's copy of a prop
+	// that some OTHER cat takes hold of is a follower and is NOT woken (2026-12-19). Until its first
+	// pose has arrived, the engine's game-thread record of such a copy still says "asleep"; the wake
+	// believes that and makes it a dynamic body on that guest, and from then on the server's poses
+	// move only what is drawn — its collision stays wherever that guest's own physics left it.
+	// After a cat had walked up to each of the pound's 162 synced props, 109 were still in that
+	// state on a guest (Saved/Pound/Followup).
+	if (!UCatPropSyncComponent::IsFollower(Cast<UGeometryCollectionComponent>(GrabbedComp)))
+	{
+		GrabbedComp->WakeRigidBody(BoneName);
+	}
 
 	// Anchor to this machine's local capsule physics body → grabbed component. On the server, a
 	// REMOTE client's cat binds to the smoothed GrabAnchor instead — started exactly on the capsule,
