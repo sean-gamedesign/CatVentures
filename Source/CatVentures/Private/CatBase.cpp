@@ -2636,6 +2636,15 @@ void ACatBase::Server_Grab_Implementation()
 		}
 	}
 
+	// A lost prop being put back (Fix 1C, 2026-12-19) — held still below the world, or placed and not
+	// yet proven. Nobody takes hold of it until it is dynamic again: the field below would wake it in
+	// the middle of its placement.
+	if (UCatPropSyncComponent::IsRecovering(Cast<UGeometryCollectionComponent>(HitComp)))
+	{
+		Client_GrabFailed();
+		return;
+	}
+
 	// For Geometry Collections: wake the Chaos solver on the SERVER before the
 	// IsSimulatingPhysics() check. The multicast will wake on all other machines.
 	if (UGeometryCollectionComponent* GCC = Cast<UGeometryCollectionComponent>(HitComp))

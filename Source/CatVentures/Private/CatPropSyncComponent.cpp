@@ -8,12 +8,14 @@
 #include "Engine/ActorChannel.h"
 #include "Engine/NetConnection.h"
 #include "Engine/NetDriver.h"
+#include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "Field/FieldSystemObjects.h"
 #include "GameFramework/GameStateBase.h"
 #include "GeometryCollection/GeometryCollectionComponent.h"
 #include "HAL/IConsoleManager.h"
 #include "Net/DataReplication.h"
+#include "Net/UnrealNetwork.h"
 #include "TimerManager.h"
 
 namespace
@@ -60,6 +62,40 @@ namespace
 	constexpr uint64 CheckDelayFrames  = 4;
 	constexpr uint8  MaxRestores       = 3;
 
+	// Lost props (Fix 1C, 2026-12-19). A lost prop whose place is taken looks again this often, for as
+	// long as it takes: nothing is ever dropped onto a cat or a prop. The place counts as taken only
+	// where something is more than ReturnClearanceCm inside the prop's own box there — the dressing was
+	// authored a few cm inside its neighbours (lids 2 cm into their tubs). A prop lost again within
+	// QuickLossWindow of being put back, MaxQuickLosses times running, has a place that keeps losing
+	// it (a hole, or authored inside the floor): it is isolated and reported, not put back forever.
+	constexpr double RecoverRetryInterval = 1.0;
+	constexpr float  ReturnClearanceCm    = 3.0f;
+	constexpr double QuickLossWindow      = 10.0;
+	constexpr uint8  MaxQuickLosses       = 3;
+	// A placement is read back no sooner than this many frames after it was asked for: the results a
+	// component reads during its tick are a physics step old, and with the new component transform
+	// they report the target whatever the body did (measured 2026-12-19: "landed 0.0 cm" one frame on,
+	// for a body that had not moved yet).
+	constexpr uint64 RecoverVerifyFrames  = 2;
+	// Still means slower than this (cm/s) on the game thread's own reading.
+	constexpr float  StillSpeed           = 1.0f;
+	// A prop the map put inside a lost prop's box stays out of its way only while it is still within
+	// this of where the map put it — a woken stack settles by a few cm (loose props ease out of what
+	// they were authored inside).
+	constexpr float  NeighbourStaysCm     = 5.0f;
+	constexpr float  NeighbourStaysRad    = 0.087f;   // 5 deg
+	// A lost prop's place is first looked at this long after it was lost: what it held up (a box on a
+	// box) is still falling into that place the moment it goes, and was judged clear and then landed on
+	// (measured 2026-12-19: the Lockdown box put back 16 cm off, under its fallen top box). And a prop
+	// the map put with it that is still moving counts as being in the way.
+	constexpr double FirstLookDelay       = 1.0;
+	constexpr float  SettledSpeed         = 5.0f;     // cm/s
+	// Every step of a return waits for the prop to be held still — kinematic, and not moving on the game
+	// thread's reading. One that has not been for this long will never be (something made it dynamic, or
+	// its body has gone bad): it is isolated and reported (Fix 1C review, 2026-12-19). Waiting for a taken
+	// place or for a support is not counted — those waits start only once it is held still.
+	constexpr double RecoverStillTimeout  = 5.0;
+
 	// Delivery (2026-12-18). A pose is about 38 bytes on the wire (measured: 1803 bytes for 48);
 	// 24 a batch keeps every bunch under the unreliable size limit.
 	constexpr int32 PosesPerBatch = 24;
@@ -95,6 +131,35 @@ UCatPropSyncComponent::UCatPropSyncComponent()
 void UCatPropSyncComponent::BeginPlay()
 {
 	Super::BeginPlay();
+}
+
+void UCatPropSyncComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(UCatPropSyncComponent, Isolated);
+}
+
+// ── Lost-prop settings (Fix 1C) ─────────────────────────────────────
+
+UCatPropRecoverySettings::UCatPropRecoverySettings()
+{
+	CategoryName = TEXT("Game");
+}
+
+bool UCatPropRecoverySettings::FindRecoverBelowZ(const UWorld* World, float& OutZ)
+{
+	if (!World || !World->GetPackage()) return false;
+	// A play-in-editor world's package is /Game/Maps/UEDPIE_<n>_<map>: compare the map's own name.
+	const FString Here = UWorld::RemovePIEPrefix(World->GetPackage()->GetName());
+	for (const FCatPropRecoveryMap& Entry : GetDefault<UCatPropRecoverySettings>()->Maps)
+	{
+		if (!Entry.Map.IsNull() && Entry.Map.ToSoftObjectPath().GetLongPackageName() == Here)
+		{
+			OutZ = Entry.RecoverBelowZ;
+			return true;
+		}
+	}
+	return false;
 }
 
 bool UCatPropSyncComponent::IsClient() const
@@ -269,6 +334,7 @@ void UCatPropSyncComponent::Scan()
 	if (!World) return;
 
 	const bool bClient = IsClient();
+	const bool bOffline = GetNetMode() == NM_Standalone;
 	int32 Count = 0;
 	for (TActorIterator<AActor> It(World); It; ++It)
 	{
@@ -277,6 +343,11 @@ void UCatPropSyncComponent::Scan()
 		// stable net identity to address in the batch.
 		if (!A || A->IsA<ACatCenterpiece>() || !A->GetIsReplicated()) continue;
 		UGeometryCollectionComponent* GCC = A->FindComponentByClass<UGeometryCollectionComponent>();
+		if (Isolated.Contains(A))
+		{
+			IsolateHere(A, GCC);   // a guest joining after the server took it out of physics
+			continue;
+		}
 		if (!GCC || !GCC->IsSimulatingPhysics() || GCC->IsRootBroken()) continue;
 
 		FTracked T;
@@ -288,13 +359,68 @@ void UCatPropSyncComponent::Scan()
 			SetDynamicState(GCC, /*bKinematic=*/true);
 			T.bFollower = true;
 		}
+		else
+		{
+			// Fix 1C: its box where the map placed it, in its root's frame — what a lost prop's place
+			// is checked with before it is put back. (Exact while the root has no rotation inside its
+			// component, as for every one-piece prop; a little larger otherwise.)
+			const FTransform RootInComp(GCC->GetRootCurrentComponentSpaceTransform());
+			const FBox RootBox = GCC->CalcBounds(RootInComp.Inverse()).GetBox();
+			T.SpawnBoxCentre = RootBox.GetCenter();
+			T.SpawnBoxExtent = RootBox.GetExtent();
+		}
 		Props.Add(A, T);
 		++Count;
 	}
 
 	UE_LOG(LogCatVentures, Log, TEXT("[PropSync] %s tracking %d intact prop(s)%s"),
-		bClient ? TEXT("CLI") : TEXT("SRV"), Count,
-		bClient ? TEXT(" — kinematic followers of the server's copy") : TEXT(" — authoritative, sending poses"));
+		bClient ? TEXT("CLI") : (bOffline ? TEXT("OFF") : TEXT("SRV")), Count,
+		bClient ? TEXT(" — kinematic followers of the server's copy")
+		        : (bOffline ? TEXT(" — offline: nothing is sent, only lost props are looked after") : TEXT(" — authoritative, sending poses")));
+
+	if (bClient) return;
+	bRecoveryOn = UCatPropRecoverySettings::FindRecoverBelowZ(World, RecoverBelowZ);
+	if (!bRecoveryOn)
+	{
+		UE_LOG(LogCatVentures, Log, TEXT("[PropSync] no line for lost props on this map (Project Settings → Game → Prop Recovery): a prop that falls out keeps falling"));
+		return;
+	}
+	// Every prop is where the map placed it. The props already inside a prop's box now are ones the map
+	// put there (a lid on its tub, a box on a box): while such a neighbour stays exactly where the map
+	// put it, it does not keep the prop from coming back. Anything else that reads as taken now — a cat
+	// standing in a place, or a place inside something that is not a prop — is said here, because a
+	// lost prop would wait there for good.
+	for (auto& Pair : Props)
+	{
+		const FVector Scale  = Pair.Value.SpawnPose.GetScale3D().GetAbs();
+		const FVector Half   = (Pair.Value.SpawnBoxExtent * Scale - FVector(ReturnClearanceCm)).ComponentMax(FVector(1.0));
+		const FVector Centre = Pair.Value.SpawnPose.TransformPosition(Pair.Value.SpawnBoxCentre);
+		FCollisionObjectQueryParams Types;
+		Types.AddObjectTypesToQuery(ECC_Destructible);
+		Types.AddObjectTypesToQuery(ECC_PhysicsBody);
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(CatPropReturn), /*bTraceComplex=*/false, Pair.Key.Get());
+		TArray<FOverlapResult> Hits;
+		World->OverlapMultiByObjectType(Hits, Centre, Pair.Value.SpawnPose.GetRotation(), Types, FCollisionShape::MakeBox(Half), Params);
+		for (const FOverlapResult& Hit : Hits)
+		{
+			AActor* A = Hit.GetActor();
+			if (A && A != Pair.Key.Get() && Props.Contains(A)) Pair.Value.AuthoredNeighbours.AddUnique(A);
+		}
+	}
+	TArray<FString> Taken;
+	int32 WithNeighbours = 0;
+	for (const auto& Pair : Props)
+	{
+		WithNeighbours += Pair.Value.AuthoredNeighbours.Num() > 0 ? 1 : 0;
+		if (const AActor* InTheWay = WhatOccupies(Pair.Value, Pair.Key.Get()))
+		{
+			Taken.Add(FString::Printf(TEXT("%s (by %s)"), *GetNameSafe(Pair.Key.Get()), *GetNameSafe(InTheWay)));
+		}
+	}
+	UE_LOG(LogCatVentures, Log, TEXT("[PropSync] lost props: %d place(s) hold props the map put inside each other; those neighbours do not keep each other out while they stay put"),
+		WithNeighbours);
+	UE_LOG(LogCatVentures, Log, TEXT("[PropSync] lost props: below z %.0f a prop is put back where the map placed it; %d of %d places already read as taken%s%s"),
+		RecoverBelowZ, Taken.Num(), Props.Num(), Taken.Num() ? TEXT(": ") : TEXT(""), *FString::Join(Taken, TEXT(", ")));
 }
 
 bool UCatPropSyncComponent::IsFollower(const UGeometryCollectionComponent* GCC)
@@ -304,6 +430,15 @@ bool UCatPropSyncComponent::IsFollower(const UGeometryCollectionComponent* GCC)
 	if (!Sync || !Sync->IsClient() || !Sync->bEnablePropSync) return false;
 	const FTracked* T = Sync->Props.Find(GCC->GetOwner());
 	return T && T->bFollower && !T->bReleased && !T->bLocalCarry;
+}
+
+bool UCatPropSyncComponent::IsRecovering(const UGeometryCollectionComponent* GCC)
+{
+	if (!GCC) return false;
+	const UCatPropSyncComponent* Sync = Get(GCC->GetWorld());
+	if (!Sync || Sync->IsClient()) return false;
+	const FTracked* T = Sync->Props.Find(GCC->GetOwner());
+	return T && T->RecoverStep != 0;
 }
 
 void UCatPropSyncComponent::ReleaseFollower(UGeometryCollectionComponent* GCC)
@@ -492,6 +627,289 @@ void UCatPropSyncComponent::EndLocalCarry(FTracked& T, const AActor* Prop)
 		*GetNameSafe(Prop), Gap);
 }
 
+// ── Lost props (authority, Fix 1C, 2026-12-19) ──────────────────────
+//
+// A prop that tunnels through a floor falls for good: its actor never moves (only the physics does),
+// so the engine's KillZ never sees it, and nothing brought it back. Now, on a map with a line, an
+// intact prop whose root goes below it is (1) let go by whoever holds it and held still where it is —
+// kinematic, so it neither falls further nor is towed; (2) put back where the map placed it, as soon as
+// that place is clear of cats and props (looked at once a second, for as long as it takes); (3) checked
+// a frame later that it landed (placed again up to three times); (4) left one more frame — the physics
+// step after a kinematic move clears the speed of the move — then made dynamic, at rest and awake.
+// The steps are the release adopt's (StepAdopt), each on a later frame than the one before.
+// A prop whose pose is not finite is not put back anywhere: it is isolated (see Isolate).
+
+void UCatPropSyncComponent::RecoveryTick()
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	for (auto It = Props.CreateIterator(); It; ++It)
+	{
+		AActor* Prop = It.Key().Get();
+		FTracked& T  = It.Value();
+		UGeometryCollectionComponent* GCC = T.GCC.Get();
+		// The gone and the broken are dropped by ServerTick; an adopt in flight finishes first.
+		if (!Prop || !GCC || GCC->IsRootBroken() || T.AdoptStep != 0) continue;
+
+		// Not finite. The game thread never takes a not-finite pose from physics — the root keeps its last
+		// good one — but the speed it reads does go not-a-number, for about a tenth of a second (measured
+		// 2026-12-19), while the body is already poisoning the solver's tree and every query near it.
+		// Checked BEFORE a return in progress too (Fix 1C review, 2026-12-19): a body that went bad in the
+		// one physics step between its loss being seen and its switch to kinematic never took that switch,
+		// was never isolated, and left invalid bounds in the solver's tree every frame (Saved/Pound/Fix1C/Review).
+		const FTransform Root = GCC->GetRootCurrentTransform();
+		const FVector Speed   = GCC->GetPhysicsLinearVelocity();
+		if (Root.ContainsNaN() || Speed.ContainsNaN())
+		{
+			Isolate(Prop, GCC, Root.ContainsNaN() ? TEXT("its pose is not finite") : TEXT("its speed is not finite"), Root.GetLocation());
+			It.RemoveCurrent();
+			continue;
+		}
+
+		if (T.RecoverStep != 0)
+		{
+			if (!StepRecovery(T, Prop, Now)) It.RemoveCurrent();
+			continue;
+		}
+
+		if (bRecoveryOn && Root.GetLocation().Z < RecoverBelowZ && !BeginRecovery(T, Prop, Root, Now))
+		{
+			It.RemoveCurrent();
+		}
+	}
+}
+
+bool UCatPropSyncComponent::BeginRecovery(FTracked& T, AActor* Prop, const FTransform& Root, double Now)
+{
+	UGeometryCollectionComponent* GCC = T.GCC.Get();
+	T.QuickLosses = (Now - T.LastRecovered < QuickLossWindow) ? static_cast<uint8>(T.QuickLosses + 1) : uint8(0);
+	if (T.QuickLosses >= MaxQuickLosses)
+	{
+		Isolate(Prop, GCC, FString::Printf(TEXT("it left the world again within %.0f s of being put back, %d times running"),
+			QuickLossWindow, static_cast<int32>(T.QuickLosses)), Root.GetLocation());
+		return false;
+	}
+
+	ReleaseGrabsOn(GCC);   // nothing tows it while it is moved, and no joint is left to it
+	SetDynamicState(GCC, /*bKinematic=*/true);
+	// No collision until it is back and still. A placement arrives in ONE physics step, with the whole
+	// move as its speed (~61 000 cm/s for 10 m), and anything it touched there was hit at that speed: a
+	// tub put back under its lid sent the lid 12 km (measured 2026-12-19). The actor-level switch is the
+	// one a Geometry Collection passes to its physics (OnActorEnableCollisionChanged → its filter data).
+	T.bCollisionWas = Prop->GetActorEnableCollision();
+	Prop->SetActorEnableCollision(false);
+	T.RecoverStep      = 1;
+	T.RecoverFrame     = GFrameCounter;
+	T.RecoverPlaces    = 0;
+	T.RecoverSince     = Now;
+	T.NextClearCheck   = Now + FirstLookDelay;
+	T.bLoggedWaiting   = false;
+	T.NotStillSince    = -1.0;
+	T.SmoothedVelocity = FVector::ZeroVector;
+	UE_LOG(LogCatVentures, Log, TEXT("[PropSync] SRV '%s' left the playable world (z %.0f, below %.0f) — held still; it goes back where the map placed it"),
+		*GetNameSafe(Prop), Root.GetLocation().Z, RecoverBelowZ);
+	return true;
+}
+
+bool UCatPropSyncComponent::StepRecovery(FTracked& T, AActor* Prop, double Now)
+{
+	// Each step needs a physics step since the one before (see StepAdopt).
+	if (GFrameCounter <= T.RecoverFrame) return true;
+	UGeometryCollectionComponent* GCC = T.GCC.Get();
+
+	// Every step below waits for this. Not holding still for RecoverStillTimeout means it never will: made
+	// dynamic by something else, it falls for ever with no collision; a body gone bad as it was lost never
+	// took its switch to kinematic (both measured 2026-12-19, Saved/Pound/Fix1C/Review). Isolated, said once.
+	// The clock stops whenever it is still — so a taken place, a support coming back first and the once-a-
+	// second look, which all wait AFTER this, never count.
+	const bool bStill = HeldStill(GCC);
+	if (bStill)
+	{
+		T.NotStillSince = -1.0;
+	}
+	else if (T.NotStillSince < 0.0)
+	{
+		T.NotStillSince = Now;
+	}
+	else if (Now - T.NotStillSince > RecoverStillTimeout)
+	{
+		Isolate(Prop, GCC, FString::Printf(TEXT("it would not hold still while being put back (%.0f s at step %d)"),
+			Now - T.NotStillSince, static_cast<int32>(T.RecoverStep)), GCC->GetRootCurrentTransform().GetLocation());
+		return false;
+	}
+
+	if (T.RecoverStep == 1)
+	{
+		// Not until the game thread itself reads it as kinematic and still. Placed the frame after it was
+		// made kinematic, while this side still had it as a falling body, the body was sent off again with
+		// the whole speed of the move — 61 000 cm/s, into the roof slab (measured 2026-12-19); a prop that
+		// waited for its place a second first came back exactly.
+		if (!bStill) return true;
+		// What the map put under it comes back first: a lid put back over the empty place of its lost
+		// tub falls into that place and keeps the tub out.
+		for (const TWeakObjectPtr<AActor>& Neighbour : T.AuthoredNeighbours)
+		{
+			const FTracked* N = Props.Find(Neighbour);
+			if (N && N->RecoverStep != 0 && N->SpawnPose.GetLocation().Z < T.SpawnPose.GetLocation().Z) return true;
+		}
+		if (Now < T.NextClearCheck) return true;
+		T.NextClearCheck = Now + RecoverRetryInterval;
+		if (const AActor* InTheWay = WhatOccupies(T, Prop))
+		{
+			if (!T.bLoggedWaiting)
+			{
+				T.bLoggedWaiting = true;
+				UE_LOG(LogCatVentures, Log, TEXT("[PropSync] SRV '%s' waits — its place is taken by '%s'; looked at again every %.0f s"),
+					*GetNameSafe(Prop), *GetNameSafe(InTheWay), RecoverRetryInterval);
+			}
+			return true;
+		}
+		ReleaseGrabsOn(GCC);
+		PlaceRootAt(GCC, T.SpawnPose);   // one placement of a copy held still: PlaceRootAt's case
+		++T.RecoverPlaces;
+		T.RecoverStep  = 2;
+		T.RecoverFrame = GFrameCounter;
+		return true;
+	}
+
+	if (T.RecoverStep == 2)
+	{
+		// Read RecoverVerifyFrames after the placement, and once the speed of the kinematic move has been
+		// cleared by the step after it (Chaos does that for a kinematic body): before then the reading is
+		// the old step's root under the new component transform, which always agrees.
+		if (GFrameCounter < T.RecoverFrame + RecoverVerifyFrames || !bStill) return true;
+		const FTransform Root = GCC->GetRootCurrentTransform();
+		const float Miss = Root.ContainsNaN() ? -1.0f : FVector::Dist(Root.GetLocation(), T.SpawnPose.GetLocation());
+		if (Miss < 0.0f || Miss > AdoptLandedCm)
+		{
+			if (Miss >= 0.0f && T.RecoverPlaces < AdoptMaxPlaces)
+			{
+				PlaceRootAt(GCC, T.SpawnPose);
+				++T.RecoverPlaces;
+				T.RecoverFrame = GFrameCounter;
+				return true;
+			}
+			Isolate(Prop, GCC, Miss < 0.0f ? FString(TEXT("its pose stopped being finite while it was put back"))
+				: FString::Printf(TEXT("it could not be put back: still %.0f cm off after %d placements"), Miss, T.RecoverPlaces), Root.GetLocation());
+			return false;
+		}
+		T.RecoverMiss  = Miss;
+		T.RecoverStep  = 3;
+		T.RecoverFrame = GFrameCounter;
+		// Collision back while it is still kinematic and at rest: whatever the map put against it is met
+		// at no speed, and eases apart as it did when the level started.
+		Prop->SetActorEnableCollision(T.bCollisionWas);
+		return true;
+	}
+
+	// Step 3: landed, and still: dynamic again from rest. (A body switched to dynamic keeps whatever speed
+	// it had — FieldSystemProxyHelper's ReportDynamicStateResult clears it only going the other way.)
+	if (!bStill) return true;
+	SetDynamicState(GCC, /*bKinematic=*/false);
+	T.RecoverStep      = 0;
+	T.LastRecovered    = Now;
+	T.SmoothedVelocity = FVector::ZeroVector;
+	UE_LOG(LogCatVentures, Log, TEXT("[PropSync] SRV '%s' put back where the map placed it — landed %.1f cm off, %.1f s after it was lost"),
+		*GetNameSafe(Prop), T.RecoverMiss, Now - T.RecoverSince);
+	return true;
+}
+
+bool UCatPropSyncComponent::HeldStill(const UGeometryCollectionComponent* GCC)
+{
+	return GCC && !GCC->IsSimulatingPhysics() && GCC->GetPhysicsLinearVelocity().SizeSquared() < StillSpeed * StillSpeed;
+}
+
+const AActor* UCatPropSyncComponent::WhatOccupies(const FTracked& T, const AActor* Prop) const
+{
+	// The prop's own box at the place the map gave it, a little smaller: a cat or another prop inside
+	// it means the place is taken. Furniture and walls do not count — the prop was placed against them.
+	const FVector Scale  = T.SpawnPose.GetScale3D().GetAbs();
+	const FVector Half   = (T.SpawnBoxExtent * Scale - FVector(ReturnClearanceCm)).ComponentMax(FVector(1.0));
+	const FVector Centre = T.SpawnPose.TransformPosition(T.SpawnBoxCentre);
+
+	FCollisionObjectQueryParams Types;
+	Types.AddObjectTypesToQuery(ECC_Pawn);
+	Types.AddObjectTypesToQuery(ECC_Destructible);
+	Types.AddObjectTypesToQuery(ECC_PhysicsBody);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(CatPropReturn), /*bTraceComplex=*/false, Prop);
+
+	TArray<FOverlapResult> Hits;
+	GetWorld()->OverlapMultiByObjectType(Hits, Centre, T.SpawnPose.GetRotation(), Types, FCollisionShape::MakeBox(Half), Params);
+	for (const FOverlapResult& Hit : Hits)
+	{
+		const AActor* A = Hit.GetActor();
+		if (!A || A == Prop) continue;
+		if (T.AuthoredNeighbours.Contains(A))
+		{
+			// The map put it here too: it is no obstacle while it is still where the map put it.
+			const FTracked* N = Props.Find(A);
+			const UGeometryCollectionComponent* NGCC = N ? N->GCC.Get() : nullptr;
+			if (NGCC)
+			{
+				const FTransform Now = NGCC->GetRootCurrentTransform();
+				if (FVector::Dist(Now.GetLocation(), N->SpawnPose.GetLocation()) <= NeighbourStaysCm
+					&& Now.GetRotation().AngularDistance(N->SpawnPose.GetRotation()) <= NeighbourStaysRad) continue;
+			}
+		}
+		return A;
+	}
+	// What the map put with it and is still moving may be about to land in its place.
+	for (const TWeakObjectPtr<AActor>& Neighbour : T.AuthoredNeighbours)
+	{
+		const FTracked* N = Props.Find(Neighbour);
+		const UGeometryCollectionComponent* NGCC = N ? N->GCC.Get() : nullptr;
+		if (NGCC && N->RecoverStep == 0 && NGCC->GetPhysicsLinearVelocity().SizeSquared() > SettledSpeed * SettledSpeed)
+		{
+			return Neighbour.Get();
+		}
+	}
+	return nullptr;
+}
+
+void UCatPropSyncComponent::ReleaseGrabsOn(const UGeometryCollectionComponent* GCC) const
+{
+	// ForceReleaseGrab multicasts the release: every machine destroys its joint to the prop.
+	for (TActorIterator<ACatBase> It(GetWorld()); It; ++It)
+	{
+		if (It->IsGrabbing() && It->GetGrabbedComponent() == GCC) It->ForceReleaseGrab();
+	}
+}
+
+void UCatPropSyncComponent::Isolate(AActor* Prop, UGeometryCollectionComponent* GCC, const FString& Why, const FVector& At)
+{
+	// Nothing is rebuilt from a pose that cannot be trusted. The prop leaves physics and the picture on
+	// every machine (Isolated is replicated; a guest joining later takes it out in Scan) and is said
+	// once; it is no longer tracked, sent, or put back. A not-finite body left in the solver spreads:
+	// on 12-18 one took a guest's physics tree and every raycast near it down with it.
+	ReleaseGrabsOn(GCC);
+	IsolateHere(Prop, GCC);
+	Isolated.AddUnique(Prop);
+	UE_LOG(LogCatVentures, Warning, TEXT("[PropSync] SRV '%s' ISOLATED — %s (at %s). Hidden and out of physics on every machine; it will not be put back"),
+		*GetNameSafe(Prop), *Why, *At.ToCompactString());
+}
+
+void UCatPropSyncComponent::IsolateHere(AActor* Prop, UGeometryCollectionComponent* GCC)
+{
+	if (!Prop) return;
+	Prop->SetActorHiddenInGame(true);
+	Prop->SetActorEnableCollision(false);
+	Prop->SetActorTickEnabled(false);
+	if (GCC && GCC->IsPhysicsStateCreated()) GCC->DestroyPhysicsState();
+}
+
+void UCatPropSyncComponent::OnRep_Isolated()
+{
+	for (AActor* A : Isolated)
+	{
+		if (!A) continue;
+		UGeometryCollectionComponent* GCC = A->FindComponentByClass<UGeometryCollectionComponent>();
+		const bool bFirstTime = !A->IsHidden() || (GCC && GCC->IsPhysicsStateCreated());
+		Props.Remove(A);   // no longer followed
+		if (!bFirstTime) continue;
+		IsolateHere(A, GCC);
+		UE_LOG(LogCatVentures, Warning, TEXT("[PropSync] CLI '%s' isolated by the server — hidden and out of physics here too"), *GetNameSafe(A));
+	}
+}
+
 // ── Tick ────────────────────────────────────────────────────────────
 
 void UCatPropSyncComponent::TickComponent(float DeltaTime, ELevelTick TickType,
@@ -499,8 +917,7 @@ void UCatPropSyncComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
-	// Standalone has nobody to agree with.
-	if (!bEnablePropSync || GetNetMode() == NM_Standalone) return;
+	if (!bEnablePropSync) return;
 
 	if (!bScanned)
 	{
@@ -509,8 +926,18 @@ void UCatPropSyncComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 		Scan();
 	}
 
-	if (GetOwner()->HasAuthority()) ServerTick(DeltaTime);
-	else                            ClientTick(DeltaTime);
+	if (GetOwner()->HasAuthority())
+	{
+		// Lost props are looked after wherever the world is decided: a server with guests, a host
+		// alone, and an offline game (Fix 1C). Offline has nobody to agree with: nothing else runs.
+		RecoveryTick();
+		if (GetNetMode() == NM_Standalone) return;
+		ServerTick(DeltaTime);
+	}
+	else
+	{
+		ClientTick(DeltaTime);
+	}
 
 	StatsAccum += DeltaTime;
 	if (StatsAccum >= 5.0f)
@@ -536,6 +963,14 @@ void UCatPropSyncComponent::ServerTick(float DeltaTime)
 		UGeometryCollectionComponent* GCC = T.GCC.Get();
 		// Broken props leave the registry: from the break on, every machine owns its debris.
 		if (!It.Key().Get() || !GCC || GCC->IsRootBroken()) { It.RemoveCurrent(); continue; }
+
+		if (T.RecoverStep >= 2)
+		{
+			// Being put back (Fix 1C): the same jump, the same answer.
+			T.PrevSampleLoc  = GCC->GetRootCurrentTransform().GetLocation();
+			T.PrevSampleTime = Now;
+			continue;
+		}
 
 		if (T.AdoptStep != 0)
 		{
@@ -632,7 +1067,10 @@ void UCatPropSyncComponent::ServerTick(float DeltaTime)
 		UGeometryCollectionComponent* GCC = T.GCC.Get();
 		// Mid-adopt the pose isn't authoritative yet (the old spot, or a placement not yet proven);
 		// the landed pose goes out once StepAdopt finishes (it moved, or the settle-resend window).
-		if (!Prop || !GCC || T.AdoptStep != 0) continue;
+		// The same while a lost prop is placed and not yet proven (Fix 1C). While it waits, held still
+		// below the world, it is sent like any prop at rest: a guest who joins meanwhile is told where
+		// it really is, not left showing it where the map placed it.
+		if (!Prop || !GCC || T.AdoptStep != 0 || T.RecoverStep >= 2) continue;
 
 		const FTransform Pose = GCC->GetRootCurrentTransform();
 
@@ -647,9 +1085,13 @@ void UCatPropSyncComponent::ServerTick(float DeltaTime)
 			if (HeldBodies.Contains(GCC)) Held.Add(FCandidate{ Prop, &T, Pose, Ordinal });
 			else                          Live.Add(FCandidate{ Prop, &T, Pose, Ordinal });
 		}
-		else if (Now - T.LastSentTime >= KeyframeInterval && PoseMoved(Pose, T.SpawnPose))
+		else if (Now - T.LastSentTime >= KeyframeInterval && (T.LastSentTime >= 0.0 || PoseMoved(Pose, T.SpawnPose)))
 		{
-			// The periodic catch-up: packet loss, and a client that started following late.
+			// The periodic catch-up: packet loss, and a client that started following late. Also for a
+			// prop that has ever been sent, wherever it rests (Fix 1C): one back on exactly the spot the
+			// map placed it — a lost prop that was put back — may still be wherever its last poses left
+			// it on a guest that missed them (measured 2026-12-19: 20.8 cm wrong for good). A prop never
+			// sent is still where every machine loaded it, so none of those is repeated.
 			Due.Add(FCandidate{ Prop, &T, Pose, Ordinal });
 		}
 	}

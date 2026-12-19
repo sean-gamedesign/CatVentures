@@ -126,7 +126,9 @@ void ACatLooseProp::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
-	if (HasAuthority() && !bWoken)
+	// Not while the prop sync puts it back after it was lost (Fix 1C): it is placed kinematic and made
+	// dynamic only once the placement is proven.
+	if (HasAuthority() && !bWoken && !UCatPropSyncComponent::IsRecovering(Body))
 	{
 		// Asleep until a cat comes near. A body that starts asleep has no contacts yet, so it would
 		// hang in the air if what it rests on were pulled away; anything a cat can reach is awake

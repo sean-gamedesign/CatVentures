@@ -21,15 +21,57 @@
 // carry, books a prop as sent only when it has really gone out, and shares a send that is too small
 // for everything between what is carried, what is moving and what is waiting to be repeated — see
 // ServerTick.
+//
+// Lost props (2026-12-19, Fix 1C). On maps listed in Project Settings → Game → Prop Recovery, an
+// intact prop whose root falls below that map's line has left the playable world. The authority —
+// a server, a host alone, or an offline game, where nothing else of this component runs — lets go of
+// any grab on it, holds it still, and puts it back where the map placed it, at rest, as soon as that
+// place is clear of cats and props: see RecoveryTick. A prop whose pose is not finite is taken out of
+// physics and hidden on every machine instead (Isolated) and reported; nothing tries to rebuild it.
 
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Engine/DeveloperSettings.h"
 #include "CatPropSyncComponent.generated.h"
 
 class UGeometryCollectionComponent;
 class ACatBase;
+
+/** One map's line for lost props (Fix 1C, 2026-12-19). */
+USTRUCT()
+struct FCatPropRecoveryMap
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category = "Prop Recovery")
+	TSoftObjectPtr<UWorld> Map;
+
+	/** World height (cm). An intact prop whose physics root goes below this has left the playable
+	 *  world and is put back where the map placed it. Keep it well under the lowest floor anything
+	 *  can be carried or knocked down to: in Pound_Facility the basement floors are at −494 and the
+	 *  lowest geometry ends at −514. */
+	UPROPERTY(EditAnywhere, Category = "Prop Recovery")
+	float RecoverBelowZ = -1000.0f;
+};
+
+/** Project Settings → Game → Prop Recovery. A map that is not listed has no recovery: a prop that
+ *  falls out of it keeps falling, as before (guests stop following it 10 km out — FollowLimit). */
+UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "Prop Recovery"))
+class CATVENTURES_API UCatPropRecoverySettings : public UDeveloperSettings
+{
+	GENERATED_BODY()
+
+public:
+	UCatPropRecoverySettings();
+
+	UPROPERTY(Config, EditAnywhere, Category = "Prop Recovery")
+	TArray<FCatPropRecoveryMap> Maps;
+
+	/** This world's line, or false when its map is not listed. Works in play-in-editor worlds too. */
+	static bool FindRecoverBelowZ(const UWorld* World, float& OutZ);
+};
 
 /** One prop's root pose, as the server's solver has it. */
 USTRUCT()
@@ -94,6 +136,13 @@ public:
 	 *  local cat's own carry, and for anything the sync does not track. */
 	static bool IsFollower(const UGeometryCollectionComponent* GCC);
 
+	/** Authority only: true while a lost prop is being put back (Fix 1C) — held still below the
+	 *  world, or placed and not yet proven. Nothing else may take hold of it or wake it meanwhile:
+	 *  ACatBase::Server_Grab and ACatLooseProp ask. */
+	static bool IsRecovering(const UGeometryCollectionComponent* GCC);
+
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
 	/** Flip a whole Geometry Collection kinematic or dynamic with a uniform dynamic-state field —
 	 *  the only switch a GC honours (SetSimulatePhysics(false) does nothing to its proxy). Public
 	 *  since 2026-12-12: the power-cord prototype freezes a seated plug with it (CatPowerCord.cpp). */
@@ -148,6 +197,14 @@ protected:
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_PropPoses(const TArray<FCatPropPose>& Poses);
 
+	/** Props taken out of physics and hidden on every machine because their pose was not finite (or
+	 *  they could not be put back). Replicated, so a guest who joins later takes them out too. */
+	UPROPERTY(ReplicatedUsing = OnRep_Isolated)
+	TArray<TObjectPtr<AActor>> Isolated;
+
+	UFUNCTION()
+	void OnRep_Isolated();
+
 private:
 	struct FTracked
 	{
@@ -189,6 +246,21 @@ private:
 		int32  AdoptPlaces = 0;
 		FTransform AdoptTarget;
 		float  AdoptFromCm = 0.0f;
+		// Authority: lost-prop recovery (Fix 1C, 2026-12-19) — see RecoveryTick.
+		FVector SpawnBoxCentre = FVector::ZeroVector;   // its box where the map placed it, in its root's frame
+		FVector SpawnBoxExtent = FVector::ZeroVector;
+		TArray<TWeakObjectPtr<AActor>> AuthoredNeighbours;   // props the map placed inside its box (a lid on its tub)
+		uint8  RecoverStep    = 0;        // 0 none · 1 held still, waiting for its place · 2 placed, waiting to verify · 3 landed, dynamic next
+		bool   bCollisionWas  = true;     // its actor's collision before it was found lost (off until it is back and still)
+		uint64 RecoverFrame   = 0;        // GFrameCounter of the last step — the next runs on a LATER frame
+		int32  RecoverPlaces  = 0;
+		double RecoverSince   = 0.0;      // world time it was found lost
+		double NextClearCheck = 0.0;      // world time its place is looked at next
+		bool   bLoggedWaiting = false;    // "waits" said once per loss
+		double NotStillSince  = -1.0;     // world time it stopped holding still while being put back (-1: still)
+		float  RecoverMiss    = 0.0f;
+		double LastRecovered  = -1000.0;  // world time it was last put back
+		uint8  QuickLosses    = 0;        // lost again soon after being put back, times running
 	};
 
 	TMap<TWeakObjectPtr<AActor>, FTracked> Props;
@@ -207,6 +279,10 @@ private:
 	int32 DueCursor  = 0;   // the same for the resting props whose repeat is due
 	int32 SendsHeld  = 0;   // due sends in a row held back for a client that still holds the last one
 
+	// Authority: this map's line for lost props (Fix 1C) — off when the map is not listed.
+	bool  bRecoveryOn   = false;
+	float RecoverBelowZ = 0.0f;
+
 	void Scan();
 	void ServerTick(float DeltaTime);
 	void ClientTick(float DeltaTime);
@@ -221,6 +297,16 @@ private:
 	bool TakeOffset(FTracked& T, UGeometryCollectionComponent* GCC, double Now);
 	bool PlaceFollower(FTracked& T, UGeometryCollectionComponent* GCC, const FTransform& RootPose);
 	void CheckFollower(FTracked& T, const AActor* Prop);
+
+	// Authority: lost props (Fix 1C, 2026-12-19). A false return means the prop was isolated: drop it.
+	void RecoveryTick();
+	bool BeginRecovery(FTracked& T, AActor* Prop, const FTransform& Root, double Now);
+	bool StepRecovery(FTracked& T, AActor* Prop, double Now);
+	const AActor* WhatOccupies(const FTracked& T, const AActor* Prop) const;
+	static bool HeldStill(const UGeometryCollectionComponent* GCC);
+	void ReleaseGrabsOn(const UGeometryCollectionComponent* GCC) const;
+	void Isolate(AActor* Prop, UGeometryCollectionComponent* GCC, const FString& Why, const FVector& At);
+	static void IsolateHere(AActor* Prop, UGeometryCollectionComponent* GCC);
 
 	static void PlaceRootAt(UGeometryCollectionComponent* GCC, const FTransform& RootPose);
 	static UCatPropSyncComponent* Get(const UWorld* World);
