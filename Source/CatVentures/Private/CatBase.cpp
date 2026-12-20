@@ -37,6 +37,47 @@
 #include "Engine/SkinnedAsset.h"
 #include "ReferenceSkeleton.h"
 #include "HAL/IConsoleManager.h"
+#include "GameFramework/GameStateBase.h"
+
+// Fix 2 (2026-12-19), development comparison: 1 = the grab is decided by the cat's body (see
+// GrabMouthOffset); 0 = the old grab aimed along the animated socket_mouth. Read on the SERVER when a
+// grab starts; the choice travels in Multicast_Grab, so every machine builds the same kind of joint.
+static TAutoConsoleVariable<int32> CVarCatGrabFromBody(
+	TEXT("cat.Grab.FromBody"), 1,
+	TEXT("1 = grab from the cat's body: the camera and head-look have no say (Fix 2). 0 = the old grab, aimed along the animated mouth socket."),
+	ECVF_Default);
+
+// Fix 2B (2026-12-19), development comparison: 1 = mouth contact — the held prop is drawn to the cat's teeth
+// and the head goes to it; 0 = Fix 2's hold where bitten. Read on the SERVER when a grab starts (grabs from the
+// body only); the choice travels in Multicast_Grab.
+static TAutoConsoleVariable<int32> CVarCatGrabMouthContact(
+	TEXT("cat.Grab.MouthContact"), 1,
+	TEXT("1 = mouth contact: the held prop is drawn to the cat's teeth and the head turns to it (Fix 2B). 0 = Fix 2: held where it was bitten."),
+	ECVF_Default);
+
+namespace CatMouthReach
+{
+	// What the head-look clips (BS1_Cat_Aim) can do with the mouth, measured 2026-12-19 on the standing cat
+	// (Saved/Pound/Fix2B, m_envelope): at each head pitch, where the jaw hinge (socket_mouth) is in the cat's frame
+	// and the way the jaw points — head straight (x, z) and head turned a full 90 degrees (x, y). The mouth's front
+	// is MouthTeethOffset along the jaw from there. The head bows and turns but never reaches forward.
+	struct FRow { float Pitch, JawX, JawZ, AxisX, AxisZ, TurnJawX, TurnJawY, TurnAxisX, TurnAxisY; };
+	constexpr FRow Rows[] = {
+		{ -60.0f, 18.0f, -13.1f, -0.11f, -0.99f, 15.8f,  5.7f, -0.05f, -0.13f },
+		{ -40.0f, 21.3f,  -7.7f,  0.25f, -0.97f, 18.2f,  8.3f,  0.06f,  0.22f },
+		{ -20.0f, 23.4f,  -1.5f,  0.58f, -0.81f, 19.5f, 10.1f,  0.13f,  0.57f },
+		{   0.0f, 23.9f,   5.1f,  0.83f, -0.56f, 19.5f, 10.6f,  0.13f,  0.83f },
+		{  20.0f, 24.3f,   8.4f,  0.97f, -0.25f, 19.3f, 11.2f,  0.20f,  0.95f },
+	};
+	constexpr int32 NumRows = UE_ARRAY_COUNT(Rows);
+}
+
+// The clock a grab's pull is timed by: the server's world time, as every machine knows it.
+static double GrabClock(const UWorld* World)
+{
+	const AGameStateBase* GS = World ? World->GetGameState() : nullptr;
+	return GS ? GS->GetServerWorldTimeSeconds() : (World ? World->GetTimeSeconds() : 0.0);
+}
 
 ACatBase::ACatBase()
 {
@@ -865,6 +906,31 @@ void ACatBase::Tick(float DeltaTime)
 		PawPrint->SampleChannel(ChTurnDropZ, TurnStanceDropZ);
 		PawPrint->SampleChannel(ChSkidProgress, bGoSkid ? SkidProgress : 0.0f);
 		PawPrint->SampleChannel(ChStartProgress, bGoStartStep ? StartProgress : 0.0f);
+
+		// Grab contact (Fix 2B), cm, sampled only while holding something taken from the body. The bitten point
+		// is on THIS machine's copy of the prop. Three different mouths, kept apart:
+		//   Grab_AnimMouthToBite   — the ANIMATED mouth: the jaw socket's teeth (MouthTeethOffset along the jaw)
+		//   Grab_GameMouthToBite   — the fixed gameplay mouth the grab was chosen from (GrabMouthOffset)
+		//   Grab_JointStretch      — the joint's CALCULATED hold point (GrabHoldTarget) to the bite
+		//   Grab_AnimMouthToTarget — how far the animated teeth are from that calculated point
+		//   Grab_Pull              — the hold's way from the bite to the teeth, 0..1
+		// Which prop: the Grab START / RELEASE log lines name it (label, actor name, size).
+		if (bIsGrabbing && bGrabFromBody && GrabbedComponent.IsValid())
+		{
+			static const FName ChGrabAnim(TEXT("Grab_AnimMouthToBite")), ChGrabGame(TEXT("Grab_GameMouthToBite")),
+			                   ChGrabStretch(TEXT("Grab_JointStretch")),  ChGrabAnimTarget(TEXT("Grab_AnimMouthToTarget")),
+			                   ChGrabPull(TEXT("Grab_Pull"));
+			const FTransform Body   = GetActorTransform();
+			const FVector    Bite   = GrabBodyFrame(GrabbedComponent.Get(), GrabbedBone).TransformPosition(GrabPropBite);
+			const FTransform Jaw    = GetMesh()->GetSocketTransform(TEXT("socket_mouth"));
+			const FVector    Teeth  = Jaw.GetLocation() + Jaw.GetUnitAxis(EAxis::X) * MouthTeethOffset;
+			const FVector    Target = Body.TransformPosition(GrabHoldTarget);
+			PawPrint->SampleChannel(ChGrabAnim,       FVector::Dist(Teeth, Bite));
+			PawPrint->SampleChannel(ChGrabGame,       FVector::Dist(Body.TransformPosition(GrabMouthOffset), Bite));
+			PawPrint->SampleChannel(ChGrabStretch,    FVector::Dist(Target, Bite));
+			PawPrint->SampleChannel(ChGrabAnimTarget, FVector::Dist(Teeth, Target));
+			PawPrint->SampleChannel(ChGrabPull,       GrabPullAlpha);
+		}
 		static const FName ChMantleProgress(TEXT("MantleProgress"));
 		PawPrint->SampleChannel(ChMantleProgress, bGoMantle ? MantleProgress : 0.0f);
 		static const FName ChWallHug(TEXT("WallHugSlide")), ChAnimJumpPhase(TEXT("AnimJumpPhase"));
@@ -2589,40 +2655,56 @@ void ACatBase::Server_Grab_Implementation()
 {
 	if (bIsGrabbing) return;
 
-	const FTransform MouthTransform = GetMesh()->GetSocketTransform(TEXT("socket_mouth"));
-	const FVector    TraceStart     = MouthTransform.GetLocation();
-	const FVector    TraceEnd       = TraceStart + MouthTransform.GetUnitAxis(EAxis::X) * GrabTraceLength;
+	// What to take, and the point to wake it from (and, from the body, to bite).
+	const bool bFromBody = CVarCatGrabFromBody.GetValueOnGameThread() != 0;
+	UPrimitiveComponent* HitComp = nullptr;
+	FName   HitBone = NAME_None;
+	FVector GripPoint = FVector::ZeroVector;
+	FVector GripNormal = FVector::UpVector;
 
-	FHitResult HitResult;
-	FCollisionQueryParams Params;
-	Params.AddIgnoredActor(this);
-
-	// Sweep against physics bodies (SM), destructibles (GC), and world dynamic actors.
-	FCollisionObjectQueryParams ObjParams;
-	ObjParams.AddObjectTypesToQuery(ECC_PhysicsBody);
-	ObjParams.AddObjectTypesToQuery(ECC_Destructible);
-	ObjParams.AddObjectTypesToQuery(ECC_WorldDynamic);
-
-	const bool bHit = GetWorld()->SweepSingleByObjectType(
-		HitResult,
-		TraceStart,
-		TraceEnd,
-		FQuat::Identity,
-		ObjParams,
-		FCollisionShape::MakeSphere(GrabTraceRadius),
-		Params);
-
-	if (!bHit)
+	if (bFromBody)
 	{
-		Client_GrabFailed();
-		return;
+		if (!FindBodyGrab(HitComp, HitBone, GripPoint, GripNormal))
+		{
+			Client_GrabFailed();
+			return;
+		}
 	}
-
-	UPrimitiveComponent* HitComp = HitResult.GetComponent();
-	if (!HitComp)
+	else
 	{
-		Client_GrabFailed();
-		return;
+		// The old grab (kept for comparison): a sweep along the ANIMATED socket_mouth, which follows
+		// head-look — on the cat's own machine only — and so the camera.
+		const FTransform MouthTransform = GetMesh()->GetSocketTransform(TEXT("socket_mouth"));
+		const FVector    TraceStart     = MouthTransform.GetLocation();
+		const FVector    TraceEnd       = TraceStart + MouthTransform.GetUnitAxis(EAxis::X) * GrabTraceLength;
+
+		FHitResult HitResult;
+		FCollisionQueryParams Params;
+		Params.AddIgnoredActor(this);
+
+		// Sweep against physics bodies (SM), destructibles (GC), and world dynamic actors.
+		FCollisionObjectQueryParams ObjParams;
+		ObjParams.AddObjectTypesToQuery(ECC_PhysicsBody);
+		ObjParams.AddObjectTypesToQuery(ECC_Destructible);
+		ObjParams.AddObjectTypesToQuery(ECC_WorldDynamic);
+
+		const bool bHit = GetWorld()->SweepSingleByObjectType(
+			HitResult,
+			TraceStart,
+			TraceEnd,
+			FQuat::Identity,
+			ObjParams,
+			FCollisionShape::MakeSphere(GrabTraceRadius),
+			Params);
+
+		HitComp = bHit ? HitResult.GetComponent() : nullptr;
+		if (!HitComp)
+		{
+			Client_GrabFailed();
+			return;
+		}
+		HitBone   = HitResult.BoneName;
+		GripPoint = HitResult.ImpactPoint;
 	}
 
 	// Power-cord prototype (2026-12-12): a seated plug is locked in its socket. Refused BEFORE
@@ -2649,7 +2731,7 @@ void ACatBase::Server_Grab_Implementation()
 	// IsSimulatingPhysics() check. The multicast will wake on all other machines.
 	if (UGeometryCollectionComponent* GCC = Cast<UGeometryCollectionComponent>(HitComp))
 	{
-		GCC->ApplyKinematicField(GrabTraceRadius * 2.0f, HitResult.ImpactPoint);
+		GCC->ApplyKinematicField(GrabTraceRadius * 2.0f, GripPoint);
 	}
 
 	if (!HitComp->IsSimulatingPhysics())
@@ -2662,7 +2744,7 @@ void ACatBase::Server_Grab_Implementation()
 
 	// Determine the bone to constrain. GC → root cluster (NAME_None) to avoid
 	// crashing on individual cluster particles that lack rigid body handles.
-	FName ConstraintBone = HitResult.BoneName;
+	FName ConstraintBone = HitBone;
 	if (HitComp->IsA<UGeometryCollectionComponent>())
 	{
 		ConstraintBone = NAME_None;
@@ -2671,9 +2753,239 @@ void ACatBase::Server_Grab_Implementation()
 	// Attribution (2026-09-20): carrying a prop is touching it.
 	if (ACatGameMode* GM = GetWorld()->GetAuthGameMode<ACatGameMode>()) GM->NoteAttacker(HitComp->GetOwner(), GetPlayerState());
 
+	// From the body, the joint is the server's: the bitten point in the prop's own frame, and where it is
+	// held in the cat's own frame — as they stand now, so nothing jumps as it is taken. With mouth contact the
+	// hold then travels to the teeth (UpdateGrabPull) and the prop is drawn after it.
+	FVector PropBite = FVector::ZeroVector;
+	FVector CatHold  = FVector::ZeroVector;
+	// Mouth contact (Fix 2B): where the teeth will hold that point — the nearest place the head can put them.
+	const bool bMouthContact = bFromBody && CVarCatGrabMouthContact.GetValueOnGameThread() != 0;
+	FVector MouthHold = FVector::ZeroVector;
+	if (bFromBody)
+	{
+		PropBite = GrabBodyFrame(HitComp, ConstraintBone).InverseTransformPosition(GripPoint);
+		CatHold  = GetActorTransform().InverseTransformPosition(GripPoint);
+		MouthHold = CatHold;
+		if (bMouthContact)
+		{
+			float Pitch = 0.0f, Yaw = 0.0f;
+			MouthTeethAt(CatHold, Pitch, Yaw, MouthHold);
+			// A face turned toward the cat stops at its nose, not inside its mouth (see MouthFaceClearance).
+			const FVector N = GetActorTransform().InverseTransformVectorNoScale(GripNormal);
+			MouthHold.X += MouthFaceClearance * FMath::Clamp(-N.X, 0.0f, 1.0f);
+		}
+		UE_LOG(LogCatVentures, Log, TEXT("[%s] Grab from the body — %s bitten %.0f cm from the mouth, held at (%.0f, %.0f, %.0f) in the cat's frame%s"),
+			*GetName(), *GrabPropName(HitComp),
+			FVector::Dist(GetActorTransform().TransformPosition(GrabMouthOffset), GripPoint), CatHold.X, CatHold.Y, CatHold.Z,
+			bMouthContact
+				? *FString::Printf(TEXT(" | mouth contact: drawn %.0f cm to the teeth at (%.0f, %.0f, %.0f)"),
+					FVector::Dist(CatHold, MouthHold), MouthHold.X, MouthHold.Y, MouthHold.Z)
+				: TEXT(" | held where bitten"));
+	}
+
 	// Server validated the trace — now multicast so ALL machines create their own
 	// local constraint and modify their own Chaos solver state.
-	Multicast_Grab(HitComp, ConstraintBone);
+	Multicast_Grab(HitComp, ConstraintBone, bFromBody, PropBite, CatHold, bMouthContact, MouthHold, GrabClock(GetWorld()));
+}
+
+FTransform ACatBase::GrabBodyFrame(const UPrimitiveComponent* Comp, FName Bone)
+{
+	if (const UGeometryCollectionComponent* GCC = Cast<UGeometryCollectionComponent>(Comp))
+	{
+		return GCC->GetRootCurrentTransform();   // the component stays where the prop was placed
+	}
+	if (!Comp) return FTransform::Identity;
+	return Bone != NAME_None ? Comp->GetSocketTransform(Bone) : Comp->GetComponentTransform();
+}
+
+void ACatBase::MouthTeethAt(const FVector& P, float& OutPitch, float& OutYaw, FVector& OutTeeth) const
+{
+	using namespace CatMouthReach;
+	// Pitch: the head bowed or raised until the teeth are at P's height (as far as the clips go). Teeth height
+	// rises with pitch, row to row, for any sensible MouthTeethOffset.
+	auto TeethZ = [this](int32 I) { return Rows[I].JawZ + Rows[I].AxisZ * MouthTeethOffset; };
+	auto TeethX = [this](int32 I) { return Rows[I].JawX + Rows[I].AxisX * MouthTeethOffset; };
+	int32 I = 0;
+	float F = 0.0f;
+	if (P.Z >= TeethZ(NumRows - 1))
+	{
+		I = NumRows - 2;
+		F = 1.0f;
+	}
+	else if (P.Z > TeethZ(0))
+	{
+		while (I < NumRows - 2 && P.Z > TeethZ(I + 1)) ++I;
+		F = (P.Z - TeethZ(I)) / FMath::Max(TeethZ(I + 1) - TeethZ(I), KINDA_SMALL_NUMBER);
+	}
+	// Where a full turn takes the mouth's front: Side out to that side, Back nearer the body.
+	auto TurnX = [this](int32 I) { return Rows[I].TurnJawX + Rows[I].TurnAxisX * MouthTeethOffset; };
+	auto TurnY = [this](int32 I) { return Rows[I].TurnJawY + Rows[I].TurnAxisY * MouthTeethOffset; };
+	const float X    = FMath::Lerp(TeethX(I), TeethX(I + 1), F);
+	const float Z    = FMath::Lerp(TeethZ(I), TeethZ(I + 1), F);
+	const float Side = FMath::Max(FMath::Lerp(TurnY(I), TurnY(I + 1), F), 1.0f);
+	const float Back = FMath::Max(X - FMath::Lerp(TurnX(I), TurnX(I + 1), F), 0.0f);
+	OutPitch = FMath::Lerp(Rows[I].Pitch, Rows[I + 1].Pitch, F);
+
+	// Yaw (turn S = -1..1 of the full 90 degrees, the mouth then Side * S out and Back * S^2 nearer the body):
+	// the lesser of the turn that puts the mouth level with P sideways and the turn that puts it on P's bearing
+	// from the cat's middle. A point the mouth can reach satisfies both exactly; a point further off is turned
+	// toward without over-turning; a point close in (a bite inside the head) is not swung out sideways.
+	auto Bearing = [X, Side, Back](float S) { return FMath::Atan2(Side * S, FMath::Max(X - Back * S * S, 1.0f)); };
+	const float Phi = FMath::Atan2(P.Y, FMath::Max(P.X, 1.0f));
+	float SB = 0.0f;
+	if (Phi <= Bearing(-1.0f))      SB = -1.0f;
+	else if (Phi >= Bearing(1.0f))  SB = 1.0f;
+	else
+	{
+		float Lo = -1.0f, Hi = 1.0f;
+		for (int32 N = 0; N < 14; ++N)
+		{
+			SB = 0.5f * (Lo + Hi);
+			(Bearing(SB) < Phi ? Lo : Hi) = SB;
+		}
+	}
+	const float SY = FMath::Clamp(P.Y / Side, -1.0f, 1.0f);
+	const float S  = (FMath::Abs(SY) < FMath::Abs(SB)) ? SY : SB;
+	OutYaw   = 90.0f * S;
+	OutTeeth = FVector(X - Back * S * S, Side * S, Z);
+}
+
+FString ACatBase::GrabPropName(const UPrimitiveComponent* Comp)
+{
+	const AActor* Owner = Comp ? Comp->GetOwner() : nullptr;
+	if (!Owner) return TEXT("'<none>'");
+	FString Label = Owner->GetName();
+#if WITH_EDITOR
+	Label = Owner->GetActorLabel();
+#endif
+	const FVector Size = Comp->Bounds.BoxExtent * 2.0f;
+	return FString::Printf(TEXT("'%s' [%s, %.0fx%.0fx%.0f cm]"), *Label, *Owner->GetName(), Size.X, Size.Y, Size.Z);
+}
+
+void ACatBase::UpdateGrabPull()
+{
+	// The joint's cat end travels from where the bite was taken (GrabCatHold) to the teeth (GrabMouthHold) at
+	// GrabPullSpeed, after GrabPullDelay, on the server's clock — the server and a carrying guest pull alike.
+	// The prop is drawn after it by the joint's own spring: never placed, so walls and weight still win.
+	const float Dist = FVector::Dist(GrabCatHold, GrabMouthHold);
+	const float Elapsed = static_cast<float>(GrabClock(GetWorld()) - GrabPullStartTime) - GrabPullDelay;
+	GrabPullAlpha = (Dist < 0.1f) ? 1.0f : FMath::Clamp(Elapsed * GrabPullSpeed / Dist, 0.0f, 1.0f);
+	GrabHoldTarget = FMath::Lerp(GrabCatHold, GrabMouthHold, GrabPullAlpha);
+	GrabConstraint->SetConstraintReferencePosition(EConstraintFrame::Frame1, GrabHoldTarget);
+
+	// A moved joint target does not wake a resting prop (measured 2026-12-19: it slept through the whole pull,
+	// then jumped the full distance at the cat's first step and the Lockdown box went over at 62 degrees). So it
+	// is kept awake while its hold point travels — where this machine simulates it. A guest's follower copy of
+	// a prop another cat holds is never woken (see Multicast_Grab).
+	if (!UCatPropSyncComponent::IsFollower(Cast<UGeometryCollectionComponent>(GrabbedComponent.Get())))
+	{
+		GrabbedComponent->WakeRigidBody(GrabbedBone);
+	}
+}
+
+bool ACatBase::FindBodyGrab(UPrimitiveComponent*& OutComp, FName& OutBone, FVector& OutBite, FVector& OutBiteNormal) const
+{
+	OutComp = nullptr;
+	OutBiteNormal = FVector::UpVector;
+	const FTransform Body  = GetActorTransform();
+	const FVector    Mouth = Body.TransformPosition(GrabMouthOffset);
+	// Lines of sight start inside the body at mouth height — never inside a wall the nose is against.
+	const FVector    Eye   = Body.TransformPosition(FVector(0.0f, 0.0f, GrabMouthOffset.Z));
+	const float      Pitch = FMath::DegreesToRadians(BodyGrabPitchDown);
+	const FVector    Dir   = (GetActorForwardVector() * FMath::Cos(Pitch) - FVector::UpVector * FMath::Sin(Pitch)).GetSafeNormal();
+
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(CatGrabFromBody), /*bTraceComplex=*/false, this);
+	FCollisionObjectQueryParams Things;
+	Things.AddObjectTypesToQuery(ECC_PhysicsBody);
+	Things.AddObjectTypesToQuery(ECC_Destructible);
+	Things.AddObjectTypesToQuery(ECC_WorldDynamic);
+	FCollisionObjectQueryParams Sight = Things;   // ...and what is solid: walls, floors, furniture
+	Sight.AddObjectTypesToQuery(ECC_WorldStatic);
+
+	// Everything the mouth's sphere meets the way the body faces, nearest first; initial overlaps first of all.
+	TArray<FHitResult> Hits;
+	GetWorld()->SweepMultiByObjectType(Hits, Mouth, Mouth + Dir * BodyGrabLength, FQuat::Identity, Things,
+		FCollisionShape::MakeSphere(BodyGrabRadius), Params);
+
+	// The pick: the nearest bite, counting how far it lies off the cat's line — to the side, and above or
+	// below the mouth — as extra distance: of two things about as near, the one in front of the mouth wins
+	// (measured: a small box fallen beside the Lockdown box, 36 cm from the mouth at 45 degrees, beat the box
+	// straight ahead at 37; the small box stacked ON it, bitten 19 cm above the mouth, now and then too).
+	float BestScore = TNumericLimits<float>::Max();
+	int32 Blocked = 0;
+	TArray<const UPrimitiveComponent*, TInlineAllocator<8>> Seen;
+	for (const FHitResult& Hit : Hits)
+	{
+		UPrimitiveComponent* Comp = Hit.GetComponent();
+		if (!Comp || Seen.Contains(Comp)) continue;
+		Seen.Add(Comp);
+		// A world-dynamic fixture (the scale's deck, a gate) is not something to take — and no longer hides
+		// the prop behind it.
+		if (!Comp->IsA<UGeometryCollectionComponent>() && !Comp->IsSimulatingPhysics()) continue;
+
+		// The bite: where a line from the cat's body to the middle of the prop first meets the prop — its
+		// near surface, whether or not the sweep began inside it (an initial overlap has no impact point to
+		// trust). The same line is the line of sight: anything static before the prop blocks the grab.
+		TArray<FHitResult> Line;
+		GetWorld()->LineTraceMultiByObjectType(Line, Eye, Comp->Bounds.Origin, Sight, Params);
+		bool bFound = false, bBlocked = false;
+		FVector Bite = FVector::ZeroVector;
+		FVector BiteNormal = FVector::UpVector;
+		for (const FHitResult& L : Line)
+		{
+			const UPrimitiveComponent* LComp = L.GetComponent();
+			if (LComp == Comp)
+			{
+				bFound = !L.bStartPenetrating;
+				Bite = L.ImpactPoint;
+				BiteNormal = L.ImpactNormal;
+				break;
+			}
+			if (LComp && LComp->GetCollisionObjectType() == ECC_WorldStatic)
+			{
+				bBlocked = true;
+				break;
+			}
+		}
+		// The line can miss a prop the sweep touched (its middle is round a corner of it): then the sweep's
+		// own contact is the bite — if it is a real one and the body can see it.
+		if (!bFound && !bBlocked && !Hit.bStartPenetrating)
+		{
+			FHitResult Wall;
+			FCollisionObjectQueryParams Solid(ECC_WorldStatic);
+			if (GetWorld()->LineTraceSingleByObjectType(Wall, Eye, Hit.ImpactPoint, Solid, Params))
+			{
+				bBlocked = true;
+			}
+			else
+			{
+				bFound = true;
+				Bite = Hit.ImpactPoint;
+				BiteNormal = Hit.ImpactNormal;
+			}
+		}
+		if (bBlocked) { ++Blocked; continue; }
+		if (!bFound) continue;
+
+		const float Dist  = FVector::Dist(Mouth, Bite);
+		const FVector Off = Body.InverseTransformPosition(Bite);
+		const float Score = Dist + FMath::Abs(Off.Y) + FMath::Abs(Off.Z - GrabMouthOffset.Z);
+		if (Dist <= BodyGrabLength + BodyGrabRadius && Score < BestScore)
+		{
+			BestScore = Score;
+			OutComp  = Comp;
+			OutBone  = Hit.BoneName;
+			OutBite  = Bite;
+			OutBiteNormal = BiteNormal;
+		}
+	}
+
+	if (!OutComp)
+	{
+		UE_LOG(LogCatVentures, Log, TEXT("[%s] Grab from the body — nothing to take in front of the mouth (%d in reach, %d behind something solid)"),
+			*GetName(), Seen.Num(), Blocked);
+	}
+	return OutComp != nullptr;
 }
 
 void ACatBase::ForceReleaseGrab()
@@ -2701,9 +3013,21 @@ void ACatBase::Client_GrabFailed_Implementation()
 	}
 }
 
-void ACatBase::Multicast_Grab_Implementation(UPrimitiveComponent* GrabbedComp, FName BoneName)
+void ACatBase::Multicast_Grab_Implementation(UPrimitiveComponent* GrabbedComp, FName BoneName, bool bFromBody, FVector_NetQuantize100 PropBite, FVector_NetQuantize100 CatHold,
+	bool bMouthContact, FVector_NetQuantize100 MouthHold, double PullStartTime)
 {
 	if (!GrabbedComp) return;
+
+	bGrabFromBody = bFromBody;
+	GrabbedBone   = BoneName;
+	GrabPropBite  = PropBite;
+	GrabCatHold   = CatHold;
+	// Mouth contact (Fix 2B): the hold starts where the bite was taken and travels to MouthHold (UpdateGrabPull).
+	bGrabMouthContact = bFromBody && bMouthContact;
+	GrabMouthHold     = bGrabMouthContact ? FVector(MouthHold) : FVector(CatHold);
+	GrabHoldTarget    = CatHold;
+	GrabPullStartTime = PullStartTime;
+	GrabPullAlpha     = bGrabMouthContact ? 0.0f : 1.0f;
 
 	// A client carrying a prop simulates it itself (2026-09-27) — it must be dynamic BEFORE the
 	// constraint binds, or the tow would pull on a kinematic follower. See SetLocalCarry.
@@ -2716,7 +3040,7 @@ void ACatBase::Multicast_Grab_Implementation(UPrimitiveComponent* GrabbedComp, F
 	// No explicit name: a fixed name can collide with a previous, still-pending-kill
 	// constraint during a fast release→re-grab.
 	GrabConstraint = NewObject<UPhysicsConstraintComponent>(this);
-	GrabConstraint->SetupAttachment(GrabTargetLocation);
+	GrabConstraint->SetupAttachment(bFromBody ? GetCapsuleComponent() : GrabTargetLocation.Get());
 	GrabConstraint->RegisterComponent();
 
 	// Linear: position/velocity drive toward the anchor. The hard limit is OFF by default
@@ -2739,8 +3063,13 @@ void ACatBase::Multicast_Grab_Implementation(UPrimitiveComponent* GrabbedComp, F
 	// Disable collision between constrained bodies to prevent jitter.
 	GrabConstraint->SetDisableCollision(true);
 
-	// Snap the constraint to the grab target offset (80 cm ahead of socket_mouth).
-	GrabConstraint->SetWorldLocation(GrabTargetLocation->GetComponentLocation());
+	// Where the joint goes. From the body (Fix 2): on the point the server's cat bit — found on THIS
+	// machine's copy of the prop, so the prop's end of the joint is the same piece of the prop everywhere
+	// whatever pose that copy had when this arrived (the cat's end is set below). The old grab: 80 cm
+	// along the animated socket_mouth, as this machine's head happened to point.
+	GrabConstraint->SetWorldLocation(bFromBody
+		? GrabBodyFrame(GrabbedComp, BoneName).TransformPosition(PropBite)
+		: GrabTargetLocation->GetComponentLocation());
 
 	// Wake the target body on THIS machine's solver before binding the constraint — where this
 	// machine simulates it: the server, the carrying client (SetLocalCarry above has just made its
@@ -2769,6 +3098,13 @@ void ACatBase::Multicast_Grab_Implementation(UPrimitiveComponent* GrabbedComp, F
 		TowBody = GrabAnchor;
 	}
 	GrabConstraint->SetConstrainedComponents(TowBody, NAME_None, GrabbedComp, BoneName);
+	if (bFromBody)
+	{
+		// ...and the cat's end where the server's cat held it, in the cat's own frame (the tow body is the
+		// capsule, or GrabAnchor started exactly on it). A copy that stood a little apart from the server's
+		// is drawn onto the server's grip by the same soft drive as any carry — nothing is snapped.
+		GrabConstraint->SetConstraintReferencePosition(EConstraintFrame::Frame1, CatHold);
+	}
 
 	// Suppress collision-based strain on THIS machine's Chaos solver while dragging.
 	if (UGeometryCollectionComponent* GCC = Cast<UGeometryCollectionComponent>(GrabbedComp))
@@ -2787,9 +3123,10 @@ void ACatBase::Multicast_Grab_Implementation(UPrimitiveComponent* GrabbedComp, F
 	bIsGrabbing      = true;
 	ApplyDragMovementSettings();
 
-	UE_LOG(LogCatVentures, Log, TEXT("[%s] Grab START (%s) — '%s' comp '%s' bone '%s'"),
-		*GetName(), GrabRoleTag(this), *GetNameSafe(GrabbedComp->GetOwner()),
-		*GrabbedComp->GetName(), *BoneName.ToString());
+	UE_LOG(LogCatVentures, Log, TEXT("[%s] Grab START (%s) — %s comp '%s' bone '%s'%s"),
+		*GetName(), GrabRoleTag(this), *GrabPropName(GrabbedComp),
+		*GrabbedComp->GetName(), *BoneName.ToString(),
+		!bFromBody ? TEXT(" | old head-aimed grab") : (bGrabMouthContact ? TEXT(" | from the body, mouth contact") : TEXT(" | from the body, held where bitten")));
 }
 
 void ACatBase::Server_ReleaseGrab_Implementation(bool bHasClientPose, FVector_NetQuantize10 ClientPropLocation, FQuat ClientPropRotation)
@@ -2819,8 +3156,8 @@ void ACatBase::Multicast_ReleaseGrab_Implementation()
 	// Captured before the reset below — the log line is the only place that still
 	// wants to name what was being held.
 	const FString HeldActor = GrabbedComponent.IsValid()
-		? GetNameSafe(GrabbedComponent->GetOwner())
-		: TEXT("<already gone>");
+		? GrabPropName(GrabbedComponent.Get())
+		: TEXT("'<already gone>'");
 
 	// Restore the prop's DESIGNED collision-strain setting on THIS machine's Chaos solver —
 	// the archetype's value, not a hardcoded true. This used to force it ON, a leftover from
@@ -2839,6 +3176,8 @@ void ACatBase::Multicast_ReleaseGrab_Implementation()
 		GrabConstraint = nullptr;
 	}
 	bGrabOnAnchor = false;
+	bGrabFromBody = false;
+	bGrabMouthContact = false;
 	if (GrabbedComponent.IsValid())
 	{
 		GetCapsuleComponent()->IgnoreComponentWhenMoving(GrabbedComponent.Get(), false);
@@ -2853,7 +3192,7 @@ void ACatBase::Multicast_ReleaseGrab_Implementation()
 	bIsGrabbing = false;
 	RestoreNormalMovementSettings();
 
-	UE_LOG(LogCatVentures, Log, TEXT("[%s] Grab RELEASE (%s) — '%s'"),
+	UE_LOG(LogCatVentures, Log, TEXT("[%s] Grab RELEASE (%s) — %s"),
 		*GetName(), GrabRoleTag(this), *HeldActor);
 }
 
@@ -2912,11 +3251,22 @@ void ACatBase::UpdateGrab(float DeltaTime)
 	// component stays where the prop was placed, so this used to fire the moment the cat was
 	// MaxGrabDistance from the SPAWN spot, and every re-grab after that died in its first frame
 	// (each one-frame grab yanked the two machines' copies differently: 25 cm → 284 cm gap).
+	// Mouth contact (Fix 2B): the joint's cat end travels to the teeth first, so the drift below measures
+	// from where it is NOW.
+	if (bGrabMouthContact && GrabConstraint && GrabPullAlpha < 1.0f)
+	{
+		UpdateGrabPull();
+	}
+
+	// From the body (Fix 2) it is how far the grip has been pulled apart: the bitten point on the prop
+	// against where the joint holds it (GrabHoldTarget: where it was bitten, or on its way to the teeth) —
+	// neither follows the animated head.
 	if (HasAuthority())
 	{
-		const float Dist = FVector::Dist(
-			GrabTargetLocation->GetComponentLocation(),
-			GetPropWorldLocation(GrabbedComponent.Get()));
+		const float Dist = bGrabFromBody
+			? FVector::Dist(GetActorTransform().TransformPosition(GrabHoldTarget),
+				GrabBodyFrame(GrabbedComponent.Get(), GrabbedBone).TransformPosition(GrabPropBite))
+			: FVector::Dist(GrabTargetLocation->GetComponentLocation(), GetPropWorldLocation(GrabbedComponent.Get()));
 
 		if (Dist > MaxGrabDistance)
 		{
@@ -3440,14 +3790,58 @@ void ACatBase::UpdateCosmeticInterpolation(float DeltaTime)
 		}
 	}
 
-	AlphaAimInterp = FMath::FInterpTo(AlphaAimInterp, AlphaAim, DeltaTime, 2.0f);
-	AimYawInterp = FMath::FInterpTo(AimYawInterp, AimYawClamped, DeltaTime, YawInterpSpeed);
-	AimPitchInterp = FMath::FInterpTo(AimPitchInterp, AimPitchClamped, DeltaTime, 5.0f);
+	// Mouth contact (Fix 2B): while the cat holds something its head goes to it — turned and bowed toward the
+	// prop's bitten point (on THIS machine's copy) through the same head-look clips. Every machine, every cat:
+	// unlike camera head-look it is not the owner's alone. On letting go, camera head-look (a remote cat's
+	// neutral head) blends back in over GrabHeadReleaseSpeed.
+	float YawTarget = AimYawClamped, PitchTarget = AimPitchClamped;
+	float AlphaSpeed = 2.0f, PitchSpeed = 5.0f;
+	{
+		const bool bHeadToProp = bIsGrabbing && bGrabMouthContact && GrabbedComponent.IsValid();
+		if (bHeadToProp)
+		{
+			const FVector Bite = GetActorTransform().InverseTransformPosition(
+				GrabBodyFrame(GrabbedComponent.Get(), GrabbedBone).TransformPosition(GrabPropBite));
+			FVector Teeth;
+			MouthTeethAt(Bite, GrabHeadPitch, GrabHeadYaw, Teeth);
+		}
+		GrabHeadBlend = FMath::FInterpTo(GrabHeadBlend, bHeadToProp ? 1.0f : 0.0f, DeltaTime,
+			bHeadToProp ? GrabHeadEngageSpeed : GrabHeadReleaseSpeed);
+		if (GrabHeadBlend > KINDA_SMALL_NUMBER)
+		{
+			// The camera's aim counts only as much as camera head-look is showing (AlphaAim = its rules' weight
+			// here): with the camera behind a standing cat that weight is 0 while its aim still says "180", and a
+			// plain blend of the two angles swung the head out sideways on every take and let-go.
+			const float CamWeight  = (1.0f - GrabHeadBlend) * AlphaAim;
+			const float GrabWeight = GrabHeadBlend;
+			const float Total      = CamWeight + GrabWeight;
+			YawTarget      = (CamWeight * AimYawClamped   + GrabWeight * GrabHeadYaw)   / Total;
+			PitchTarget    = (CamWeight * AimPitchClamped + GrabWeight * GrabHeadPitch) / Total;
+			YawInterpSpeed = FMath::Lerp(YawInterpSpeed, GrabHeadEngageSpeed, GrabHeadBlend);
+			PitchSpeed     = FMath::Lerp(PitchSpeed, GrabHeadEngageSpeed, GrabHeadBlend);
+			AlphaSpeed     = FMath::Lerp(AlphaSpeed, GrabHeadEngageSpeed, GrabHeadBlend);
+			if (!bGoWallAttach && !bGoWallKick)
+			{
+				AlphaAim = FMath::Min(Total, 1.0f);
+			}
+			// A head that is not showing yet is put straight onto its new aim, so it never sweeps round into view.
+			if (AlphaAimInterp < 0.05f)
+			{
+				AimYawInterp   = YawTarget;
+				AimPitchInterp = PitchTarget;
+			}
+		}
+	}
+
+	AlphaAimInterp = FMath::FInterpTo(AlphaAimInterp, AlphaAim, DeltaTime, AlphaSpeed);
+	AimYawInterp = FMath::FInterpTo(AimYawInterp, YawTarget, DeltaTime, YawInterpSpeed);
+	AimPitchInterp = FMath::FInterpTo(AimPitchInterp, PitchTarget, DeltaTime, PitchSpeed);
 
 	// BS1_Cat_Aim inputs (kit AnimBP wiring: the aim clips bake the yaw sweep into their
 	// timeline, so yaw scrubs NormalizedTime while pitch is the blend axis). Kit ranges:
 	// yaw-max 180° → 0..1 (0.5 centered), pitch-max 60° → −1..+1. Non-local pawns keep
-	// AimYaw/PitchInterp at 0 (no valid ControlRotation), so proxies hold a neutral head.
+	// AimYaw/PitchInterp at 0 (no valid ControlRotation), so proxies hold a neutral head —
+	// except while their cat holds something (the mouth-contact head above).
 	AimBSYawTime = FMath::GetMappedRangeValueClamped(
 		FVector2D(-180.0f, 180.0f), FVector2D(0.0f, 1.0f), AimYawInterp);
 	AimBSPitch = FMath::GetMappedRangeValueClamped(

@@ -753,7 +753,8 @@ public:
 	TObjectPtr<UPhysicsConstraintComponent> GrabConstraint;
 
 	/** World-space follow point for the grab handle. Attached to socket_mouth so it
-	 *  tracks the jaw automatically as the skeleton animates. */
+	 *  tracks the jaw automatically as the skeleton animates. Used only by the old head-aimed
+	 *  grab (`cat.Grab.FromBody 0`); the grab from the body (Fix 2) does not use it. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mouth Grab")
 	TObjectPtr<USceneComponent> GrabTargetLocation;
 
@@ -815,6 +816,69 @@ public:
 	/** Maximum force (N) the drive can exert. Caps the pull on very heavy objects. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mouth Grab", meta = (ClampMin = "0.0"))
 	float GrabConstraintMaxForce = 100000.0f;
+
+	// ── Mouth Grab from the body (Fix 2, 2026-12-19) ─────────────────────
+	// What the cat takes and where it holds it are decided by its BODY: the camera and the cosmetic
+	// head-look have no say. The animated socket_mouth turned with head-look, which looks AT the camera
+	// and runs only on the cat's own machine, so the old grab aimed wherever the player's camera sat and
+	// every machine built its joint somewhere else (measured: 83-117 cm apart). The server picks the prop
+	// and the point it bites; every machine builds that same joint. Console `cat.Grab.FromBody 0` brings
+	// back the old head-aimed grab for comparison (it uses GrabTraceRadius / GrabTraceLength above).
+
+	/** The gameplay mouth: a fixed point in the cat's own frame (forward, right, up from the capsule
+	 *  centre). The neutral socket_mouth, measured standing: 24 cm forward, 5 cm up. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mouth Grab|From Body")
+	FVector GrabMouthOffset = FVector(24.0f, 0.0f, 5.0f);
+
+	/** Radius (cm) of the sphere swept from the mouth, the way the body faces, to find what is in front. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mouth Grab|From Body", meta = (ClampMin = "5.0", ClampMax = "80.0"))
+	float BodyGrabRadius = 22.0f;
+
+	/** Reach (cm) of that sweep from the mouth. The prop's near surface must be within it. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mouth Grab|From Body", meta = (ClampMin = "20.0", ClampMax = "300.0"))
+	float BodyGrabLength = 110.0f;
+
+	/** Degrees the sweep points below level, so a thing lying on the floor in front is reached as
+	 *  well as one at mouth height. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mouth Grab|From Body", meta = (ClampMin = "0.0", ClampMax = "60.0"))
+	float BodyGrabPitchDown = 15.0f;
+
+	// ── Mouth contact (Fix 2B, 2026-12-19) ───────────────────────────────
+	// The mouth meets what it holds. The head-look clips can bow the head (mouth ~6 cm off the floor) and
+	// turn it (~11 cm to a side) but never reach forward, so the PROP comes to the mouth: the server picks
+	// the nearest place the teeth can be to the bite, the joint's cat end travels there and draws the prop
+	// after it through the same soft spring (walls and weight still win), and the head turns and lowers
+	// toward the prop's bitten point on every machine. Console `cat.Grab.MouthContact 0` = Fix 2's hold
+	// where bitten, for comparison.
+
+	/** Speed (cm/s) at which the hold point travels from the bite to the mouth. The prop follows it through
+	 *  the joint's spring, so a heavy or blocked prop lags or stays. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mouth Grab|Mouth Contact", meta = (ClampMin = "10.0", ClampMax = "1000.0"))
+	float GrabPullSpeed = 120.0f;
+
+	/** Seconds from the bite to the start of the pull: the head sets off toward the prop first. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mouth Grab|Mouth Contact", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float GrabPullDelay = 0.1f;
+
+	/** How far (cm) along the jaw from its hinge (socket_mouth) the mouth meets what it holds: the front of the
+	 *  mouth. At 2.5 a box's face came up to the cat's eyes and the muzzle sank into it (side views, 2026-12-19). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mouth Grab|Mouth Contact", meta = (ClampMin = "0.0", ClampMax = "10.0"))
+	float MouthTeethOffset = 5.0f;
+
+	/** How far (cm) ahead of the mouth's front a FACE the cat bites into is held — a box side turned toward it.
+	 *  The nose stands further forward than the mouth, and a box's drawn surface ~2 cm proud of its collision;
+	 *  without this the face came up to the cat's eyes. A rim, an edge or a top (a towel, a bowl) is held at the
+	 *  mouth itself: it is scaled by how squarely the bitten surface faces the cat. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mouth Grab|Mouth Contact", meta = (ClampMin = "0.0", ClampMax = "15.0"))
+	float MouthFaceClearance = 3.5f;
+
+	/** How quickly the head goes to the held prop when the cat takes hold (and follows it while held). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mouth Grab|Mouth Contact", meta = (ClampMin = "0.5", ClampMax = "30.0"))
+	float GrabHeadEngageSpeed = 10.0f;
+
+	/** How quickly camera head-look takes the head back after the cat lets go. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mouth Grab|Mouth Contact", meta = (ClampMin = "0.5", ClampMax = "30.0"))
+	float GrabHeadReleaseSpeed = 3.0f;
 
 	/** Broadcast on authority when the swat hits a physics actor. */
 	UPROPERTY(BlueprintAssignable, Category = "Combat")
@@ -1182,9 +1246,16 @@ protected:
 	UFUNCTION(Client, Reliable)
 	void Client_GrabFailed();
 
-	/** Server → All: create the physics constraint on every machine's local Chaos solver. */
+	/** Server → All: create the physics constraint on every machine's local Chaos solver.
+	 *  bFromBody (Fix 2): the server's joint, sent so every machine builds the same one — PropBite is the
+	 *  point the cat bit, in the prop's own frame (GrabBodyFrame); CatHold is where that point is held, in
+	 *  the cat's own frame. Unused (zero) for the old head-aimed grab.
+	 *  bMouthContact (Fix 2B): MouthHold is where the cat's teeth will hold that point (cat frame); the hold
+	 *  travels there from CatHold, timed from PullStartTime on the server's clock, so every machine that
+	 *  simulates the prop pulls it alike. */
 	UFUNCTION(NetMulticast, Reliable)
-	void Multicast_Grab(UPrimitiveComponent* GrabbedComp, FName BoneName);
+	void Multicast_Grab(UPrimitiveComponent* GrabbedComp, FName BoneName, bool bFromBody, FVector_NetQuantize100 PropBite, FVector_NetQuantize100 CatHold,
+		bool bMouthContact, FVector_NetQuantize100 MouthHold, double PullStartTime);
 
 	/** Server → All: destroy the constraint and re-enable strain on every machine. */
 	UFUNCTION(NetMulticast, Reliable)
@@ -2119,6 +2190,25 @@ private:
 	 *  the capsule (see GrabAnchor). */
 	void UpdateGrabAnchor(float DeltaTime);
 
+	/** Server, grab from the body (Fix 2): the prop in front of the gameplay mouth that the cat can
+	 *  reach, and the point on its near surface it bites. False when there is none. */
+	bool FindBodyGrab(UPrimitiveComponent*& OutComp, FName& OutBone, FVector& OutBite, FVector& OutBiteNormal) const;
+
+	/** The frame a bite point is kept in on every machine: a Geometry Collection's root (where the prop
+	 *  really is — its component never moves), otherwise the bone or the component. */
+	static FTransform GrabBodyFrame(const UPrimitiveComponent* Comp, FName Bone);
+
+	/** Fix 2B: for a point P in the cat's frame, the head-aim angles (degrees, the AimPitch/AimYaw convention:
+	 *  negative pitch = head down, positive yaw = to the right) that point the teeth at it as nearly as the
+	 *  head can, and where the teeth then are (cat frame). From the head-aim layer's measured reach. */
+	void MouthTeethAt(const FVector& P, float& OutPitch, float& OutYaw, FVector& OutTeeth) const;
+
+	/** Fix 2B: move the joint's cat end along its way from the bite to the mouth, keeping the prop awake. */
+	void UpdateGrabPull();
+
+	/** A held prop as a person reads it: its label (editor) or name, the actor name, and its size. */
+	static FString GrabPropName(const UPrimitiveComponent* Comp);
+
 	/** Sets CMC to drag-movement state: reduced MaxWalkSpeed, bOrientRotationToMovement disabled. */
 	void ApplyDragMovementSettings();
 
@@ -2169,6 +2259,27 @@ private:
 	bool   bGrabOnAnchor = false;
 	FVector GrabAnchorLoc = FVector::ZeroVector;
 	FQuat   GrabAnchorRot = FQuat::Identity;
+
+	/** The joint of the current grab from the body (Fix 2), as the server sent it — see Multicast_Grab.
+	 *  The server's drift auto-release measures how far apart these two points have been pulled. */
+	bool    bGrabFromBody = false;
+	FName   GrabbedBone   = NAME_None;
+	FVector GrabPropBite  = FVector::ZeroVector;
+	FVector GrabCatHold   = FVector::ZeroVector;
+
+	/** Mouth contact (Fix 2B): the hold travels from GrabCatHold to GrabMouthHold (cat frame); GrabHoldTarget is
+	 *  where the joint's cat end is now — what the drift auto-release and the telemetry measure from. */
+	bool    bGrabMouthContact = false;
+	FVector GrabMouthHold     = FVector::ZeroVector;
+	FVector GrabHoldTarget    = FVector::ZeroVector;
+	double  GrabPullStartTime = 0.0;
+	float   GrabPullAlpha     = 1.0f;
+
+	/** Cosmetic, every machine: how far the head is given over to the held prop (0 = camera head-look), and
+	 *  the head-aim angles that point the teeth at the prop's bitten point (kept through the fade back). */
+	float GrabHeadBlend = 0.0f;
+	float GrabHeadPitch = 0.0f;
+	float GrabHeadYaw   = 0.0f;
 
 	/** Previous-frame horizontal speed, for the accel-lean velocity derivative. */
 	float PreviousLeanSpeed = 0.0f;
