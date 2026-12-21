@@ -24,7 +24,8 @@
 #   * normals are IMPORTED, never recomputed: the bevel + weighted-normal shading made in Blender is the look;
 #   * Blender's own triangulation is in the file (exporter option), so Unreal shades the same triangles;
 #   * 16-bit tangent basis, so soft bevel gradients do not band;
-#   * Nanite off: these are 100 - 2,500 triangle meshes with thin bars;
+#   * Nanite ON for opaque meshes since 2026-12-20 (see NANITE below): every triangle kept, a full-detail fallback,
+#     one position step for the whole kit; OFF for glass and for the loose props' source meshes;
 #   * collision comes from the UBX_ boxes in the file; a mesh with none gets none (no automatic hull);
 #   * materials are not imported - the slots are matched by name to the instances made here.
 
@@ -44,6 +45,31 @@ EXCHANGE = os.path.join(PROJECT, "Saved", "BlenderExchange", "Pound")
 MANIFEST_DIR = os.path.join(PROJECT, "Tools", "Pound", "manifest")
 MAT_DIR = "/Game/Pound/Materials"
 MESH_DIR = "/Game/Pound/Meshes"
+LOOSE_DIR = "/Game/Pound/Loose"
+
+# NANITE - the kit standard since 2026-12-20 (Sean's approval after the Pound_Facility performance investigation,
+# Docs/pound-environment.md section 12). An opaque kit mesh is Nanite, so its shadow in each lamp's virtual shadow map
+# is drawn on the GPU instead of costing one CPU draw per mesh per lamp face. Not Nanite:
+#   * a mesh with a glass slot, or any slot whose material is not opaque or masked (Nanite cannot draw translucency);
+#   * a loose prop's source mesh (a GC_Pound_* exists for it): the loose props are Geometry Collections, decided apart.
+# The settings are there to keep the look exactly:
+#   * every triangle is kept (no trimming, keep 100 %);
+#   * a fallback mesh with 100 % of the triangles is generated on every platform - it is what ray tracing, complex
+#     collision, DX11 and other non-Nanite hardware use, so thin bars survive there too;
+#   * one fixed position step for every piece (2^-8 cm = 0.04 mm), so the shared edges of neighbouring modules
+#     quantize to the same place and no seam opens;
+#   * the most normal bits (15), so the bevel and weighted-normal shading made in Blender does not band.
+NANITE_NO_SLOTS = ("MI_Pound_Glass", "MI_Pound_GlassClear")
+# Meshes kept out of Nanite by measurement, with the reason. Checked in the packaged build against the non-Nanite one:
+NANITE_EXCLUDE = {
+    # Nanite drew its sun shadow wrongly - a jagged dark streak down the trunk and the canopy's shadow outline on the
+    # colonnade lost its scallops - at every Nanite detail level tried; the same build with r.Nanite 0 (the 100 %
+    # fallback) matches the old look. One instance in the facility, so no frame-rate cost. (2026-12-20)
+    "SM_Pound_Tree_A": "sun-shadow artefact under Nanite",
+}
+NANITE_POSITION_PRECISION = 8
+NANITE_NORMAL_PRECISION = 15
+NANITE_MATERIALS = ("M_Pound_Master", "M_Pound_Lens", "MI_Pound_Lamp")   # the base materials of the opaque slots
 
 # name: (base colour - linear, the same numbers as pound_kit/studio.py, roughness, metallic)
 PALETTE = {
@@ -125,6 +151,7 @@ def _master():
     # usage flag saved on the master, a COOKED build draws them in the default grey (the editor sets it on the fly
     # and hides the problem). Set on the existing asset on 2026-12-17; here so a rebuilt master has it too.
     m.set_editor_property("used_with_geometry_collections", True)
+    m.set_editor_property("used_with_nanite", True)          # the same trap for the Nanite kit meshes (2026-12-20)
 
     def scalar(name, value, x, y):
         e = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, x, y)
@@ -213,6 +240,7 @@ def _specials():
     if not m:
         m = AT.create_asset("MI_Pound_Lamp", MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
         m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+        m.set_editor_property("used_with_nanite", True)      # the ceiling light is a Nanite kit mesh
         e = MEL.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -400, 0)
         e.set_editor_property("constant", unreal.LinearColor(4.0, 3.6, 3.0, 1.0))
         assert MEL.connect_material_property(e, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
@@ -299,6 +327,7 @@ def lens_materials():
     if not m:
         m = AT.create_asset("M_Pound_Lens", MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
         assert m, "could not create " + path
+        m.set_editor_property("used_with_nanite", True)      # the indicator stack is a Nanite kit mesh
         tint = MEL.create_material_expression(m, unreal.MaterialExpressionVectorParameter, -800, -100)
         tint.set_editor_property("parameter_name", "Tint")
         tint.set_editor_property("default_value", unreal.LinearColor(1.0, 1.0, 1.0, 1.0))
@@ -366,7 +395,7 @@ def _pipeline():
     mp.set_editor_property("collision", True)
     mp.set_editor_property("import_collision_according_to_mesh_name", True)
     mp.set_editor_property("fallback_collision_type", unreal.InterchangeMeshCollision.NONE)
-    mp.set_editor_property("build_nanite", False)
+    mp.set_editor_property("build_nanite", False)   # finish_import applies the kit's own Nanite settings (NANITE)
     mp.set_editor_property("generate_lightmap_u_vs", False)
     p.get_editor_property("material_pipeline").set_editor_property("import_materials", False)
     p.get_editor_property("animation_pipeline").set_editor_property("import_animations", False)
@@ -436,6 +465,8 @@ def finish_import(names=None, man="kit_manifest.json"):
         tris = sm.get_num_triangles(0)
         if tris != want["tris"]:
             problems.append("%s: %d triangles, Blender had %d" % (n, tris, want["tris"]))
+        if wants_nanite(sm):                                                             # the kit standard (NANITE)
+            SMES.set_nanite_settings(sm, kit_nanite_settings(sm), True)
         coll = SMES.get_simple_collision_count(sm) + SMES.get_convex_collision_count(sm)      # boxes + convex hulls
         shapes = len(want["collision_boxes"]) + len(want.get("collision_hulls", []))     # boxes, and the ramps' convex hulls
         if coll != shapes:
@@ -451,4 +482,95 @@ def finish_import(names=None, man="kit_manifest.json"):
     for r in report:
         print(r)
     print("PROBLEMS: %s" % (problems if problems else "none"))
+    return problems
+
+
+# --- Nanite (the kit standard since 2026-12-20; see NANITE at the top) -------------------------------------------
+
+def wants_nanite(sm):
+    """True for an opaque kit mesh that is not a loose prop's source mesh and not in NANITE_EXCLUDE."""
+    if sm.get_name() in NANITE_EXCLUDE:
+        return False
+    for s in sm.get_editor_property("static_materials"):
+        if str(s.get_editor_property("imported_material_slot_name")) in NANITE_NO_SLOTS:
+            return False
+        mi = s.get_editor_property("material_interface")
+        if mi and mi.get_base_material().get_editor_property("blend_mode") not in (unreal.BlendMode.BLEND_OPAQUE, unreal.BlendMode.BLEND_MASKED):
+            return False
+    return not EAL.does_asset_exist("%s/GC_Pound_%s" % (LOOSE_DIR, sm.get_name()[len("SM_Pound_"):]))
+
+
+def kit_nanite_settings(sm):
+    """The mesh's Nanite settings with the kit standard applied (every other field left as it is)."""
+    ns = SMES.get_nanite_settings(sm)
+    ns.enabled = True
+    ns.keep_percent_triangles = 1.0
+    ns.trim_relative_error = 0.0
+    ns.generate_fallback = unreal.NaniteGenerateFallback.ENABLED
+    ns.fallback_target = unreal.NaniteFallbackTarget.PERCENT_TRIANGLES
+    ns.fallback_percent_triangles = 1.0
+    ns.position_precision = NANITE_POSITION_PRECISION
+    ns.normal_precision = NANITE_NORMAL_PRECISION
+    return ns
+
+
+def nanite_usage():
+    """Save the Nanite usage flag on the kit's opaque base materials. The editor sets it on the fly when it draws a
+    Nanite mesh and so hides the problem; a COOKED build draws a Nanite mesh whose material lacks it in the default
+    material (the same trap as used_with_geometry_collections, 2026-12-17)."""
+    done = []
+    for n in NANITE_MATERIALS:
+        m = _load("%s/%s" % (MAT_DIR, n))
+        assert m, "missing " + n
+        if not m.get_editor_property("used_with_nanite"):
+            m.set_editor_property("used_with_nanite", True)
+            EAL.save_loaded_asset(m, False)
+            done.append(n)
+    print("NANITE USAGE: set and saved on %s" % (done or "nothing - already set"))
+    return done
+
+
+def _mesh_facts(sm):
+    b = sm.get_bounding_box()
+    bs = sm.get_editor_property("body_setup")
+    return {"tris": sm.get_num_triangles(0), "verts": SMES.get_number_verts(sm, 0), "lods": SMES.get_lod_count(sm),
+            "slots": [str(s.get_editor_property("imported_material_slot_name")) for s in sm.get_editor_property("static_materials")],
+            "mats": [s.get_editor_property("material_interface").get_path_name() if s.get_editor_property("material_interface") else None
+                     for s in sm.get_editor_property("static_materials")],
+            "boxes": SMES.get_simple_collision_count(sm), "hulls": SMES.get_convex_collision_count(sm),
+            "trace": str(bs.get_editor_property("collision_trace_flag")) if bs else None,
+            "bounds": [round(v, 3) for v in (b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z)],
+            "nanite": SMES.get_nanite_settings(sm).enabled, "nanite_tris": sm.get_num_nanite_triangles()}
+
+
+def nanite(names, report=None):
+    """Apply the kit's Nanite standard to EXISTING meshes in place (no re-import, so geometry, normals, slots and
+    collision come from the asset as it is), save each, and check it: same triangles in the fallback (= the render
+    LOD 0) as before, same slots and materials, same collision shapes and trace flag, same bounds, Nanite data built.
+    report = a JSON path for the before/after facts."""
+    out, problems = {}, []
+    for n in names:
+        sm = _load("%s/%s" % (MESH_DIR, n))
+        if not sm:
+            problems.append("%s: missing" % n)
+            continue
+        if not wants_nanite(sm):
+            problems.append("%s: glass, translucent or a loose-prop source - left alone" % n)
+            continue
+        before = _mesh_facts(sm)
+        SMES.set_nanite_settings(sm, kit_nanite_settings(sm), True)
+        EAL.save_loaded_asset(sm, False)                 # the save waits for the mesh build to finish
+        after = _mesh_facts(sm)
+        for k in ("tris", "verts", "lods", "slots", "mats", "boxes", "hulls", "trace", "bounds"):
+            if before[k] != after[k]:
+                problems.append("%s: %s changed %s -> %s" % (n, k, before[k], after[k]))
+        if not after["nanite"] or after["nanite_tris"] <= 0:
+            problems.append("%s: no Nanite data (enabled %s, %d Nanite triangles)" % (n, after["nanite"], after["nanite_tris"]))
+        elif after["nanite_tris"] != before["tris"]:
+            problems.append("%s: %d Nanite triangles for %d source triangles" % (n, after["nanite_tris"], before["tris"]))
+        out[n] = {"before": before, "after": after}
+    if report:
+        with open(report, "w", encoding="utf-8") as fh:
+            json.dump({"meshes": out, "problems": problems}, fh, indent=1)
+    print("NANITE: %d mesh(es) done | PROBLEMS: %s" % (len(out), problems if problems else "none"))
     return problems
