@@ -3444,6 +3444,15 @@ void ACatBase::UnPossessed()
 
 void ACatBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	// A cat that leaves the game (its player quit or dropped) is destroyed straight from
+	// APlayerController::Destroyed, with no UnPossessed first. Let go of what it holds through the
+	// normal release, so the server's copy of the prop gets its designed collision-strain setting
+	// back and its tow torn down, instead of the joint simply vanishing with the cat (2026-12-19).
+	if (EndPlayReason == EEndPlayReason::Destroyed && HasAuthority())
+	{
+		ForceReleaseGrab();
+	}
+
 	// Belt-and-braces next to UnPossessed: on a plain Destroy the CMC dies with the pawn,
 	// but level transitions and seamless travel can carry a pawn across, and this also
 	// stops a live takeover driving SetActorLocation into teardown.

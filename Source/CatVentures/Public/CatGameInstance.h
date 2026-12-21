@@ -7,7 +7,23 @@
 #include "Interfaces/OnlineSessionInterface.h"
 #include "OnlineSessionSettings.h"
 #include "FindSessionsCallbackProxy.h"   // FBlueprintSessionResult (OnlineSubsystemUtils)
+#include "Engine/EngineBaseTypes.h"      // ENetworkFailure, ETravelFailure
+#include "Engine/TimerHandle.h"
 #include "CatGameInstance.generated.h"
+
+class UNetDriver;
+
+/** A friend's adventure found by FindFriendAdventures (the Pound over Steam, 2026-12-19). */
+struct FCatFriendAdventure
+{
+	FString HostName;
+	int32   OpenSlots = 0;
+	int32   MaxSlots  = 0;
+	FOnlineSessionSearchResult Result;
+};
+
+/** Fired whenever the menu status line, the busy flag or the friend list changes. */
+DECLARE_MULTICAST_DELEGATE(FOnCatMenuChanged);
 
 // ── Blueprint-assignable delegate types ──────────────────────────────────
 
@@ -41,7 +57,9 @@ enum class ECatPendingSessionAction : uint8
 	Host,         // → CreateSessionInternal
 	Join,         // → JoinSessionInternal(PendingJoinResult)
 	LeaveToMenu,  // → TravelToMainMenu
-	Quit          // → ExecuteQuit
+	Quit,         // → ExecuteQuit
+	Solo,         // → TravelToAdventure(false)
+	Cleanup       // → nothing: a stale session found on the menu, or left behind by a dropped connection
 };
 
 
@@ -132,6 +150,54 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Session")
 	void QuitToDesktop();
 
+	// ── The adventure (the Pound over Steam, 2026-12-19) ──────────────────
+	//
+	// The temporary menus (CatAdventureMenus.h) drive these. Play With Friends hosts a
+	// FRIENDS-ONLY Steam lobby — it never appears in a public search, and there is no public
+	// fallback: without Steam it refuses with a message instead of hosting something else.
+	// Join a Friend lists the adventures of Steam friends who are hosting one. Steam's own
+	// "Join Game" and invites arrive through HandleSessionUserInviteAccepted as before.
+	// Debug only: -ForceLAN (with -nosteam) turns both into a LAN host / LAN search, which is
+	// how two copies on one machine can be tested.
+
+	/** The adventure for up to this many cats (the host included). */
+	static constexpr int32 MaxAdventurePlayers = 4;
+
+	/** Offline: opens the adventure with no session and no listen server. */
+	void PlaySolo();
+
+	/** Hosts a friends-only adventure, then opens it as a listen server. */
+	void PlayWithFriends();
+
+	/** Looks for Steam friends hosting an adventure; the menu reads GetFriendAdventures(). */
+	void FindFriendAdventures();
+
+	const TArray<FCatFriendAdventure>& GetFriendAdventures() const { return FriendAdventures; }
+	bool HasSearchedForFriends() const { return bHasFriendResults; }
+
+	/** The main menu calls this when it opens: an earlier list may name adventures that have ended. */
+	void ForgetFriendAdventures() { if (!bFriendSearchActive) { FriendAdventures.Reset(); bHasFriendResults = false; } }
+
+	void JoinFriendAdventure(int32 Index);
+
+	/** The menu's status line (also carries why the last adventure ended), and whether a
+	 *  session step is in flight (the menu disables its buttons while it is). */
+	const FText& GetMenuStatus() const { return MenuStatus; }
+	bool IsMenuBusy() const { return bMenuBusy; }
+
+	/** Called by the main menu when it opens: a session still registered there is stale. */
+	void CleanUpStaleSession();
+
+	FOnCatMenuChanged OnMenuChanged;
+
+	// Console commands (Development builds) — the same paths the menu buttons take; used by the
+	// scripted packaged checks and handy when reading a playtest's log.
+	UFUNCTION(Exec) void CatPlaySolo();
+	UFUNCTION(Exec) void CatPlayWithFriends();
+	UFUNCTION(Exec) void CatFindFriends();
+	UFUNCTION(Exec) void CatJoinFriend(int32 Index);
+	UFUNCTION(Exec) void CatLeave();
+
 protected:
 	virtual void Init() override;
 	virtual void Shutdown() override;
@@ -210,4 +276,46 @@ private:
 	void HandleJoinSessionComplete(FName SessionName, EOnJoinSessionCompleteResult::Type Result);
 	void HandleSessionUserInviteAccepted(const bool bWasSuccessful, const int32 ControllerId,
 		FUniqueNetIdPtr UserId, const FOnlineSessionSearchResult& InviteResult);
+
+	// ── The adventure ─────────────────────────────────────────────────────
+	void SetMenuStatus(const FText& Status, bool bBusy);
+	bool IsOnlineReady(FText& OutWhy) const;
+	void TravelToAdventure(bool bWithFriends);
+
+	/** Every host / join outcome goes through these, so the menu hears about it too. */
+	void FinishHost(bool bWasSuccessful);
+	void FinishJoin(bool bWasSuccessful, const FString& ConnectString);
+
+	void HandleSessionStepTimeout();
+	FTimerHandle SessionStepTimeout;
+
+	bool    bTravelAfterHost = false;   // PlayWithFriends: open the adventure once the lobby exists
+	bool    bJoinFromMenu    = false;   // a join the menu (or an invite) started
+	bool    bLeavingByChoice = false;   // LeaveToMainMenu ran: a connection closing now is not news
+	FString JoiningHostName;
+	FText   MenuStatus;
+	bool    bMenuBusy = false;
+
+	// Friend search
+	void HandleReadFriendsListComplete(int32 LocalUserNum, bool bWasSuccessful, const FString& ListName, const FString& ErrorStr);
+	void SearchNextFriend();
+	void HandleFindFriendSessionComplete(int32 LocalUserNum, bool bWasSuccessful, const TArray<FOnlineSessionSearchResult>& Results);
+	void FinishFriendSearch();
+
+	struct FPendingFriend { FUniqueNetIdPtr Id; FString Name; };
+	TArray<FPendingFriend> FriendsToSearch;
+	FString CurrentFriendName;
+	TArray<FCatFriendAdventure> FriendAdventures;
+	bool bFriendSearchActive = false;
+	bool bHasFriendResults   = false;
+	bool bLanAdventureSearch = false;   // -ForceLAN: FindFriendAdventures runs a LAN FindSessions
+	FDelegateHandle FindFriendSessionCompleteDelegateHandle;
+	FTimerHandle FriendSearchTimeout;
+
+	// Connection loss, refused or failed joins, a host that left
+	FDelegateHandle NetworkFailureDelegateHandle;
+	FDelegateHandle TravelFailureDelegateHandle;
+	void HandleNetworkFailure(UWorld* World, UNetDriver* NetDriver, ENetworkFailure::Type FailureType, const FString& ErrorString);
+	void HandleTravelFailure(UWorld* World, ETravelFailure::Type FailureType, const FString& ErrorString);
+	void DestroySessionAfterFailure();
 };

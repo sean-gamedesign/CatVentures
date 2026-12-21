@@ -102,7 +102,8 @@ def mat(name):
     return m
 
 
-GM_CLS = unreal.load_class(None, "/Game/Core/GM_CatVentures.GM_CatVentures_C")
+# The pound is an adventure, not a Chaos match (2026-12-19): no meter, score, objectives or scoreboard.
+GM_CLS = unreal.load_class(None, "/Game/Core/GM_PoundAdventure.GM_PoundAdventure_C")
 assert GM_CLS
 TINT = {"clinic": mat("MI_Pound_Dado_Clinic"), "dog": mat("MI_Pound_Dado_Dog"), "public": mat("MI_Pound_Dado_Public")}
 CLEAR = {"MI_Pound_Glass": mat("MI_Pound_GlassClear")}
