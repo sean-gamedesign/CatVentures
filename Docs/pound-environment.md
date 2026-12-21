@@ -12,7 +12,7 @@
 - **Sean on the shell,** after walking the ground floor: "I'm extremely happy with the direction." He walked the complete shell the same day and had it committed; what he found is in §8, what he has not yet ruled on in §12.
 - **Extensive environment construction and furnishing are PAUSED (Sean, 2026-12-16).** Sections 2–7 stay an unfurnished shell for now.
 - **Gameplay development has begun: The Lockdown, milestones 1 and 2, is built, played and approved (Sean, 2026-12-17).** The first co-operative encounter, inside Cat Holding in `Pound_Facility`: a scale that lifts a goods hatch in proportion to the weight on it, 212 loose props that count as weight, three-lamp indicators, a hydraulic ram, a sign and floor paint. Committed and pushed. **Everything about it is in §13.**
-- **Multiplayer reliability and the Pound over Steam (2026-12-18/19).** Committed and pushed: the prop-sync fixes 1, 1A, 1B and lost-prop recovery 1C with its safeguards (`Docs/match-destruction.md`), and the grab from the body with mouth contact, Fix 2 and 2B (`Docs/catbase.md`), played and accepted by Sean. **The Pound over Steam — built 2026-12-19, passed Sean's two-PC Steam test on 2026-12-20 (build 27558927), accepted as a functional multiplayer milestone and committed (`68e4d59`):** `Pound_Facility` now runs its own **adventure mode** (`GM_PoundAdventure`: no Chaos HUD, score, objectives or match phases; guests arrive beside a friend; a cat that falls out of the world is put back), the game starts on temporary menus on `Map_PoundMenu`, and multiplayer is friends-only over Steam. All of it: `Docs/multiplayer-steam.md` → *The Pound over Steam*. **The test found one real blocker, shadow-related rendering cost** (facing into the Pound, PC1 ≈ 45 fps and PC2 28–32): **a performance investigation of `Pound_Facility` began on 2026-12-20 — investigation only, nothing changed until Sean has reviewed it** (§12, item 2). Then gameplay stays on the playable adventure and the second encounter. Parked: the slight stutter on remote cats and the guest's gate, the ~2 s prop pop-in on joining, non-blocking physics polish, co-operative pulling and restoring the 50 collisionless props.
+- **Multiplayer reliability and the Pound over Steam (2026-12-18/19).** Committed and pushed: the prop-sync fixes 1, 1A, 1B and lost-prop recovery 1C with its safeguards (`Docs/match-destruction.md`), and the grab from the body with mouth contact, Fix 2 and 2B (`Docs/catbase.md`), played and accepted by Sean. **The Pound over Steam — built 2026-12-19, passed Sean's two-PC Steam test on 2026-12-20 (build 27558927), accepted as a functional multiplayer milestone and committed (`68e4d59`):** `Pound_Facility` now runs its own **adventure mode** (`GM_PoundAdventure`: no Chaos HUD, score, objectives or match phases; guests arrive beside a friend; a cat that falls out of the world is put back), the game starts on temporary menus on `Map_PoundMenu`, and multiplayer is friends-only over Steam. All of it: `Docs/multiplayer-steam.md` → *The Pound over Steam*. **The test found one real blocker, shadow-related rendering cost** (facing into the Pound, PC1 ≈ 45 fps and PC2 28–32). **The performance investigation of 2026-12-20 led to Step 1, Nanite on 85 opaque kit meshes: built, played and accepted by Sean the same day, and committed** (PC1 facing in, 44 → 144 fps measured; Sean saw about 103 fps at the Lockdown gate and 140 in the Garden). **Further rendering optimization is parked by Sean.** Steps 2–5 are not approved, and the remaining rendering issues are recorded but not investigated (§12, *Performance investigation*). Attention returns to gameplay and creative development: the playable adventure and the second encounter. Parked: the slight stutter on remote cats and the guest's gate, the ~2 s prop pop-in on joining, non-blocking physics polish, co-operative pulling and restoring the 50 collisionless props.
 - **Next (Sean, 2026-12-17), in the order he listed them — the multiplayer items are now under way as above; nothing else approved for building:** multiplayer session architecture and adventure persistence design; facility-wide puzzle and progression design; focused multiplayer interaction reliability (§13, *Known issues*); dedicated audio development (§13 holds the hooks and the list of files wanted); preparation for the second external playtest. His production targets and performance targets: `Docs/game-direction.md` §11. The direction and the proposals behind the gameplay: `Docs/game-direction.md` §10–§11 and the creative bible, `Docs/creative-bible/creative-bible.md`.
 - **Needs Sean's approval:** anything in §11 (parked), any change to movement, multiplayer, engine, packaging or Steam, commits, pushes, and edits to `CLAUDE.md` or `Docs/`. Provisional dimensions and modelling decisions inside an approved scope are Claude's to make sensibly (§4); say what was chosen.
 - **Working rhythm (refined by Sean on 2026-12-15):** a short investigation → **a concise chat summary** → Sean's go → build → look at every Blender and Unreal result → an illustrated HTML report **at the completed milestone**, with real renders and reference comparisons → Sean plays. No elaborate HTML proposals, diagrams or mock-ups before a build unless he asks or a significant design decision warrants them (the master plan was such a case). Read docs selectively, decide autonomously inside the approved scope, do not investigate hypothetical edge cases, hand established repetitive modelling to a cheaper model. "I want the majority of our time and token expenditure going towards building the game."
@@ -215,6 +215,8 @@ All generated maps are idempotent (tags `PoundGen` / `PoundRig`; in the facility
 
 - **The Lockdown's milestone pages** (local, the same folder): `pound-lockdown-milestone1-2026-12-17.html` and `pound-lockdown-milestone2-2026-12-17.html`, each with a folder of the same name holding its pictures and the script that made it. The play-camera stills and the conduit comparison are in `Saved/Pound/Lockdown/`.
 
+- **The performance Step 1 report** (local, the same folder): `pound-perf-step1-2026-12-20.html`, with its folder holding the pictures and `make_page.py`, which reads the numbers from the CSVs. Its contents: before/after screenshots from the same camera at every view, close-ups, difference maps, the Nanite coverage mask, the measurements, the trade-offs and the recommendations. Sean asked (2026-12-20) to keep this format for future substantial visual and performance investigations (`CLAUDE.md` → *Working agreement*).
+
 ## 10. Rules learned the hard way
 
 - **A thin barrier does not stop a ledge grab.** The grab looks for a floor 18 past the face it hit and only tests the landing pose, so it passed through closed kennel bars. A closed door is the `Door_Closed` mesh with an unseen plug filling the kennel (25 of 25 closed approaches stay out, 10 of 10 open ones enter). General rule: any thin barrier is ≥ 20 thick in collision, or plugged. The closed hatch grille and the closed washer door are built the same way.
@@ -261,7 +263,7 @@ Sean, 2026-12-15: no further movement investigations, tuning, animation changes,
 **Decisions he has not made** (asked in the step 2 report; he committed the shell without ruling on them):
 
 1. **The sun: 25° as built, or 40°.** At 25° most of the Garden's floor is in shade; at 40° about half the lawn is in sun, and section 1's hall and the Main Hall change little. Claude recommends 40°. It is one number (`POUND_SUN`).
-2. **The house lamps' shadows.** Frame rate in play fell from about 100 fps with the ground floor alone to 47–120 with the complete shell (Sean's PC, editor viewport size; slowest on the low roofs and from the forecourt into the Main Hall). The measured cause is the 125 shadow-casting lamps, not the number of pieces: with lamp shadows off the slowest views ran at 118 fps against 45, while hiding about 1,000 pieces gained 6–13. Options measured and not applied, because each changes the look: switch lamps off beyond 4,500 (46 → 61–69) or beyond 3,000 (71–117), or distance-field shadows (66–94). Claude recommends deciding when each section gets its own lighting. Instancing is not justified by these numbers ("Avoid premature optimization. Use instancing where measurements justify it."). **Update 2026-12-20 — the packaged build over Steam on two PCs** (`Docs/multiplayer-steam.md` → *The two-PC Steam test*): facing into the Pound, PC1 (RTX 5080) ≈ 45–46 fps with the render thread at 22.10 ms against GPU 7.73 and game 2.56, and 11,945 draws; PC2 (RTX 5070 Ti) 28–32; facing away 135 and 94–96; shadows off ≈ 200 on PC1. Sean called it a significant problem and asked for an investigation — measured, reversible tests only, no permanent change before his review.
+2. **The house lamps' shadows.** Frame rate in play fell from about 100 fps with the ground floor alone to 47–120 with the complete shell (Sean's PC, editor viewport size; slowest on the low roofs and from the forecourt into the Main Hall). The measured cause is the 125 shadow-casting lamps, not the number of pieces: with lamp shadows off the slowest views ran at 118 fps against 45, while hiding about 1,000 pieces gained 6–13. Options measured and not applied, because each changes the look: switch lamps off beyond 4,500 (46 → 61–69) or beyond 3,000 (71–117), or distance-field shadows (66–94). Claude recommends deciding when each section gets its own lighting. Instancing is not justified by these numbers ("Avoid premature optimization. Use instancing where measurements justify it."). **Update 2026-12-20 — the packaged build over Steam on two PCs** (`Docs/multiplayer-steam.md` → *The two-PC Steam test*): facing into the Pound, PC1 (RTX 5080) ≈ 45–46 fps with the render thread at 22.10 ms against GPU 7.73 and game 2.56, and 11,945 draws; PC2 (RTX 5070 Ti) 28–32; facing away 135 and 94–96; shadows off ≈ 200 on PC1. Sean called it a significant problem and asked for an investigation — measured, reversible tests only, no permanent change before his review. **Update, the same day: Step 1 accepted.** Nanite on the kit took PC1, facing in, from 44 to 144 fps. The rest of the plan is parked (*Performance investigation* below).
 3. **The upper corridor's weak view into the start hall** (§8): accept it, or later open section 1's shut third hatch between the corridor and the plant gallery as the cat's way back down.
 4. **The roof monitor's glass** was made clear in the facility map, which goes beyond the east and south windows he approved. The view down from the roof needs it.
 5. **Decisions made while building step 2:** the kitchen gave one module to the dumbwaiter shaft; the doors of the stair tower and of the intake moved one bay to meet the landings; the upper passage and the link over the alley; a roof door from the staff room; a rail round the terrace; the pier in the mouth of the delivery bay removed so the ramp can be walked down its middle; lamps in every upper and basement room.
@@ -273,9 +275,115 @@ Sean, 2026-12-15: no further movement investigations, tuning, animation changes,
 - **The "camera does not pull in" setting does not hold.** The generators ask doors, rails, fences and small hollow props to ignore the Camera channel. Found 2026-12-16: in `Pound_Facility` none of 6,714 static-mesh actors ignores it, neither that map's file nor `Pound_CatHolding`'s contains the setting, and `Pound_RoomKit` lost it when it was reloaded and saved. Probable cause, read from memory of the engine and not tested: a static-mesh component left on "use default collision" takes its collision back from the mesh whenever it re-registers or loads. Probable fix: switch that flag off (or set a collision profile) in the three generators' placement functions, then regenerate the maps. Sean has played both maps in this state.
 - **`Pound_RoomKit.umap` shows as modified in git and is deliberately left so** — neither committed nor discarded. Established from the editor log and the two files: Sean opened and played the map on the morning of 2026-12-16; it was unsaved by 07:56; the importer's save-everything step wrote it to disk at 08:31 at the start of the batch 4 import. Same actors as the committed file (340 static-mesh actors, the same lights and player starts); what differs is the camera setting above and some light bookkeeping, 3.4 KB in all. Suggested end: regenerate it from `pound_roomkit.py` when the camera setting is fixed, which replaces both versions.
 - **The editor Python tool saves every unsaved package before an import** (`pound_import.start_import`). An unsaved map of Sean's goes to disk with it.
-- **Renderer warnings in the complete shell:** "[VSM] One Pass Projection max lights overflow" and "Non-Nanite Marking Job Queue overflow". No shadow fault was seen in about 45 captures.
+- **Renderer warnings in the complete shell:** "[VSM] One Pass Projection max lights overflow" and "Non-Nanite Marking Job Queue overflow". No shadow fault was seen in about 45 captures. *(2026-12-20: the VSM overflow is still logged once per session by the Nanite build, Sean's playtest included. The job-queue overflow was not logged by any packaged run that day, with or without Nanite.)*
 - **Long frames:** none over 50 ms on the frame-rate tour; the longest in two minutes standing in the Garden was 45 ms. The hitches Sean felt every minute or two were the editor's undo history (`Docs/environment-pipeline.md` → *Traps*), fixed.
 - **Editor memory** with the facility open: about 4 GB working set, 11 GB committed.
+
+### Performance investigation (2026-12-20)
+
+Asked by Sean after the two-PC Steam test (`Docs/multiplayer-steam.md` → *The two-PC Steam test*). The rules: measured evidence, reversible tests only, no permanent change before his review, and nothing done that hides a warning or lowers quality. Evidence, scripts and screenshots are in `Saved/Pound/Perf/` (README.txt).
+
+**Method — a reproducible baseline.**
+- The uploaded Development build (Steam build 27558927, kept as `ArchivedBuilds\Windows_Steam_27558927_2026-12-19`), solo and offline.
+- Straight into `Pound_Facility`, 1920 × 1080 windowed, VSync off, CSV profiler with GPU stats.
+- The camera is pinned with `BugItGo` (a cheat; a solo game is standalone, so cheats work). V1 = PlayerStart_1 facing into the Pound (`552 2294 152 -10 0 0`) or away (yaw 180). V2 = the holding hall looking back at the kennels (`1200 2600 54 -12 180 0`). V3 = the basement pipe tunnel (`3260 2137 -390 -8 0 0`).
+- 2,400 frames per run; the first 6 s after the camera settles are skipped.
+- Scripts: `Saved/Pound/Perf/tools/run_perf2.sh` and `analyse_perf.py`.
+- Editor PIE tests used the same view. The editor holds PIE at 120 fps, so they are compared on shadow cost, not frame rate.
+
+**What is expensive, and why (PC1, Ryzen 7 9800X3D / RTX 5080):**
+- **Facing in: 43.6–46.0 fps.** Render thread 22.9 ms, of which 15.2 ms is waiting for shadow setup on the worker threads (`ShadowInitDynamic`, 12.7 ms). GPU 5.4 ms. 11,865 draw calls, **11,028 of them shadow-depth draws**; the base pass is 86. Facing away: 185 fps. All dynamic shadows off: 240.
+- **125 movable, shadow-casting rect lamps.** The engine renders a rect light's shadow like a point light's, a cube of six faces (`ShadowSetup.cpp`). Lamp radius 600–1,700 cm (median 950).
+- **6,526 static-mesh components from 91 meshes, none Nanite, none instanced, all casting shadows**, plus 212 non-Nanite loose props. A lamp's sphere takes in a median of 470 meshes, so the CPU builds about 11,000 shadow draws every frame.
+- **Lights are culled only by the view frustum, not by walls.** The spawn is at the building's west edge, so facing in, all 125 lamp spheres are in view on every floor (5 facing away). Geometry is already occlusion-culled well.
+- **The furnished section costs most:** the 23 lamps of Cat Holding and the Cat Wing (18 %) make half the shadow draws. Furnishing the rest will raise the cost.
+- **"[VSM] One Pass Projection max lights overflow":**
+  - Cause: more than 16 shadowed local lights reach some pixels (8 % of sampled surface points; up to 24), because the lamp spheres cross walls and floors.
+  - Effect: lights past 16 fall back to one unfiltered shadow sample with a large bias (`VirtualShadowMapMaskBitsCommon.ush`) — a quality loss, not the frame-rate cost.
+  - Reporting: logged once per session; on screen it reads "0 seconds ago" continuously at the spawn.
+- PC2 (i7-12700K / RTX 5070 Ti) is held up by the same render thread on a slower CPU: 28–32 fps facing in.
+
+**Measured options:**
+
+| Test | Result | Look |
+|---|---|---|
+| MegaLights (`r.MegaLights.EnableForProject 1`, packaged) | **204.7 fps** facing in (4.89 ms); 187.7 at full resolution (`DownsampleMode 0`) | Changes it: blotchy floor noise at half resolution, lost contact shadows (the cat, kennel-door bars). The tunnel is identical. UE 5.8 labels it "Experimental"; it needs hardware ray tracing. |
+| Nanite on the 86 opaque kit meshes (editor) | Shadow wait 11.05 → **0.94 ms**, shadow setup 10.48 → 1.22, shadow draws 10,819 → 4,111, GPU unchanged | Identical |
+| 102 of 125 lamps off — a stand-in for a room-based lamp manager (editor, PIE world only) | 11.05 → 3.34 ms; with Nanite 0.94 → 0.25 | Identical from that view |
+
+**Recommendations, in Sean's order of approval.** Step 1 was approved, built and accepted on 2026-12-20. Steps 2–5 were parked by Sean the same day ("We're deliberately parking further rendering optimization"); none is approved.
+1. Nanite on the opaque kit meshes, through the kit importer.
+2. The loose props (Geometry Collections), which are most of the remaining non-Nanite shadow draws.
+3. A room-based lamp manager: per client, cosmetic, conservative neighbours.
+4. A lamp-radius pass in the generator — the overflow's cause.
+5. MegaLights as a separate evaluation, later.
+
+**Not recommended:** raising `r.Shadow.Virtual.OnePassProjection.MaxLightsPerPixel` (hides the warning, costs VRAM, no speed); switching distant lamps off (changes the look); lower shadow quality.
+
+**Step 1 — Nanite on the kit (approved, built, played and accepted by Sean on 2026-12-20; committed as `2e2b239`).**
+- **The kit importer owns it.** `Tools/Pound/unreal/pound_import.py`, `NANITE` (constants and comment at the top) and `nanite(names)`; `finish_import` applies the same standard to every future import.
+  - The settings: every triangle kept; a fallback mesh with 100 % of the triangles generated on every platform (ray tracing, complex collision, DX11 and other non-Nanite hardware use it); one position step for the whole kit (2^-8 cm), so module seams quantize alike; 15-bit normals, so the Blender bevel shading does not band.
+  - Not Nanite: glass and anything not opaque; the loose props' source meshes (step 2); and `NANITE_EXCLUDE`.
+- **85 meshes, not 86.** `SM_Pound_Tree_A` is excluded by measurement. Under Nanite its sun shadow drew a jagged streak down the trunk, and its canopy shadow on the colonnade lost its scallops. Finer Nanite detail and finer sun shadow pages did not cure it; the same build with `r.Nanite 0` matched the old look. One instance, so no cost.
+- **Materials.** `M_Pound_Master`, `M_Pound_Lens` and `MI_Pound_Lamp` (a base material, despite its name) have `used_with_nanite` saved. A cooked build draws a Nanite mesh in the default material if its material lacks the flag. These three are the only material files committed.
+  - **14 instances were also re-saved during the build, and were restored from git before the commit.** The 14: Fabric, DarkGrey, FloorTile, Grout, FloorPaint, Water, Paving, Lawn, Bark, Leaf, Soil and the three lenses.
+  - The cause: UE 5.8 lets an instance override its parent's usage flags. When the editor draws an instance on a Nanite mesh before the parent has the flag, it sets the flag on the instance itself (`bOverride_UsageFlags`, `UMaterialInstance::CheckMaterialUsage`) and marks it dirty, and VibeUE's autosave then wrote them to disk.
+  - With the parents flagged, those overrides only repeated what the instances inherit.
+  - After the restore, `Pound_Facility` was reopened in the editor: no usage message was logged, and nothing was dirtied or re-saved.
+  - The packaged Nanite build was cooked with the overrides. They change no shader, because an instance whose flags equal its parent's is not a separate permutation (`HasOverridenBaseProperties`). None of that build's logs, Sean's playtest included, has a missing-usage warning.
+  - The rule is in `Docs/environment-pipeline.md` → *Traps*.
+- **Checks on all 85.** Triangles, fallback triangles, slots, materials, collision shapes and collision trace flag are unchanged. Nanite triangles equal the source.
+- **Bounds grew.** A Nanite mesh's bounds include its coarse cluster levels: millimetres for most meshes, up to +54 cm on the sash frame. The one gameplay reader, the adventure mode's arrival check (`IsNearMechanism`), so keeps a few centimetres more clear of the scale and gates. The map generators do not use mesh bounds.
+- **Packaged, measured on PC1** (same method; old build = `Windows_Steam_27558927_2026-12-19`, new = `ArchivedBuilds\Windows`):
+
+  | View | Old fps | Nanite fps | Old ms | Nanite ms | Draws old → new |
+  |---|---|---|---|---|---|
+  | V1 facing in | 44.3 | 144.3 | 22.6 | 6.9 | 11,865 → 4,675 |
+  | V1 facing away | 173.8 | 175.4 | 5.75 | 5.70 | 2,232 → 1,255 |
+  | V2 hall | 130.6 | 169.4 | 7.7 | 5.9 | 4,782 → 2,528 |
+  | V3 tunnel | 66.5 | 190.2 | 15.0 | 5.3 | 5,186 → 1,475 |
+  | V4 Garden | 69.7 | 166.4 | 14.4 | 6.0 | 4,735 → 1,166 |
+
+  - The render thread's wait for shadow setup is now 0.0–0.9 ms (was 1.4–14.8). The frame is now nearly limited by the GPU (4.5–5.6 ms).
+  - The remaining shadow draws are the non-Nanite loose props, the cat and the glass.
+- **Pictures.**
+  - Five views were compared pixel by pixel with the old build. Differences are at the level of two runs of the old build, except the cat's idle pose and a loose box the teleported cat knocks or not.
+  - Close-ups of kennel bars and the sash gate are identical.
+  - Screenshots: `Saved/Pound/Perf/shots/` (and the step report in `Saved/.Aura/plans/`).
+- **Size and memory.**
+  - Upload set 723.7 → 725.8 MB (+2.1 MB).
+  - CPU memory unchanged (about 1.7 GB).
+  - **GPU memory +0.8–1.0 GB at every view.** About 0.35 GB of that is Nanite's 512 MB default streaming pool, which the kit's ~2 MB of Nanite data does not need: `r.Nanite.Streaming.StreamingPoolSize 64` gave back 342 MB with the same frame rate (diagnostic only). The rest is Nanite's fixed buffers.
+- **Compatibility.**
+  - Nanite needs DirectX 12 with Shader Model 6 (the project's default) on a GPU that supports it. Elsewhere — DX11, older GPUs, `r.Nanite 0` — the 100 % fallback draws instead: the same picture without the speed-up.
+  - Consoles and the Steam Deck support Nanite.
+  - The VRAM increase matters most for Series S and 6–8 GB PCs.
+- **Sean's playtest (2026-12-20, the packaged Nanite build, solo):**
+  - About 103 fps round the Lockdown gate (about 45 before) and about 140 in the Garden.
+  - "The game feels substantially better," and overall visual quality "remains very good".
+  - He saw some Z-fighting, shadow flicker while moving and shadow banding on walls. Whether these are new with Nanite or were already there is not established (below).
+  - He accepted Step 1 on that play.
+- **Kept:** both packaged builds (`ArchivedBuilds\Windows_Steam_27558927_2026-12-19`, without Nanite; `ArchivedBuilds\Windows`, with Nanite) and the evidence in `Saved/Pound/Perf/`, with the illustrated report `Saved/.Aura/plans/pound-perf-step1-2026-12-20.html`. `PackageDevelopmentBuild.bat` writes into `ArchivedBuilds\Windows`, so rename the Nanite build before the next package.
+
+**Remaining rendering issues and known limitations.** These are recorded for a later investigation and have not been investigated: Sean parked rendering work on 2026-12-20.
+- **What Sean saw:** Z-fighting, shadow flicker in motion and shadow banding on walls, new or old not established. Both builds are kept, so the first test is the same spot in each.
+- **GPU memory +0.8–1.0 GB.**
+  - About 0.35 GB of it is Nanite's 512 MB default streaming pool.
+  - The measured candidate fix is a smaller `r.Nanite.Streaming.StreamingPoolSize` in config: 64 MB gave back 342 MB at the same frame rate. Not approved.
+  - It matters most on Series S and on 6–8 GB graphics cards.
+- **"[VSM] One Pass Projection max lights overflow".**
+  - Still logged by the Nanite build, once per session (Sean's playtest included). Cause and effect are above.
+  - The measured lead is step 4, a lamp-radius pass. Raising the per-pixel limit only hides the warning.
+- **The tree** (`SM_Pound_Tree_A`) stays non-Nanite. Why Nanite drew its sun shadow wrongly is not known.
+- **Still not Nanite:**
+  - the loose props (step 2), now most of the remaining shadow draws;
+  - the cat and the glass;
+  - the three opaque kit meshes not placed in `Pound_Facility` (`Bracket_Wall`, `Pipe_112`, `ScaleFigure`). They become Nanite when next imported (`finish_import`).
+- **The lamps** are still culled by the view frustum only (step 3). Furnishing more rooms will raise the shadow cost again.
+- **Bounds** grew, as above.
+- **Measured on PC1 only.** PC2 and the consoles are not measured. Sean is keeping the next two-PC test for when a meaningful set of improvements is ready.
+
+**An incident during the investigation.** The Nanite test, meant to stay in memory, was written to disk by VibeUE's autosave: 86 meshes, 35 material instances and this map. It was restored from git the same evening and verified (`Docs/tooling.md` → VibeUE). The 14 instance re-saves under *Materials* were a later side effect of the same setting.
 
 ## 13. The Lockdown — the trolley bay and the goods hatch (milestones 1 and 2, 2026-12-17)
 

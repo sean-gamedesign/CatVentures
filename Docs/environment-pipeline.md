@@ -89,7 +89,13 @@ finish_import(man="arch_manifest.json")       # materials by slot name, checks, 
 ```
 
 - The import is **scheduled from a slate post-tick callback and runs asynchronously**; importing synchronously from an MCP call crashes the editor.
-- Pipeline: `InterchangeGenericAssetsPipeline`, normals imported (not recomputed), high-precision tangents, Nanite off, collision by mesh name, no fallback collision, materials not imported.
+- Pipeline: `InterchangeGenericAssetsPipeline`, normals imported (not recomputed), high-precision tangents, Nanite off at import, collision by mesh name, no fallback collision, materials not imported.
+- **Nanite is the kit standard for opaque meshes (since 2026-12-20, accepted by Sean).** `finish_import` applies it after the import (`wants_nanite`, `kit_nanite_settings`, the `NANITE` block at the top of `pound_import.py`).
+  - The settings: every triangle kept, a 100 % fallback mesh, one position step for the whole kit (2^-8 cm) and 15-bit normals.
+  - Left out: meshes with a glass or non-opaque slot, loose-prop source meshes, and `NANITE_EXCLUDE` (the tree).
+  - `nanite(names)` applies the standard to existing meshes in place.
+  - The base materials of the opaque slots (`NANITE_MATERIALS`) carry `used_with_nanite`; `_master()`, `_specials()` and `lens_materials()` set it when they create a material.
+  - The why and the measurements: `Docs/pound-environment.md` §12, *Performance investigation*.
 - `finish_import` compares triangle count, slot names and collision count (boxes plus convex hulls) with the manifest and reports any difference.
 - **`materials()` re-saves every existing instance** each time it runs, even when nothing changed, and git then shows them all modified. **Use `materials(only=["MI_Pound_New", …])` to make just the new ones.**
 - **`start_import` saves every unsaved package first** — an unsaved map included, whoever left it unsaved (this is how `Pound_RoomKit` came to be written on 2026-12-16).
@@ -143,6 +149,11 @@ A prop a cat can move in multiplayer has to be a Geometry Collection: the prop s
 - **A generator that spawns and deletes thousands of actors fills the editor's undo history.** On 2026-12-16 it reached 2.6 GB and every garbage collection — one a minute, in play too — took 1.5 s: the hitches Sean felt. Reopening the level emptied it (20 ms). The cure in `pound_catholding.py` and `pound_facility.py`: the whole run inside one `unreal.ScopedEditorTransaction`, cancelled before the save. Cancelling drops the record, keeps the result and leaves earlier undo steps alone; a slate post-tick guard cancels it after a script error. The rebuild also became faster (15 s for the facility). `pound_roomkit.py` and `pound_kitreview.py` do not have it.
 - **In Blender, create a bmesh's bevel-weight layer before making any edges.**
 - **Exec'ing a generator shares your globals:** a variable of yours named like one of its own (`t`) is overwritten. Check state in a separate call.
+- **Flag a base material `used_with_nanite`, and save it, before any Nanite mesh draws it in the editor** (2026-12-20). In UE 5.8 an instance can override its parent's usage flags.
+  - If the editor draws an instance on a Nanite mesh whose parent lacks the flag, it sets the flag on the instance (`bOverride_UsageFlags`) and marks it dirty. VibeUE's autosave then writes it, and git shows the instance modified.
+  - The override is redundant once the parent is flagged, so restore such instances from git rather than commit them. This happened to 14 instances during Step 1.
+  - A new opaque base material therefore goes into `NANITE_MATERIALS`, and `nanite_usage()` runs before `nanite()` or the import.
+  - A cooked build still needs the flag on the base: without it, it draws the default material.
 
 ## Handing modelling to a cheaper model
 
