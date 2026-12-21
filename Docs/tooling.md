@@ -31,6 +31,16 @@ The Blueprint and asset layer is edited live through **VibeUE**, which since **v
 
 ## 5.8 editor-side traps (2026-09-12, each cost part of a session)
 
+- **Never duplicate the map that is open (2026-12-20, crashed the editor).** For the lockdown lighting study, `EditorAssetLibrary.duplicate_asset("/Game/Maps/Pound_Facility", ...)` was called with `Pound_Facility` open, then `LevelEditorSubsystem.load_level` on the copy.
+  - **What happened:** the editor stopped with a fatal error, "World Memory Leaks: 2 leaks objects and packages" (`EditorServer.cpp`, line 2544). The duplicate kept a second world in memory, and the level switch's leak check rejects that.
+  - **Damage:** none. It was the editor Sean had open, but nothing was unsaved, `Pound_Facility` was untouched, and the copy had been written to disk.
+  - **Recovery:** relaunch with `Plugins/VibeUE/BuildAndLaunchGame.ps1 -SkipBuild` (sandbox off; wait for `Saved/VibeUE/Signals/editor-<pid>-true.json`), then open the copy from disk. **That script also empties `Saved/Logs`**, so read or copy a crash log before relaunching.
+  - **Lesson:** switch to another map, or close the map, before duplicating it, and check for unsaved work first.
+- **A reversible visual study that has to change the editor world** (VibeUE saves before every Python call, so every edit is permanent):
+  - work in a scratch COPY of the map in a temporary folder (`/Game/Studies`), listed in `.git/info/exclude` so the editor's git integration cannot stage it;
+  - make every function that changes anything first check that the copy is the open map;
+  - afterwards reopen the real map, delete the folder (`EditorAssetLibrary.delete_directory`), remove the exclude line and check `git status`.
+  The 2026-12-20 study's script is kept in `Saved/Pound/LightStudy/light_study.py`.
 - **The 5.8 default transform gizmo is NEW; Sean uses the legacy one.** `Gizmos.Version` CVar: 0 = Legacy, 1 = Experimental, 2 = the 5.8 default. It is a **CVar, so it reverts on every editor restart** — including the restarts Claude does around rebuilds. If the gizmo "looks wrong", `Gizmos.Version 0` first. Persistence (Editor Preferences vs a `[SystemSettings]` line in `DefaultEngine.ini`) is not yet decided.
 - **Missing selection outlines = the per-pane `Selection` MASTER show flag, not `SelectionOutline`.** It gets saved off in `Saved/Config/WindowsEditor/EditorPerProjectUserSettings.ini` (`EditorShowFlagsString` → `Selection=0`), is not a checkbox in the Show menu, and vetoes `SelectionOutline=1`. Fix = viewport eye-icon dropdown → **Use Defaults**. A second layer was `SelectionHighlightIntensity=20` (default 0) on `/Script/UnrealEd.LevelEditorViewportSettings`, which paints selected actors solid yellow once outlines return — set it back with the **exact-case** property name (snake_case fails on that class). Likely cause: capture tooling (`CaptureViewport`/`CaptureEditorImage`) resets `ShowFlag.*` CVar overrides mid-session and the editor baked the state on exit.
 - **Outline/gizmo questions need Sean's eyes.** A backgrounded editor never repaints (window grabs come back byte-identical even with `Slate.bAllowThrottling 0` + realtime on) and `CaptureViewport` renders without editor primitives.

@@ -161,3 +161,21 @@ Valve's own deadlines for the Fest are in `Docs/multiplayer-steam.md` → *Steam
 "High visual quality remains important on every platform." Future rendering investigations may consider alternatives to Lumen, including custom ray-traced global illumination approaches. **No rendering change is approved, and no console work has been asked for.** *(2026-12-20: after the two-PC Steam test Sean asked for a performance investigation of `Pound_Facility`. Its Step 1, Nanite on 85 opaque kit meshes, is the one rendering change he has approved and accepted. On PC1, facing into the Pound went from 44 to 144 fps measured, and Sean saw about 103 at the Lockdown gate and 140 in the Garden. Further rendering optimization is parked; the remaining issues are recorded in `Docs/pound-environment.md` §12, *Performance investigation*. Measured on PC1 only, so nothing is yet known against the console targets.)* For scale: play in the complete shell measured 47–120 fps on Sean's PC on 2026-12-16 (`Docs/pound-environment.md` §12).
 
 **How production is run.** Codex is now Lead Producer, alongside its independent reviews, visual references and creative consultation. It keeps the production records (roadmap, decisions, playtests, backlog, session handoff) outside the repository and owns them; Claude Code keeps repository implementation and technical documentation. The repository owns implemented state and approved creative direction, and an entry in the external roadmap is not a build approval. The startup routine is in `AGENTS.md` and `CLAUDE.md` → *Working agreement*.
+
+## 12. Direction update — 2026-12-20 (the lockdown states; how an area clears)
+
+**From Sean's brief of 2026-12-20. This is design direction, not a build approval.**
+
+**The facility has three environmental states, and light, not HUD markers, tells players how far they have come through the interconnected facility.**
+- **Operational:** hard white fluorescent light, ordinary shelter operations, daylight still present.
+- **Lockdown:** fluorescents off and red emergency lighting on. Daylight remains and sirens sound. The blue conduit, the scale, the gate and the clearance lamps stay readable.
+- **Cleared:** the local emergency lighting goes out and the siren winds down. Fluorescents stay off; daylight and ambient light remain. Looking back, players can see the areas they have cleared.
+
+**An area clears its lockdown when all its puzzles are solved.** Cat Holding's provisional rule is that all participating cats have left the room through the escape route; in solo, that means the one cat. It keeps the scale, its unplanned solutions and the problem of getting the last cat through.
+
+**Status at the end of 2026-12-20:**
+- **The investigation.** Lighting studies from the play cameras, the completion design and the hatch latch were investigated and reviewed.
+- **Sean's choice.** He prefers the darker, dramatic 160 cd red treatment as the visual reference for Lockdown.
+- **Waiting for his approval.** The remaining decisions and the first implementation milestone (M1).
+- **The full record.** Findings, the open decisions and the proposed milestones are in `Docs/pound-environment.md` §13 → *The lockdown states*.
+- **Where the creative direction comes from.** The production folder: Art Direction Bible 04 (the three benchmarks) and Opening 03 (the lockdown beats of the opening).
