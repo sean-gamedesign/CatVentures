@@ -7,8 +7,8 @@
 #   import unreal; exec(open(r"C:\Projects\CatVentures\Tools\Pound\unreal\pound_lockstates.py").read())      # the same, on its own
 #
 # WHAT IT PLACES (Docs/pound-environment.md §13 -> "The lockdown states"; Sean's rulings of 2026-12-21)
-#   two areas (ACatLockdownArea) .... Cat Holding, which clears when every cat is outside it at once for a second and
-#                                    then latches its hatch fully open; and the cat corridor, which stays in Lockdown
+#   two areas (ACatLockdownArea) .... Cat Holding, which clears the moment the catch
+#                                    takes its goods hatch; and the cat corridor, which stays in Lockdown
 #                                    (an area without a puzzle yet). Each owns what stands inside its room boxes: the
 #                                    house lamps (off out of Operational; the warm pool, tagged LockdownAmbient by
 #                                    pound_catholding.py, off in Lockdown and on once Cleared), the ceiling fittings' lamp faces, the exposure
@@ -78,16 +78,12 @@ AISLE = ((1575.0, 2025.0, FLOOR), (1800.0, 3150.0, 685.0))
 ROOMS = ((1800.0, 2025.0, FLOOR), (2250.0, 3150.0, 460.0))
 CORRIDOR = ((450.0, 3150.0, FLOOR), (3375.0, 3375.0, 460.0))     # the cat corridor: room CatCorridor of the plan
 
-# The hatch: the hall's south door and the space under its gate's leaf, to the far side of the leaf. A cat counts
-# as out of Cat Holding only once its whole capsule is past it, so a cat holding the gate up is still inside.
+# The hatch's gate: Cat Holding clears when the catch takes it.
 gate = None
 for a in EAS.get_all_level_actors():
     if unreal.Name("Zone_Lockdown") in a.tags and a.get_class().get_name() == "CatSashGate" and a.get_editor_property("plate"):
         gate = a
 assert gate, "no scale gate in Zone_Lockdown: build the Lockdown first"
-leaf_o, leaf_e, _r = unreal.SystemLibrary.get_component_bounds(gate.get_editor_property("leaf"))
-DOORWAY = ((leaf_o.x - leaf_e.x, 3140.0, FLOOR), (leaf_o.x + leaf_e.x, leaf_o.y + leaf_e.y, 200.0))
-assert DOORWAY[1][1] > 3150.0, "the leaf is not on the corridor side of the wall: %s" % (DOORWAY,)
 
 # ---------------------------------------------------------------- the lights
 RED = unreal.LinearColor(1.0, 0.02, 0.012, 1.0)
@@ -176,21 +172,20 @@ def standby(area, name, x, y, z, cd, reach):
     return a
 
 
-def area(name, boxes, clears, latch):
+def area(name, boxes, exit_gate):
     cx = sum((b[0][0] + b[1][0]) / 2.0 for b in boxes) / len(boxes)
     cy = sum((b[0][1] + b[1][1]) / 2.0 for b in boxes) / len(boxes)
     a = EAS.spawn_actor_from_class(AREA_CLS, unreal.Vector(cx, cy, 50.0), unreal.Rotator())
     a.set_editor_property("area_name", unreal.Name(name))
     a.set_editor_property("rooms", [_box(b) for b in boxes])
     a.set_editor_property("start_state", unreal.CatLockdownState.LOCKDOWN)
-    a.set_editor_property("clears_when_every_cat_is_out", clears)
     a.set_editor_property("lamp_on_material", LAMP_ON)
     a.set_editor_property("lamp_off_material", LAMP_OFF)
     a.set_editor_property("lockdown_exposure", 0.9)      # Sean's preferred reference: the committed exposure
     a.set_editor_property("cleared_exposure", 0.45)
     a.set_editor_property("exposure_blend_seconds", 3.0)
-    if latch:
-        a.set_editor_property("latch_gate", latch)
+    if exit_gate:
+        a.set_editor_property("exit_gate", exit_gate)
     _common(a, "LockStates_Area_" + name)
     return a
 
@@ -203,8 +198,8 @@ for a in EAS.get_all_level_actors():
         gone += 1
 print("DELETED: %d %s actor(s)" % (gone, ZONE_TAG))
 
-holding = area("CatHolding", [HALL, AISLE, ROOMS, DOORWAY], True, gate)
-corridor = area("CatCorridor", [CORRIDOR], False, None)
+holding = area("CatHolding", [HALL, AISLE, ROOMS], gate)
+corridor = area("CatCorridor", [CORRIDOR], None)
 n_em = n_sb = 0
 for name in ("CatHolding", "CatCorridor"):
     for e in EMERGENCY[name]:
@@ -221,7 +216,7 @@ saved = "the host saves"
 if not HOST:
     UNDO.cancel()
     saved = LES.save_current_level()
-REPORT = "BUILT %s in %s: areas CatHolding (clears when every cat is out, latches '%s'; doorway to y %.1f) and CatCorridor (stays in Lockdown), %d emergency fittings, %d standby light(s); %d lamp(s) tagged LockdownAmbient%s | saved %s" % (
-    ZONE_TAG, MAP_NAME, gate.get_actor_label(), DOORWAY[1][1], n_em, n_sb, len(ambient),
+REPORT = "BUILT %s in %s: areas CatHolding (clears when '%s' is caught) and CatCorridor (stays in Lockdown), %d emergency fittings, %d standby light(s); %d lamp(s) tagged LockdownAmbient%s | saved %s" % (
+    ZONE_TAG, MAP_NAME, gate.get_actor_label(), n_em, n_sb, len(ambient),
     "" if ambient else " - REBUILD CatHolding: the warm pool has no LockdownAmbient tag and will go out", saved)
 print(REPORT)

@@ -5,6 +5,7 @@
 #include "CatPropSyncComponent.h"
 #include "CatVenturesLog.h"
 #include "Components/AudioComponent.h"
+#include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
@@ -337,7 +338,7 @@ ACatSashGate::ACatSashGate()
 	PrimaryActorTick.bCanEverTick = true;
 	bReplicates     = true;
 	bAlwaysRelevant = true;
-	NetPriority     = 3.0f;   // a joiner gets the leaf's height (and its latch) among the first actors (States M1)
+	NetPriority     = 3.0f;   // a joiner gets the leaf's height and the catch among the first actors
 	SetNetUpdateFrequency(30.0f);
 
 	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
@@ -387,22 +388,24 @@ void ACatSashGate::Latch()
 	if (!HasAuthority() || IsLatched()) return;
 	LatchTime = (float)GateServerNow(this);
 	ForceNetUpdate();
-	UE_LOG(LogCatVentures, Log, TEXT("[Gate] SRV '%s' latched: the ram drives the leaf to %.0f cm and it stays there (it was at %.0f)"),
+	UE_LOG(LogCatVentures, Log, TEXT("[Gate] SRV '%s' CAUGHT: the ram drives the leaf to %.0f cm and it stays there (it was at %.0f)"),
 		*GetName(), MaxLift, Height);
 }
 
 void ACatSashGate::Unlatch()
 {
 	if (!HasAuthority() || !IsLatched()) return;
-	LatchTime = -1.0f;
+	LatchTime   = -1.0f;
+	HeldFor     = 0.0f;
+	bCatchReady = false;
 	ForceNetUpdate();
-	UE_LOG(LogCatVentures, Log, TEXT("[Gate] SRV '%s' unlatched: the leaf follows the scale again"), *GetName());
+	UE_LOG(LogCatVentures, Log, TEXT("[Gate] SRV '%s' released: the leaf follows the scale again"), *GetName());
 }
 
 void ACatSashGate::OnRep_LatchTime()
 {
 	if (!IsLatched()) return;
-	// A latch older than a couple of seconds is news to this machine (it joined after the area cleared):
+	// A catch older than a couple of seconds is news to this machine (it joined afterwards):
 	// show the leaf where it is, without the rise, the spring or the sounds.
 	const double Age = GateServerNow(this) - LatchTime;
 	if (Age > 2.0)
@@ -411,10 +414,10 @@ void ACatSashGate::OnRep_LatchTime()
 		RunDir       = 0;
 		StillTime    = 0.0f;
 		BounceAmp    = 0.0f;
-		bWasPassable = GetGateState() == ECatGateState::Passable;
+		bWasCaught   = true;
 		if (MoveLoop) MoveLoop->Stop();
 		ApplyLeaf();
-		UE_LOG(LogCatVentures, Log, TEXT("[Gate] CLI '%s' was latched %.0f s ago: shown at %.0f cm at once"), *GetName(), Age, ShownHeight);
+		UE_LOG(LogCatVentures, Log, TEXT("[Gate] CLI '%s' was caught %.0f s ago: shown at %.0f cm at once"), *GetName(), Age, ShownHeight);
 	}
 }
 
@@ -433,10 +436,44 @@ float ACatSashGate::GetClearance() const
 
 ECatGateState ACatSashGate::GetGateState() const
 {
-	// From where the leaf rests, not from the spring on top of it: the spring only ever adds height,
-	// so green still always means a cat fits, and a lamp never flickers while the leaf settles.
-	if (ShownHeight < 0.5f) return ECatGateState::Shut;
-	return ShownHeight >= PassableClearance ? ECatGateState::Passable : ECatGateState::Partial;
+	// Green is the catch, not a height: the staff's "it is held open, carry on". From where the leaf rests, not from
+	// the spring on top of it, so a lamp never flickers while the leaf settles.
+	if (IsLatched()) return ECatGateState::Caught;
+	return ShownHeight < 0.5f ? ECatGateState::Shut : ECatGateState::Partial;
+}
+
+float ACatSashGate::LiftForLoad(float InLoad) const
+{
+	const float Share = FMath::Clamp(InLoad / FMath::Max(CatchLoad, 0.1f), 0.0f, 1.0f);
+	return CatchHeight * FMath::Pow(Share, LiftCurve);
+}
+
+void ACatSashGate::ServerWatchCatch(float InLoad, float DeltaTime)
+{
+	const bool bEnough = InLoad >= CatchLoad - 0.001f;
+	if (!bEnough) bCatchReady = true;
+
+	// AT the catch, not only above it: a leaf coming down from fully open (a debug release), or resting on a cat,
+	// is not being held up by the scale.
+	const bool bAtCatch = FMath::IsNearlyEqual(Height, CatchHeight, 0.2f);
+	if (!bEnough || !bAtCatch || !bCatchReady)
+	{
+		if (HeldFor > 0.0f)
+		{
+			UE_LOG(LogCatVentures, Log, TEXT("[Gate] SRV '%s' not caught: enough weight for only %.2f s"), *GetName(), HeldFor);
+		}
+		HeldFor = 0.0f;
+		return;
+	}
+	// A stall is not holding: when a player drops out the host can hitch for a third of a second, and that one long
+	// frame must not make up the time.
+	HeldFor += FMath::Min(DeltaTime, 0.1f);
+	if (HeldFor >= CatchHoldSeconds)
+	{
+		UE_LOG(LogCatVentures, Log, TEXT("[Gate] SRV '%s' held %.2f cats at the catch for %.2f s"), *GetName(), InLoad, HeldFor);
+		HeldFor = 0.0f;
+		Latch();
+	}
 }
 
 void ACatSashGate::ApplyLeaf()
@@ -494,12 +531,12 @@ void ACatSashGate::TrackMotion(float PreviousShown, float DeltaTime)
 		}
 	}
 
-	const bool bPassable = GetGateState() == ECatGateState::Passable;
-	if (bPassable && !bWasPassable)
+	const bool bCaught = IsLatched();
+	if (bCaught && !bWasCaught)
 	{
 		PlayIfSet(this, PassableSound, Where);
 	}
-	bWasPassable = bPassable;
+	bWasCaught = bCaught;
 }
 
 void ACatSashGate::OnConstruction(const FTransform& Transform)
@@ -528,7 +565,7 @@ void ACatSashGate::BeginPlay()
 	}
 
 	ShownHeight  = Height;   // a late joiner starts where the leaf is
-	bWasPassable = GetGateState() == ECatGateState::Passable;
+	bWasCaught   = IsLatched();
 	if (!Rod->GetStaticMesh()) Rod->SetVisibility(false);
 	ApplyLeaf();
 
@@ -536,8 +573,9 @@ void ACatSashGate::BeginPlay()
 	{
 		if (Plate)
 		{
-			UE_LOG(LogCatVentures, Log, TEXT("[Gate] SRV '%s' lifted by '%s' — %.0f cm per cat, travel %.0f cm, leaf box %.0f x %.0f"),
-				*GetName(), *Plate->GetName(), LiftPerUnit, MaxLift, LeafBoxExtent.X * 2.0f, LeafBoxExtent.Y * 2.0f);
+			AddTickPrerequisiteActor(Plate);   // this frame's load, not the last one's
+			UE_LOG(LogCatVentures, Log, TEXT("[Gate] SRV '%s' lifted by '%s' — one cat %.1f cm, caught at %.0f cm by %.2f cats, travel %.0f cm, leaf box %.0f x %.0f"),
+				*GetName(), *Plate->GetName(), LiftForLoad(1.0f), CatchHeight, CatchLoad, MaxLift, LeafBoxExtent.X * 2.0f, LeafBoxExtent.Y * 2.0f);
 		}
 		else
 		{
@@ -586,14 +624,14 @@ void ACatSashGate::Tick(float DeltaTime)
 
 	if (HasAuthority())
 	{
-		const float Target = IsLatched() ? MaxLift
-			: (Plate ? FMath::Clamp(Plate->GetLoad() * LiftPerUnit, 0.0f, MaxLift) : 0.0f);
+		const float OnScale = Plate ? Plate->GetLoad() : 0.0f;
+		const float Target  = IsLatched() ? MaxLift : FMath::Min(LiftForLoad(OnScale), MaxLift);
 		float NewHeight = Height;
 		FString RestingOn;
 
 		if (Target > Height)
 		{
-			NewHeight = FMath::Min(Target, Height + RaiseSpeed * DeltaTime);
+			NewHeight = FMath::Min(Target, Height + (IsLatched() ? DriveSpeed : RaiseSpeed) * DeltaTime);
 		}
 		else if (Target < Height)
 		{
@@ -601,6 +639,7 @@ void ACatSashGate::Tick(float DeltaTime)
 			NewHeight = ClampToWhatIsUnder(Height, NewHeight, RestingOn);
 		}
 		Height = NewHeight;
+		if (Plate && !IsLatched()) ServerWatchCatch(OnScale, DeltaTime);
 
 		// Log the moments that matter: it came to rest on something, or it settled somewhere new.
 		if (RestingOn != LastRestingOn)
@@ -616,12 +655,19 @@ void ACatSashGate::Tick(float DeltaTime)
 		{
 			LastLoggedHeight = Height;
 			UE_LOG(LogCatVentures, Log, TEXT("[Gate] SRV '%s' at %.0f cm%s"), *GetName(), Height,
-				Height >= PassableClearance ? TEXT(" — a cat can pass") : TEXT(""));
+				IsFullyOpen() ? TEXT(" — fully open") : TEXT(""));
 		}
 	}
 
 	// The leaf (collision included) moves on every machine. The server shows what it decided; a
 	// client eases to the replicated height a little faster than the leaf can move, so it catches up.
+	// Further off than it could have moved between two updates means this machine has only just heard (it joined
+	// while the leaf was up): it is put there at once, or the joiner would watch it rise from the floor.
+	if (!HasAuthority() && FMath::Abs(Height - ShownHeight) > 20.0f)
+	{
+		ShownHeight = Height;
+		ApplyLeaf();
+	}
 	const float PreviousShown = ShownHeight;
 	if (!FMath::IsNearlyEqual(ShownHeight, Height, 0.001f))
 	{
@@ -631,6 +677,112 @@ void ACatSashGate::Tick(float DeltaTime)
 	}
 	TrackMotion(PreviousShown, DeltaTime);
 	ApplyLeaf();
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// ACatGateCounterweight
+// ══════════════════════════════════════════════════════════════════════════
+
+ACatGateCounterweight::ACatGateCounterweight()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	// A level actor that works everything out locally: it never replicates.
+
+	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	SetRootComponent(Root);
+
+	Guard = CreateDefaultSubobject<UBoxComponent>(TEXT("Guard"));
+	Guard->SetupAttachment(Root);
+	Guard->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
+	Guard->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+	Guard->SetCanEverAffectNavigation(false);
+
+	auto Pivot = [this](const TCHAR* Name)
+	{
+		USceneComponent* Part = CreateDefaultSubobject<USceneComponent>(Name);
+		Part->SetupAttachment(Root);
+		Part->SetMobility(EComponentMobility::Movable);
+		return Part;
+	};
+	Weight     = Pivot(TEXT("Weight"));
+	Stop       = Pivot(TEXT("Stop"));
+	HeadSheave = Pivot(TEXT("HeadSheave"));
+	GateSheave = Pivot(TEXT("GateSheave"));
+
+	auto MakeRope = [this](const TCHAR* Name)
+	{
+		UStaticMeshComponent* Rope = CreateDefaultSubobject<UStaticMeshComponent>(Name);
+		Rope->SetupAttachment(Root);
+		Rope->SetMobility(EComponentMobility::Movable);
+		Rope->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Rope->SetCanEverAffectNavigation(false);
+		return Rope;
+	};
+	RopeWeight   = MakeRope(TEXT("RopeWeight"));
+	RopeGateDown = MakeRope(TEXT("RopeGateDown"));
+	RopeGateUp   = MakeRope(TEXT("RopeGateUp"));
+}
+
+void ACatGateCounterweight::BeginPlay()
+{
+	Super::BeginPlay();
+
+	GateSheaveHome = GateSheave->GetRelativeLocation().Z;
+	if (!Gate)
+	{
+		UE_LOG(LogCatVentures, Warning, TEXT("[Counterweight] '%s' has no gate: it hangs still"), *GetName());
+		SetActorTickEnabled(false);
+		return;
+	}
+	AddTickPrerequisiteActor(Gate);   // the gate has moved its leaf by the time this looks at it
+	Apply();
+}
+
+void ACatGateCounterweight::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	Apply();
+}
+
+void ACatGateCounterweight::Apply()
+{
+	const float Up    = Gate->GetClearance();      // with the leaf's spring, so the weight shivers with it
+	const float Rests = Gate->GetShownHeight();
+	const float Past  = Rests - Gate->CatchHeight;
+
+	// Below the catch the stop is in the way. Above it (caught, or on the way back down after a debug reset) it has
+	// swung aside. All of it follows from the height alone, so there is no state to get out of step.
+	const bool bStopHolds = Past <= 0.05f;
+	StopOpen = bStopHolds ? 0.0f : FMath::Clamp(Past / FMath::Max(StopReach, 0.1f), 0.0f, 1.0f);
+	WeightZ  = StopTop + PulleyRatio * (Gate->CatchHeight - Up);
+	WeightZ  = FMath::Max(WeightZ, bStopHolds ? StopTop : PadTop);
+
+	FVector At = Weight->GetRelativeLocation();
+	At.Z = WeightZ;
+	Weight->SetRelativeLocation(At);
+	Stop->SetRelativeRotation(FRotator(0.0f, 0.0f, StopSwing * StopOpen));   // a positive roll takes +Y down
+
+	At = GateSheave->GetRelativeLocation();
+	At.Z = GateSheaveHome + Up;
+	GateSheave->SetRelativeLocation(At);
+
+	const float Paid = FMath::RadiansToDegrees(PulleyRatio * Up);
+	HeadSheave->SetRelativeRotation(FRotator(Paid / FMath::Max(HeadSheaveRadius, 1.0f), 0.0f, 0.0f));
+	GateSheave->SetRelativeRotation(FRotator(0.5f * Paid / FMath::Max(GateSheaveRadius, 1.0f), 0.0f, 0.0f));
+
+	Stretch(RopeWeight,   WeightZ + RopeEye, RopeTop);
+	Stretch(RopeGateDown, GateSheaveHome + Up, RopeTop);
+	Stretch(RopeGateUp,   GateSheaveHome + Up, RopeTop);
+}
+
+void ACatGateCounterweight::Stretch(UStaticMeshComponent* Rope, float FromZ, float ToZ) const
+{
+	FVector At = Rope->GetRelativeLocation();
+	At.Z = 0.5f * (FromZ + ToZ);
+	Rope->SetRelativeLocation(At);
+	FVector Scale = Rope->GetRelativeScale3D();
+	Scale.Z = FMath::Max(ToZ - FromZ, 1.0f) / 100.0f;
+	Rope->SetRelativeScale3D(Scale);
 }
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -699,7 +851,7 @@ void ACatGateIndicator::Tick(float DeltaTime)
 	}
 	else if (Now != State)
 	{
-		if (Now == ECatGateState::Passable) FlashAge = 0.0f;
+		if (Now == ECatGateState::Caught) FlashAge = 0.0f;
 		State = Now;
 		PlayIfSet(this, RelaySound, GetActorLocation(), 0.7f);
 		UE_LOG(LogCatVentures, Log, TEXT("[Indicator] %s '%s' %s"), GateRoleTag(this), *GetName(),

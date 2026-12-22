@@ -41,13 +41,6 @@ namespace
 		return TEXT("?");
 	}
 
-	FString CatLabel(const ACatBase* Cat)
-	{
-		if (!Cat) return TEXT("<none>");
-		const APlayerState* PS = Cat->GetPlayerState();
-		return PS ? FString::Printf(TEXT("%s (%s)"), *PS->GetPlayerName(), *Cat->GetName()) : Cat->GetName();
-	}
-
 	// A change older than this when a machine first hears of it is shown at once (a late joiner), not played.
 	constexpr float LateChangeSeconds = 2.0f;
 }
@@ -190,7 +183,7 @@ bool ACatLockdownArea::IsCatInside(const ACatBase* Cat) const
 	const float R  = Cap ? Cap->GetScaledCapsuleRadius() : 25.0f;
 	const float HH = Cap ? Cap->GetScaledCapsuleHalfHeight() : 25.0f;
 	const FVector L = Cat->GetActorLocation();
-	// One centimetre less than the capsule, so a cat pressed against the far side of a shut leaf is out.
+	// One centimetre less than the capsule, so a cat pressed against the far side of a wall is out.
 	const FBox Body = FBox(L - FVector(R, R, HH), L + FVector(R, R, HH)).ExpandBy(-1.0f);
 	const TArray<FBox>& Use = bCollected ? Boxes : Rooms;
 	for (const FBox& B : Use)
@@ -361,26 +354,6 @@ void ACatLockdownArea::ApplyState(bool bInstant, float Age)
 	AppliedState = State;
 }
 
-void ACatLockdownArea::FindLatchGate()
-{
-	if (LatchGate || !bClearsWhenEveryCatIsOut) return;
-	for (TActorIterator<ACatSashGate> It(GetWorld()); It; ++It)
-	{
-		if (!It->Plate) continue;
-		const FBox B = It->GetComponentsBoundingBox(/*bNonColliding=*/true);
-		for (const FBox& R : Boxes)
-		{
-			if (R.Intersect(B.ExpandBy(5.0f)))
-			{
-				LatchGate = *It;
-				UE_LOG(LogCatVentures, Log, TEXT("[Lockdown] SRV '%s' latches '%s' (found by place)"), *AreaName.ToString(), *It->GetName());
-				return;
-			}
-		}
-	}
-	UE_LOG(LogCatVentures, Warning, TEXT("[Lockdown] SRV '%s' clears when every cat is out but has no gate to latch"), *AreaName.ToString());
-}
-
 void ACatLockdownArea::BeginPlay()
 {
 	Super::BeginPlay();
@@ -388,15 +361,11 @@ void ACatLockdownArea::BeginPlay()
 
 	if (HasAuthority())
 	{
-		FindLatchGate();
 		State     = StartState;
 		StateTime = (float)ServerNow();
-		bArmed    = false;
-		OutFor    = -1.0f;
 		ApplyState(/*bInstant=*/true, 0.0f);
 		UE_LOG(LogCatVentures, Log, TEXT("[Lockdown] SRV '%s' starts in %s%s"), *AreaName.ToString(), StateName(State),
-			bClearsWhenEveryCatIsOut ? *FString::Printf(TEXT(" — clears when every cat is out for %.1f s%s"), ClearAfterSeconds,
-				LatchGate ? *FString::Printf(TEXT(", latching '%s'"), *LatchGate->GetName()) : TEXT("")) : TEXT(""));
+			ExitGate ? *FString::Printf(TEXT(" — clears when '%s' is caught"), *ExitGate->GetName()) : TEXT(""));
 	}
 	else
 	{
@@ -419,88 +388,24 @@ void ACatLockdownArea::SetLockdownState(ECatLockdownState NewState, const FStrin
 	const ECatLockdownState Was = State;
 	State     = NewState;
 	StateTime = (float)ServerNow();
-	OutFor    = -1.0f;
-	if (NewState == ECatLockdownState::Lockdown)
-	{
-		bArmed = false;   // it arms again once a cat is inside
-	}
 	UE_LOG(LogCatVentures, Log, TEXT("[Lockdown] SRV '%s' %s -> %s: %s"), *AreaName.ToString(), StateName(Was), StateName(NewState), *Why);
 
-	if (LatchGate)
+	if (ExitGate)
 	{
-		if (NewState == ECatLockdownState::Cleared) LatchGate->Latch();
-		else                                        LatchGate->Unlatch();
+		if (NewState == ECatLockdownState::Cleared) ExitGate->Latch();
+		else                                        ExitGate->Unlatch();
 	}
 	ForceNetUpdate();
 	ApplyState(/*bInstant=*/false, 0.0f);   // the host sees the change too; OnRep runs only on clients
-}
-
-void ACatLockdownArea::ServerWatchCats(float DeltaTime)
-{
-	CheckClock += DeltaTime;
-	if (CheckClock < CheckInterval) return;
-	const float Step = CheckClock;
-	CheckClock = 0.0f;
-
-	const AGameStateBase* GS = GetWorld()->GetGameState();
-	if (!GS) return;
-
-	// Who counts: every player whose cat is in the world. A player who has left has no pawn any more (and no
-	// player state in this list); a player whose cat has not spawned yet is not counted.
-	int32 Counted = 0, Inside = 0;
-	for (APlayerState* PS : GS->PlayerArray)
-	{
-		ACatBase* Cat = PS ? Cast<ACatBase>(PS->GetPawn()) : nullptr;
-		if (!IsValid(Cat) || Cat->IsPendingKillPending()) continue;
-		++Counted;
-		const bool bIn = IsCatInside(Cat);
-		Inside += bIn ? 1 : 0;
-		bool& Was = WasInside.FindOrAdd(Cat, !bIn);
-		if (Was != bIn)
-		{
-			Was = bIn;
-			UE_LOG(LogCatVentures, Log, TEXT("[Lockdown] SRV '%s': %s is %s"), *AreaName.ToString(), *CatLabel(Cat), bIn ? TEXT("IN") : TEXT("OUT"));
-		}
-	}
-	for (auto It = WasInside.CreateIterator(); It; ++It)
-	{
-		if (!It.Key().IsValid()) It.RemoveCurrent();
-	}
-	if (Counted != LastCounted)
-	{
-		UE_LOG(LogCatVentures, Log, TEXT("[Lockdown] SRV '%s': counting %d cat(s), %d inside"), *AreaName.ToString(), Counted, Inside);
-		LastCounted = Counted;
-	}
-
-	if (State != ECatLockdownState::Lockdown) return;
-	if (Inside > 0 && !bArmed)
-	{
-		bArmed = true;
-		UE_LOG(LogCatVentures, Log, TEXT("[Lockdown] SRV '%s' armed: a cat is inside"), *AreaName.ToString());
-	}
-	if (bArmed && Counted > 0 && Inside == 0)
-	{
-		// The clock starts at the first look that finds everyone out (OutFor below zero = they were not), so the
-		// wait is never short of ClearAfterSeconds.
-		OutFor = OutFor < 0.0f ? 0.0f : OutFor + Step;
-		if (OutFor >= ClearAfterSeconds)
-		{
-			SetLockdownState(ECatLockdownState::Cleared, FString::Printf(TEXT("all %d cat(s) outside for %.1f s"), Counted, OutFor));
-		}
-	}
-	else
-	{
-		OutFor = -1.0f;
-	}
 }
 
 void ACatLockdownArea::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
-	if (HasAuthority() && bClearsWhenEveryCatIsOut)
+	if (HasAuthority() && State == ECatLockdownState::Lockdown && ExitGate && ExitGate->IsLatched())
 	{
-		ServerWatchCats(DeltaTime);
+		SetLockdownState(ECatLockdownState::Cleared, FString::Printf(TEXT("the catch has '%s'"), *ExitGate->GetName()));
 	}
 
 	if (bExposureMoving)
@@ -531,11 +436,10 @@ FString ACatLockdownArea::Describe() const
 			Inside += IsCatInside(Cat) ? 1 : 0;
 		}
 	}
-	return FString::Printf(TEXT("%s '%s' %s for %.1f s | cats %d, %d inside%s | lamps on %d of %d, emergency lit %d of %d, standby lit %d of %d | exposure %.2f | gate %s"),
+	return FString::Printf(TEXT("%s '%s' %s for %.1f s | cats %d, %d inside | lamps on %d of %d, emergency lit %d of %d, standby lit %d of %d | exposure %.2f | gate %s"),
 		AreaRole(this), *AreaName.ToString(), StateName(State), (float)(ServerNow() - StateTime), Counted, Inside,
-		HasAuthority() && bClearsWhenEveryCatIsOut ? (bArmed ? TEXT(", armed") : TEXT(", not armed")) : TEXT(""),
 		OnLamps, WorkLights.Num(), LitEmergency, Emergency.Num(), LitStandby, Standby.Num(), ShownExposure,
-		LatchGate ? *FString::Printf(TEXT("%s %.0f cm%s"), *LatchGate->GetName(), LatchGate->GetHeight(), LatchGate->IsLatched() ? TEXT(" LATCHED") : TEXT("")) : TEXT("-"));
+		ExitGate ? *FString::Printf(TEXT("%s %.0f cm%s"), *ExitGate->GetName(), ExitGate->GetHeight(), ExitGate->IsLatched() ? TEXT(" CAUGHT") : TEXT("")) : TEXT("-"));
 }
 
 void ACatLockdownArea::DrawRooms(float Seconds) const
@@ -598,7 +502,7 @@ namespace CatLockdownDebug
 		UWorld* W = HostWorld(World);
 		if (!W) { Say(TEXT("only the host can change an area")); return; }
 		TArray<ACatLockdownArea*> Areas = ACatLockdownArea::FindAreas(W, Area);
-		if (Area.IsNone()) Areas.RemoveAll([](const ACatLockdownArea* A) { return !A->bClearsWhenEveryCatIsOut; });
+		if (Area.IsNone()) Areas.RemoveAll([](const ACatLockdownArea* A) { return !A->ExitGate; });
 		if (!Areas.Num()) { Say(FString::Printf(TEXT("no area '%s'"), *Area.ToString())); return; }
 		for (ACatLockdownArea* A : Areas)
 		{
@@ -629,13 +533,13 @@ namespace CatLockdownDebug
 }
 
 static FAutoConsoleCommandWithWorldAndArgs GCatLockdownStatus(TEXT("cat.Lockdown.Status"),
-	TEXT("Every lockdown area: its state, the cats in it, its lights, the gate it latches. [Area]"),
+	TEXT("Every lockdown area: its state, the cats in it, its lights, its exit gate. [Area]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&CatLockdownDebug::Status));
 static FAutoConsoleCommandWithWorldAndArgs GCatLockdownClear(TEXT("cat.Lockdown.Clear"),
-	TEXT("Host: clear an area now (default: every area with a completion rule) and latch its gate. [Area]"),
+	TEXT("Host: clear an area now (default: every area with an exit gate) and catch its gate. [Area]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&CatLockdownDebug::Clear));
 static FAutoConsoleCommandWithWorldAndArgs GCatLockdownReset(TEXT("cat.Lockdown.Reset"),
-	TEXT("Host: put an area back into Lockdown and release its gate (default: every area with a completion rule). It clears again once a cat has been in and every cat is out. [Area]"),
+	TEXT("Host: put an area back into Lockdown and release its gate (default: every area with an exit gate). The catch takes the gate again only once the scale has been seen with too little weight. [Area]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&CatLockdownDebug::Reset));
 static FAutoConsoleCommandWithWorldAndArgs GCatLockdownSet(TEXT("cat.Lockdown.Set"),
 	TEXT("Host: <Area> <Operational|Lockdown|Cleared>. Operational is the lighting as committed (M1)."),

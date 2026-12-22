@@ -1,9 +1,11 @@
-# pound_lockdown_check.py: a scripted play check of the first Lockdown milestone.  (2026-12-17)
+# pound_lockdown_check.py: a scripted play check of the Lockdown.  (2026-12-17; the catch, 2026-12-21)
 #
 # One focused check, sized to this change (Docs/scripted-testing.md: no framework). It plays Pound_Facility with one
 # cat, or with a listen server and a client, drives the cats through the encounter with real input, and writes down
 # what the scale, the gate and the carried boxes did - on the server, and in a 2-player run on the client too, so the
 # two can be compared: the load on the scale, the gate's height, the deck, the boxes' places, a cat passing under.
+# Since the catch (2026-12-21) every step that matters has a pass or a fail; the early exits it used to test are gone.
+# The catch's timing and the late joins are pound_lockstates_check.py's. views=True adds stills from the play camera.
 #
 #   import unreal; exec(open(r"C:\Projects\CatVentures\Tools\Pound\unreal\pound_lockdown_check.py").read())
 #   check(players=1)            # starts a play session and returns at once; players=2 = listen server + client
@@ -44,7 +46,7 @@ BOX_2 = "South_rack_0_box"                        # another big box, on the bott
 DECK_IN = (55.0, 69.0)                            # "over the deck": within this of its centre in x and y (the deck is 126 x 154 as it lies)
 
 
-def _steps(players):
+def _steps(players, views=False):
     """Each step: name, seconds, {who: action}, what to expect, and optionally until=<prop label>: the step ends
     early once that prop is over the deck. An action: place=(x, y, z, yaw) once at the start of the step, then every
     tick walk=<yaw> and / or grab=True. who is "host" or "client"."""
@@ -52,8 +54,8 @@ def _steps(players):
     b = "client" if players == 2 else "host"      # the cat that carries the first box and goes under the gate
     s = []
 
-    def step(name, dur, note="", until=None, shot=None, **acts):
-        s.append({"name": name, "dur": dur, "acts": acts, "note": note, "until": until, "shot": shot})
+    def step(name, dur, note="", until=None, shot=None, want=None, **acts):
+        s.append({"name": name, "dur": dur, "acts": acts, "note": note, "until": until, "shot": shot, "want": want})
 
     def park(who, x, y, yaw=180.0):
         return {} if who is None else {who: {"place": (x, y, _CAP, yaw)}}
@@ -69,53 +71,48 @@ def _steps(players):
             step("view_" + name, dur, "", shot="view_" + name, **{a: {"place": (x, y, z + _CAP, yaw), "pitch": pitch}})
             step("hold_" + name, 0.6, "")
 
-    step("settle", 2.0, "nobody near anything: every loose prop must still be where it was placed")
-    view("approach_shut", 520.0, 960.0, 0.0, 62.0)
-    view("aisle_locked", 1237.5, 900.0, 0.0, 90.0)
-    # 1. a cat's weight
-    step("cat_on_scale", 2.5, "load 1.00, gate up 64, deck down 6.4", shot="cat_on_scale", **{a: {"place": (DECK[0], DECK[1], DECK[2] + _CAP, 142.0)}})
+    IN, OUT = "in", "out"                         # which side of the gate a cat must end on
+    low = {"caught": False, "room": "Lockdown"}
+    up = {"caught": True, "room": "Cleared", "gate": 135.0, "lamps": "G"}
+    step("settle", 2.0, "nobody near anything: every loose prop must still be where it was placed", want=dict(low, load=0.0, gate=0.0, lamps="R", still=True))
+    if views:
+        view("approach_shut", 520.0, 960.0, 0.0, 62.0)
+        view("aisle_locked", 1237.5, 900.0, 0.0, 90.0)
+    # 1. a cat's weight: the gate rises, but not far enough
+    step("cat_on_scale", 2.5, "one cat is not enough", shot="cat_on_scale", want=dict(low, load=1.0, gate=31.1, lamps="A"), **{a: {"place": (DECK[0], DECK[1], DECK[2] + _CAP, 142.0)}})
     if players == 2:
-        # 2. the friend goes under while the first cat stands on the scale, and the first cat is left behind
-        step("friend_goes_under", 3.0, "the client's cat ends in the corridor", **{b: {"place": (DOOR_X, 1060.0, _CAP, 90.0), "walk": 90.0}})
-        step("first_cat_steps_off", 2.5, "load 0, gate shut", **{a: {"place": (980.0, 930.0, _CAP, 180.0)}})
-        step("left_behind", 2.0, "the host's cat must NOT get through", **{a: {"place": (DOOR_X, 1060.0, _CAP, 90.0), "walk": 90.0}})
-        step("friend_comes_back_in", 0.6, "", **{b: {"place": (700.0, 930.0, _CAP, 0.0)}, a: {"place": (980.0, 930.0, _CAP, 180.0)}})
-    else:
-        step("step_off", 2.5, "load 0, gate shut", **{a: {"place": (980.0, 930.0, _CAP, 180.0)}})
-        step("shut_gate_holds", 2.0, "the cat must NOT get through", **{a: {"place": (DOOR_X, 1060.0, _CAP, 90.0), "walk": 90.0}})
-    # 3. the gate comes down on a cat and rests on it; the cat walks out from under it
-    step("cat_on_scale_again", 2.2, "gate up 64", **{a: {"place": (DECK[0], DECK[1], DECK[2] + _CAP, 180.0)}})
-    step("under_the_gate", 2.5, "gate rests on the cat, about 48", shot="gate_rests_on_cat", **{a: {"place": (DOOR_X, GATE_Y - 4.0, _CAP, 90.0)}})
-    step("walk_out_from_under", 1.5, "the cat is in the corridor", **{a: {"walk": 90.0}})
-    step("gate_shuts_behind", 2.5, "gate 0")
-    # 4. the first box: b takes hold of the one on the floor north of the scale and backs south with it onto the deck
+        step("friend_goes_under", 2.5, "the friend must NOT get through on one cat's weight", want=dict(low, load=1.0, gate=31.1, lamps="A", side={b: IN}), **{b: {"place": (DOOR_X, 1060.0, _CAP, 90.0), "walk": 90.0}})
+        step("friend_comes_back_in", 0.6, "", **{b: {"place": (700.0, 930.0, _CAP, 0.0)}})
+    step("step_off", 2.0, "gate shut", want=dict(low, load=0.0, gate=0.0, lamps="R"), **{a: {"place": (980.0, 930.0, _CAP, 180.0)}})
+    step("shut_gate_holds", 2.0, "the cat must NOT get through", want=dict(low, load=0.0, gate=0.0, lamps="R", side={a: IN}), **{a: {"place": (DOOR_X, 1060.0, _CAP, 90.0), "walk": 90.0}})
+    # 2. a box: b takes hold of the one on the floor north of the scale and backs south with it onto the deck
     acts = {b: {"place": (826.0, 790.0, _CAP, -90.0)}}
     acts.update(park(other, 1000.0, 930.0))
     step("to_box_1", 0.6, "", **acts)
     step("grab_box_1", 0.7, "", **{b: {"grab": True}})
     step("carry_box_1", 6.0, "the box is dragged south onto the deck", until=BOX_1, **{b: {"grab": True, "walk": 90.0}})
-    step("drop_box_1", 1.2, "")
-    step("leave_box_1", 2.5, "load 0.40, gate 25.6", shot="one_box", **{b: {"place": (1000.0, 900.0, _CAP, 165.0)}})
-    # 5. the second box: a stands on the deck, takes hold of the one on the rack's bottom shelf and backs north:
-    #    it comes off the shelf and onto the deck
+    step("leave_box_1", 2.5, "let go and off at once: the box (and what fell off it) alone lifts the gate a little", shot="one_box", want=dict(low, load=(0.4, 0.66), lamps="A"), **{b: {"place": (1000.0, 900.0, _CAP, 165.0)}})
+    step("no_way_out_on_the_box", 2.0, "the old early exit is gone", want=dict(low, lamps="A", side={b: IN}), **{b: {"place": (DOOR_X, 1060.0, _CAP, 90.0), "walk": 90.0}})
+    # 3. a cat beside the box: enough. It is caught after a second and the room clears; the gate goes on up by itself
+    step("cat_and_box", 0.8, "enough weight, not yet for a second", want=dict(low, load=(1.4, 1.66), gate=40.0, lamps="A"), **{a: {"place": (DECK[0] + 20.0, DECK[1] + 35.0, DECK[2] + _CAP, 142.0)}})
+    step("caught", 3.2, "caught, the room clears, the gate opens fully", shot="caught", want=up)
+    step("off_again", 2.0, "nobody on the scale: it stays", want=up, **{a: {"place": (980.0, 930.0, _CAP, 180.0)}})
+    step("walk_out", 2.5, "the cat walks out under the open gate", want=dict(up, side={b: OUT}), **{b: {"place": (DOOR_X, 1060.0, _CAP, 90.0), "walk": 90.0}})
+    # 4. the second box comes off the rack's bottom shelf, over the scale: a caught gate takes no notice
     step("to_box_2", 0.6, "", **{a: {"place": (840.0, 990.0, DECK[2] + _CAP, 90.0)}})
     step("grab_box_2", 0.7, "", **{a: {"grab": True}})
-    step("carry_box_2", 6.0, "the box is pulled off the shelf onto the deck", until=BOX_2, **{a: {"grab": True, "walk": -90.0}})
-    step("drop_box_2", 1.2, "")
-    step("leave_box_2", 3.0, "load 0.80, gate 51.2: enough for a cat", shot="two_boxes", **{a: {"place": (1000.0, 960.0, _CAP, 160.0)}})
-    # 6. with nobody on the scale, a cat walks out under the gate (in a 2-player run: the client's cat)
-    step("walk_out_on_the_boxes", 3.0, "the cat ends in the corridor", **{b: {"place": (DOOR_X, 1060.0, _CAP, 90.0), "walk": 90.0}})
-    step("rest", 1.0, "")
-    # the two boxes hold the gate at 51.2, green, whoever stands where: the three views with the gap open
-    view("scale", DECK[0], DECK[1] - 30.0, DECK[2], 142.0)
-    view("approach_open", 520.0, 960.0, 0.0, 62.0)          # coming down the hall's west side
-    view("approach_from_scale", 720.0, 1000.0, 0.0, 150.0)  # walking from the scale to the gate, along the conduit
-    view("corridor", 700.0, 1290.0, 0.0, -125.0, pitch=-4.0)
-    view("corridor_along", 860.0, 1250.0, 0.0, 180.0)        # coming back along the corridor from the east
+    step("carry_box_2", 4.0, "the box is pulled off the shelf onto the deck", until=BOX_2, **{a: {"grab": True, "walk": -90.0}})
+    step("leave_box_2", 2.0, "", want=up, **{a: {"place": (1000.0, 960.0, _CAP, 160.0)}})
+    if views:
+        view("scale", DECK[0], DECK[1] - 30.0, DECK[2], 142.0)
+        view("approach_open", 520.0, 960.0, 0.0, 62.0)          # coming down the hall's west side
+        view("approach_from_scale", 720.0, 1000.0, 0.0, 150.0)  # walking from the scale to the gate, along the conduit
+        view("corridor", 700.0, 1290.0, 0.0, -125.0, pitch=-4.0)
+        view("corridor_along", 860.0, 1250.0, 0.0, 180.0)        # coming back along the corridor from the east
     return s
 
 
-def check(players=1, fps=None):
+def check(players=1, fps=None, views=False):
     old = getattr(__main__, "_pound_lockdown", None)
     assert not (old and old.get("handle") is not None), "a check is still going: check_finish()"
     assert _UES.get_editor_world().get_name() == _LD_MAP, "open %s first" % _LD_MAP
@@ -123,7 +120,7 @@ def check(players=1, fps=None):
     assert players in (1, 2)
     if players == 2:
         assert _net_mode_saved() == "PIE_ListenServer", "set Play > Net Mode to 'Play As Listen Server' first (it reads %s)" % _net_mode_saved()
-    st = {"players": players, "steps": _steps(players), "i": -1, "t_step": None, "out": [], "done": False, "err": None, "handle": None,
+    st = {"players": players, "steps": _steps(players, views), "i": -1, "t_step": None, "out": [], "done": False, "err": None, "handle": None,
           "subs": {}, "cast": None, "waited": 0, "ticks": 0, "first": None, "last": None, "fps": fps, "fps_set": False,
           "throttle_was": _throttle(False), "players_was": _pie_players(players), "finished": False, "track": [], "spawn": None}
 
@@ -153,13 +150,19 @@ def check(players=1, fps=None):
             key = "gate" if g.get_editor_property("plate") else "locked_gate"
             out[key] = round(g.get_editor_property("height"), 2)
             out[key + "_leaf_z"] = round(g.get_editor_property("leaf").get_editor_property("relative_location").z, 2)
+            if key == "gate":
+                out["caught"] = g.get_editor_property("latch_time") >= 0.0
+                out["lift_for_load"] = round(g.lift_for_load(out.get("load", 0.0)), 2)
             rod = g.get_editor_property("rod")
             if key == "gate" and rod.get_editor_property("static_mesh"):      # the ram's rod rides on the leaf
                 out["rod_z"] = round(rod.get_world_location().z, 2)
-        # the three-lamp indicators: R shut, A up but too low for a cat, G a cat fits
+        for ar in _GS.get_all_actors_of_class(world, unreal.CatLockdownArea):
+            if str(ar.get_editor_property("area_name")) == "CatHolding":
+                out["room"] = ar.get_lockdown_state().name.capitalize()
+        # the three-lamp indicators: R shut, A lifting or not enough weight, G caught
         for ind in _GS.get_all_actors_of_class(world, unreal.CatGateIndicator):
             name = ind.get_actor_label().replace("Lockdown_Lamps_", "").replace("_LOCKED", "")
-            out["lamps_" + name] = {"SHUT": "R", "PARTIAL": "A", "PASSABLE": "G"}.get(ind.get_editor_property("state").name.upper(), "?")
+            out["lamps_" + name] = {"SHUT": "R", "PARTIAL": "A", "CAUGHT": "G"}.get(ind.get_editor_property("state").name.upper(), "?")
         props = _GS.get_all_actors_of_class(world, unreal.CatLooseProp)
         moved = 0
         for p in props:
@@ -172,6 +175,28 @@ def check(players=1, fps=None):
                 moved += 1
         out["props"], out["props_moved"] = len(props), moved
         return out
+
+    def judge(want, sees, where):
+        f = []
+        for k, v in sees.items():
+            for key in ("caught", "room"):
+                if key in want and v.get(key) != want[key]:
+                    f.append("%s: %s is %s" % (k, key, v.get(key)))
+            if "load" in want:
+                lo, hi = want["load"] if isinstance(want["load"], tuple) else (want["load"], want["load"])
+                if not lo - 0.02 <= v.get("load", -1) <= hi + 0.02:
+                    f.append("%s: load %s" % (k, v.get("load")))
+            goal = want.get("gate", v.get("lift_for_load"))      # not caught: exactly what the load lifts
+            if abs(v.get("gate_leaf_z", -99) - goal) > 2.0:
+                f.append("%s: gate %s, expected %.1f" % (k, v.get("gate_leaf_z"), goal))
+            if "lamps" in want and (v.get("lamps_hall"), v.get("lamps_corridor"), v.get("lamps_aisle")) != (want["lamps"], want["lamps"], "R"):
+                f.append("%s: lamps %s %s %s" % (k, v.get("lamps_hall"), v.get("lamps_corridor"), v.get("lamps_aisle")))
+            if want.get("still") and v.get("props_moved"):
+                f.append("%s: %d props moved" % (k, v["props_moved"]))
+        for who, side in want.get("side", {}).items():
+            if (where[who][1] > GATE_Y) != (side == "out"):
+                f.append("%s ended %s, y %.0f" % (who, "outside" if where[who][1] > GATE_Y else "inside", where[who][1]))
+        return f
 
     def tick(_dt):
         try:
@@ -249,8 +274,9 @@ def check(players=1, fps=None):
                         finally:
                             st["busy"] = False
                         now = _GS.get_time_seconds(gw)
+                    sees, where = {k: look(w) for k, w in worlds.items()}, cats()
                     st["out"].append({"step": step["name"], "expect": step["note"], "t": round(now, 2), "took": round(now - st["t_step"], 2),
-                                      "cats": cats(), "sees": {k: look(w) for k, w in worlds.items()}})
+                                      "cats": where, "sees": sees, "checked": step["want"] is not None, "fails": judge(step["want"], sees, where) if step["want"] else []})
                     st["t_step"] = None
             if st["t_step"] is None:
                 st["i"] += 1
@@ -338,7 +364,11 @@ def check_finish(force=False):
                    "steps": st["out"], "track": st["track"]}, fh)
     st["finished"] = True
     print("WROTE %s | error %s | %.0f ticks/s" % (path, st["err"], (st["ticks"] / span) if span > 0 else 0.0))
+    judged = [o for o in st["out"] if o["checked"]]
+    print("%d of %d checked steps pass" % (sum(not o["fails"] for o in judged), len(judged)))
     for o in st["out"]:                                # one line a step, one machine after the other
+        if o["checked"]:
+            print("%-22s %s %s" % (o["step"], "FAIL" if o["fails"] else "PASS", "; ".join(o["fails"])))
         for k, v in o["sees"].items():
             print("%-22s %-6s load %.2f gate %5.1f (leaf %5.1f rod %5.1f) deck %5.2f | lamps hall %s corridor %s aisle %s | %s %s | %s %s | moved %d of %d | cats %s" % (
                 o["step"], k, v.get("load", -1), v.get("gate", -1), v.get("gate_leaf_z", -1), v.get("rod_z", -1), v.get("deck_z", -1),

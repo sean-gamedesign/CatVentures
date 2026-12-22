@@ -4,12 +4,14 @@
 // states"): the facility has three environmental states, and light — not HUD markers — tells players how far
 // they have come. Operational: the working lights. Lockdown: the fluorescents off, red emergency light on,
 // daylight still there. Cleared: the red goes out, daylight and ambient light remain. An area clears when all
-// its puzzles are solved; Cat Holding's rule is that every participating cat is outside it at the same time,
-// for about a second. Once cleared it stays cleared for the adventure, and the hatch out of it latches fully open.
+// its puzzles are solved. Cat Holding clears the moment the catch takes its goods hatch, held up by enough weight on the
+// scale (Sean, later on 2026-12-21: the players should be inside the room to see it change, and at the catch the gate is
+// still too low for anyone to have left; the first
+// build's rule, every cat outside at once, is retired). Once cleared it stays cleared for the adventure.
 //
 // Two classes, placed by Tools/Pound/unreal/pound_lockstates.py (zone LockStates of Pound_Facility):
-//   ACatLockdownArea — one per area. The SERVER decides the state (and, if the area has the rule, watches the
-//                      cats) and replicates two values: the state and the server time it changed. Every machine
+//   ACatLockdownArea — one per area. The SERVER decides the state (and, if the area has a gate, watches for
+//                      the catch to take it) and replicates two values: the state and the server time it changed. Every machine
 //                      then switches its own lights from them — lights are cosmetic, like the gate's lamps. A
 //                      change that is a few seconds old when it arrives (a late joiner) is shown at once; a live
 //                      one plays its transition.
@@ -144,9 +146,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Lockdown")
 	FName AreaName;
 
-	/** The area's rooms, in WORLD space: floor to roof, walls to their centre lines; the open doorway out of it
-	 *  reaches to the far side of its gate's leaf. A cat is inside while its capsule touches one of them; what
-	 *  stands inside one belongs to the area. */
+	/** The area's rooms, in WORLD space: floor to roof, walls to their centre lines. What stands
+	 *  inside one belongs to the area. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Lockdown")
 	TArray<FBox> Rooms;
 
@@ -154,23 +155,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Lockdown")
 	ECatLockdownState StartState = ECatLockdownState::Lockdown;
 
-	/** The completion rule: the area clears when every cat in the game is outside it at the same time, for
-	 *  ClearAfterSeconds — once a cat has been inside it since the lockdown began. Off = it never clears by
-	 *  itself (an area without a puzzle yet). */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Lockdown")
-	bool bClearsWhenEveryCatIsOut = false;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Lockdown", meta = (ClampMin = "0.0"))
-	float ClearAfterSeconds = 1.0f;
-
-	/** Server: how often the cats are looked at (s). */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Lockdown", meta = (ClampMin = "0.02"))
-	float CheckInterval = 0.1f;
-
-	/** The gate that latches fully open when the area clears. Empty = the gate with a scale whose leaf stands in
-	 *  one of the rooms (looked for when play begins). */
+	/** The gate out of the area. The area clears when the catch takes this gate. Empty = the area never clears
+	 *  by itself (no puzzle yet). Clearing the area by the debug command catches the gate too. */
 	UPROPERTY(EditInstanceOnly, BlueprintReadWrite, Category = "Lockdown")
-	TObjectPtr<ACatSashGate> LatchGate;
+	TObjectPtr<ACatSashGate> ExitGate;
 
 	/** Locked exposure (EV100) in Lockdown and in Cleared; Operational keeps what the map was built with. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Lockdown|Look")
@@ -195,14 +183,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Lockdown|Look")
 	FName AmbientTag = TEXT("LockdownAmbient");
 
-	/** Server: change the state. Clearing latches LatchGate; leaving Cleared releases it. */
+	/** Server: change the state. Clearing catches ExitGate (if it is not caught already); any other state releases it. */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Lockdown")
 	void SetLockdownState(ECatLockdownState NewState, const FString& Why);
 
 	UFUNCTION(BlueprintPure, Category = "Lockdown")
 	ECatLockdownState GetLockdownState() const { return State; }
 
-	/** Whether a cat's capsule touches one of the rooms. */
+	/** Whether a cat's capsule touches one of the rooms. For the status line and the tests; no rule reads it. */
 	UFUNCTION(BlueprintPure, Category = "Lockdown")
 	bool IsCatInside(const ACatBase* Cat) const;
 
@@ -259,8 +247,6 @@ private:
 	void   CollectMembers();
 	void   ApplyState(bool bInstant, float Age);
 	void   ApplyExposure(float Value);
-	void   ServerWatchCats(float DeltaTime);
-	void   FindLatchGate();
 	float  ExposureFor(ECatLockdownState For) const;
 
 	// every machine
@@ -278,11 +264,4 @@ private:
 	float ExposureTo     = 0.9f;
 	float ExposureAge    = 0.0f;
 	bool  bExposureMoving = false;
-
-	// server
-	bool  bArmed     = false;   // a cat has been inside since the lockdown began
-	float CheckClock = 0.0f;
-	float OutFor     = -1.0f;   // how long every cat has been out; below zero = not everyone is
-	int32 LastCounted = -1;
-	TMap<TWeakObjectPtr<ACatBase>, bool> WasInside;
 };

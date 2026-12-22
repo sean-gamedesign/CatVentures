@@ -16,18 +16,20 @@
 //   ACatScalePlate — the scale. The SERVER adds up what stands on the deck (cats on the ground inside
 //                    its footprint, loose props whose centre is over it and that nobody is carrying) and
 //                    replicates one number, Load, in cats. Every machine sinks its own deck from it.
-//   ACatSashGate   — the gate. The SERVER moves Height toward Load x LiftPerUnit and never lowers the
+//   ACatSashGate   — the gate. The SERVER moves Height toward what the load lifts and never lowers the
 //                    leaf onto anything: it sweeps the space under it first and rests on whatever is
-//                    there (a cat, a bucket), which is also what makes wedging it open work. Height
+//                    there (a cat, a bucket). Height
 //                    replicates; every machine moves its own leaf, collision included.
 //
 // Milestone 2 (2026-12-17) adds what a player SEES and will HEAR, and changes no rule: the gate's ram rod
 // rides with the leaf, deck and leaf settle with a little spring, ACatGateIndicator shows red / amber /
-// green from the leaf's real clearance, and every state change has a sound slot (all empty for now).
+// green from the gate's state, and every state change has a sound slot (all empty for now).
 // Everything here is cosmetic and derived on each machine from the two replicated numbers.
 //
-// States M1 (2026-12-21) adds the latch: when Cat Holding clears (ACatLockdownArea, CatLockdownArea.h) the gate is
-// latched fully open for the rest of the adventure, whatever is on the scale.
+// THE CATCH (2026-12-21): the scale alone lifts the leaf no higher than CatchHeight, which is too low for a cat.
+// Once CatchLoad has stood on the scale for CatchHoldSeconds a mechanical catch takes the leaf. At that moment the area
+// it lets cats out of clears (ACatLockdownArea, CatLockdownArea.h); the ram drives the leaf on to MaxLift, and it stays
+// there for the rest of the adventure, whatever is on the scale.
 //
 // Weight is authored, not measured: a prop's Weight is set where it is placed (the same table gives its
 // mass), a cat is CatWeight. Contact forces from the solver are noisy and differ per machine; positions
@@ -43,6 +45,7 @@
 class ACatBase;
 class ACatSashGate;
 class UAudioComponent;
+class UBoxComponent;
 class UGeometryCollection;
 class UGeometryCollectionComponent;
 class UMaterialInstanceDynamic;
@@ -202,8 +205,8 @@ UENUM(BlueprintType)
 enum class ECatGateState : uint8
 {
 	Shut,       // down
-	Partial,    // up, but not far enough for a cat
-	Passable    // a cat fits under it — whatever is holding it there
+	Partial,    // lifting, or not enough weight
+	Caught      // the catch has it: it opens fully and stays open
 };
 
 /** Actor origin = the wall face the frame is fixed to, at the centre of the door opening, on the floor.
@@ -223,9 +226,28 @@ public:
 	UPROPERTY(EditInstanceOnly, BlueprintReadWrite, Category = "Sash Gate")
 	TObjectPtr<ACatScalePlate> Plate;
 
-	/** How far one cat's weight lifts the leaf (cm). A cat passes under about 46. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sash Gate", meta = (ClampMin = "0.0"))
-	float LiftPerUnit = 64.0f;
+	/** The weight, in cats, that brings the leaf up to the catch. One cat is not enough; one cat and a small box is. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sash Gate|Catch", meta = (ClampMin = "0.1"))
+	float CatchLoad = 1.17f;
+
+	/** Where the catch takes the leaf (cm above the floor): the most the scale can lift it. Keep it under a cat's
+	 *  46.2, so that nobody leaves before the gate has opened for good. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sash Gate|Catch", meta = (ClampMin = "1.0"))
+	float CatchHeight = 40.0f;
+
+	/** Below the catch, height = CatchHeight x (Load / CatchLoad) ^ this. Above 1 one cat leaves a gap that can be
+	 *  seen from the scale (1.6: 8.9 cm; a straight line, 1: 5.8 cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sash Gate|Catch", meta = (ClampMin = "0.5", ClampMax = "4.0"))
+	float LiftCurve = 1.6f;
+
+	/** How long the leaf must stand at the catch with enough weight before the catch takes it (s). Something that
+	 *  only flies or rolls across the scale does not count. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sash Gate|Catch", meta = (ClampMin = "0.0"))
+	float CatchHoldSeconds = 0.5f;
+
+	/** How fast the ram drives a caught leaf up to MaxLift (cm/s). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sash Gate|Catch", meta = (ClampMin = "1.0"))
+	float DriveSpeed = 50.0f;
 
 	/** The leaf's full travel (cm). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sash Gate", meta = (ClampMin = "0.0"))
@@ -241,11 +263,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sash Gate", meta = (ClampMin = "0.2"))
 	float RestGap = 1.5f;
 
-	/** A cat fits under the leaf from this clearance (cm): its capsule's top is 46.2 above the floor.
-	 *  Only the indicator and the log read it — what a cat can pass is decided by collision. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sash Gate", meta = (ClampMin = "1.0"))
-	float PassableClearance = 47.0f;
-
 	/** How far the leaf springs past where it stops after rising, and how far it bounces when it
 	 *  shuts (cm). Cosmetic, and only ever UPWARD: the leaf never dips below where the server put it. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sash Gate", meta = (ClampMin = "0.0", ClampMax = "6.0"))
@@ -255,7 +272,7 @@ public:
 	float ShutBounce = 1.0f;
 
 	/** Sound slots, empty until the sound pass. Each machine plays them from what its own leaf does:
-	 *  it starts to move, it runs (a loop), it stops, it shuts, it first clears a cat's height. */
+	 *  it starts to move, it runs (a loop), it stops, it shuts, the catch takes it (PassableSound). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sash Gate|Sound")
 	TObjectPtr<USoundBase> StartSound;
 
@@ -278,14 +295,26 @@ public:
 	 *  what a cat here physically meets. */
 	float GetClearance() const;
 
+	/** The same without the spring: where the leaf rests on this machine. */
+	float GetShownHeight() const { return ShownHeight; }
+
 	ECatGateState GetGateState() const;
 
-	/** Server: latch the leaf fully open for good — the area it lets cats out of has cleared (ACatLockdownArea,
-	 *  States M1, 2026-12-21). The ram drives the leaf to MaxLift, and it stays there whatever is on the scale. */
+	/** How far a load lifts the leaf while the catch does not have it (cm). */
+	UFUNCTION(BlueprintPure, Category = "Sash Gate")
+	float LiftForLoad(float InLoad) const;
+
+	/** Server: the catch takes the leaf for good. The ram drives it to MaxLift, and it stays there whatever is on
+	 *  the scale. The gate does this itself; the debug command that clears an area does it too. */
 	void Latch();
 
-	/** Server, debug: release the latch; the leaf follows the scale again. */
+	/** Server, debug: release the catch; the leaf follows the scale again. The catch will not take it again until
+	 *  the scale has been seen with too little weight, so what was left standing on it cannot trip it at once. */
 	void Unlatch();
+
+	/** Caught, and all the way up. */
+	UFUNCTION(BlueprintPure, Category = "Sash Gate")
+	bool IsFullyOpen() const { return IsLatched() && Height >= MaxLift - 0.1f; }
 
 	bool IsLatched() const { return LatchTime >= 0.0f; }
 
@@ -293,7 +322,7 @@ protected:
 	virtual void BeginPlay() override;
 	virtual void OnConstruction(const FTransform& Transform) override;
 
-	/** When the leaf was latched open, in the game state's server time; below zero = not latched. Replicated so
+	/** When the catch took the leaf, in the game state's server time; below zero = not latched. Replicated so
 	 *  that a player who joins long after it sees the leaf already up, not rising in front of them. */
 	UPROPERTY(ReplicatedUsing = OnRep_LatchTime, VisibleInstanceOnly, BlueprintReadOnly, Category = "Sash Gate")
 	float LatchTime = -1.0f;
@@ -319,6 +348,9 @@ protected:
 	float Height = 0.0f;
 
 private:
+	/** Server: is there enough weight, and has it stood long enough? */
+	void  ServerWatchCatch(float InLoad, float DeltaTime);
+
 	/** Server: the lowest the leaf's bottom edge may go between FromHeight and ToHeight. */
 	float ClampToWhatIsUnder(float FromHeight, float ToHeight, FString& OutRestingOn) const;
 	void  ApplyLeaf();
@@ -333,7 +365,9 @@ private:
 	float   RunStart       = 0.0f;                  // where the current run began
 	int32   RunDir         = 0;                     // +1 rising, -1 lowering, 0 still
 	float   StillTime      = 0.0f;
-	bool    bWasPassable   = false;
+	bool    bWasCaught     = false;
+	float   HeldFor        = 0.0f;                  // server: how long enough weight has held the leaf at the catch
+	bool    bCatchReady    = true;                  // server: false after a debug release, until the scale is seen light
 	UPROPERTY(Transient)
 	TObjectPtr<UAudioComponent> MoveLoop;
 	FVector LeafBoxCentre  = FVector::ZeroVector;   // the leaf's collision box in its own space
@@ -343,12 +377,125 @@ private:
 };
 
 // ══════════════════════════════════════════════════════════════════════════
+// The counterweight
+// ══════════════════════════════════════════════════════════════════════════
+
+/** What the catch looks like (2026-12-21, a working prototype in plain blocks): the gate's counterweight, on a
+ *  two-to-one pulley, comes down onto a stop. The gap left between the two is the weight still missing on the scale.
+ *  When the catch takes the gate the stop gives way and the weight goes down to the floor as the gate goes up.
+ *
+ *  It decides nothing. Every machine works it out each frame from its own gate's height and nothing else, so it is
+ *  right for a late joiner and after a debug reset, and nothing is replicated for it. The moving parts have no
+ *  collision; Guard, a box that stands still, keeps cats and props out of the space they move in.
+ *
+ *  Actor origin = the wall face, on the floor, under the weight; +Y points out of the wall. The visible blocks are the
+ *  generator's (pound_lockdown.py), attached to Weight, Stop and the two sheaves. */
+UCLASS()
+class CATVENTURES_API ACatGateCounterweight : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ACatGateCounterweight();
+
+	virtual void Tick(float DeltaTime) override;
+
+	/** The gate it balances. */
+	UPROPERTY(EditInstanceOnly, BlueprintReadWrite, Category = "Counterweight")
+	TObjectPtr<ACatSashGate> Gate;
+
+	/** The stop's upper face (cm above the floor): the weight's underside rests on it while the gate is at the catch. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Counterweight")
+	float StopTop = 100.0f;
+
+	/** The pad's upper face: the lowest the weight goes. After that the rope's slack is the take-up reel's. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Counterweight")
+	float PadTop = 10.0f;
+
+	/** How far the weight moves for each centimetre of the gate. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Counterweight", meta = (ClampMin = "0.5"))
+	float PulleyRatio = 2.0f;
+
+	/** The stop swings down out of the way by this many degrees within StopReach of the gate's rise past the catch. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Counterweight")
+	float StopSwing = 88.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Counterweight", meta = (ClampMin = "0.1"))
+	float StopReach = 3.0f;
+
+	/** Where the ropes leave the head sheave, and where the weight's rope is made fast above its underside (cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Counterweight")
+	float RopeTop = 318.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Counterweight")
+	float RopeEye = 52.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Counterweight", meta = (ClampMin = "1.0"))
+	float HeadSheaveRadius = 13.75f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Counterweight", meta = (ClampMin = "1.0"))
+	float GateSheaveRadius = 6.0f;
+
+	/** The gap between the weight and the stop on this machine (cm): above zero = more weight is needed, zero = it
+	 *  rests on the stop, below zero = the catch has the gate and the weight has gone past. */
+	UFUNCTION(BlueprintPure, Category = "Counterweight")
+	float GetGap() const { return WeightZ - StopTop; }
+
+	/** 0 = the stop is out under the weight, 1 = it hangs out of the way. */
+	UFUNCTION(BlueprintPure, Category = "Counterweight")
+	float GetStopOpen() const { return StopOpen; }
+
+protected:
+	virtual void BeginPlay() override;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Counterweight")
+	TObjectPtr<USceneComponent> Root;
+
+	/** Keeps cats and loose props out from under the weight. It never moves; the camera ignores it. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Counterweight")
+	TObjectPtr<UBoxComponent> Guard;
+
+	/** Moves up and down; its origin is the weight's underside. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Counterweight")
+	TObjectPtr<USceneComponent> Weight;
+
+	/** Swings about its own X; its origin is the hinge. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Counterweight")
+	TObjectPtr<USceneComponent> Stop;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Counterweight")
+	TObjectPtr<USceneComponent> HeadSheave;
+
+	/** Rides up with the gate from where it is placed. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Counterweight")
+	TObjectPtr<USceneComponent> GateSheave;
+
+	/** The ropes: to the weight, and down to the gate's sheave and up again. A mesh 100 high, centred; stretched here. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Counterweight")
+	TObjectPtr<UStaticMeshComponent> RopeWeight;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Counterweight")
+	TObjectPtr<UStaticMeshComponent> RopeGateDown;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Counterweight")
+	TObjectPtr<UStaticMeshComponent> RopeGateUp;
+
+private:
+	void Apply();
+	void Stretch(UStaticMeshComponent* Rope, float FromZ, float ToZ) const;
+
+	float WeightZ        = 0.0f;    // the weight's underside
+	float StopOpen       = 0.0f;
+	float GateSheaveHome = 0.0f;    // the gate's sheave with the gate shut
+};
+
+// ══════════════════════════════════════════════════════════════════════════
 // The indicator
 // ══════════════════════════════════════════════════════════════════════════
 
-/** Three lamps, one above the other, that say what the gate is to a cat: red shut, amber up but too
- *  low, green passable. It reads the leaf's clearance on its own machine (ACatSashGate::GetGateState),
- *  so it is right during motion, while the leaf settles, and when a cat or a box is holding the gate.
+/** Three lamps, one above the other, that say what the gate is doing: red shut, amber lifting or
+ *  not enough weight, green caught, so it opens fully and stays open (2026-12-21; before the catch, green
+ *  meant a cat fits). It reads the gate on its own machine (ACatSashGate::GetGateState).
  *  Nothing is replicated for it. Actor origin = the mounting face, at the bottom of the housing. */
 UCLASS()
 class CATVENTURES_API ACatGateIndicator : public AActor
@@ -385,7 +532,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Indicator", meta = (ClampMin = "0.01"))
 	float FadeTime = 0.12f;
 
-	/** When the gate first becomes passable the green lamp comes on this much brighter and falls back
+	/** When the catch takes the gate the green lamp comes on this much brighter and falls back
 	 *  over FlashTime: the one moment the mechanism says "now". */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Indicator", meta = (ClampMin = "1.0"))
 	float FlashBoost = 2.6f;

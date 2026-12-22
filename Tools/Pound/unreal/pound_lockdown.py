@@ -17,7 +17,7 @@
 # MILESTONE 2 (2026-12-17): the mechanism explained by what stands round it - a trolley bay and goods hatch for the
 # staff ("design the facility for the humans who operate it; let the cats discover how to exploit it"):
 #   the control housing .. at the top of the conduit's riser, where the line used to turn into the wall.
-#   the indicators ....... three lamps (red shut, amber too low for a cat, green a cat fits): hall side on the conduit's
+#   the indicators ....... three lamps (red shut, amber lifting, green caught: open for good): hall side on the conduit's
 #                          riser, corridor side on the column beside the door, and a third by the locked aisle door,
 #                          which stays red. All three hang LOW, their middle lamp 90 off the floor (Sean,
 #                          2026-12-17): a person would mount them at eye level, but the play camera sits behind a cat,
@@ -28,6 +28,12 @@
 # The conduit's pipes and elbows are the faded blue Sean chose from the comparison of 2026-12-17; its clips and the
 # control housing stay neutral. POUND_CONDUIT = "neutral" or "teal" (a global set before the exec) builds one of the
 # two he turned down, for a comparison.
+#
+# THE COUNTERWEIGHT (2026-12-21, a working prototype in plain blocks; ACatGateCounterweight moves it): what the catch
+# looks like from the scale. The gate hangs on a travelling sheave, so its counterweight moves twice as far as the gate.
+# With too little weight on the scale it hangs above a yellow stop, and the gap is what is missing; at the catch it rests
+# on the stop, the stop gives way, and it goes down to its pad while the gate goes up. It stands in a guarded mast in
+# front of the column west of the hatch: the camera on the scale looks along this wall, so what stands out from it reads.
 #
 # The loose props that weigh the scale down are section 1's own furnishings (Tools/Pound/loose_props.py,
 # pound_catholding.py); this script places none.
@@ -193,6 +199,92 @@ gate_a = gate(DOOR_HALL_X, "Lockdown_Gate_hall_south", scale_a, True)
 locked_a = gate(DOOR_AISLE_X, "Lockdown_Gate_aisle_south_LOCKED", None, False)
 
 
+# ---------------------------------------------------------------- the counterweight: a prototype made of blocks
+CW_CLS = unreal.load_class(None, "/Script/CatVentures.CatGateCounterweight")
+assert CW_CLS, "no ACatGateCounterweight class: build the C++ first"
+SHAPES = {k: unreal.load_object(None, "/Engine/BasicShapes/%s.%s" % (k, k)) for k in ("Cube", "Cylinder")}
+YEL, CHAR, STL, BRIGHT, DARK = "MI_Pound_SafetyYellow", "MI_Pound_Charcoal", "MI_Pound_Steel", "MI_Pound_BowlSteel", "MI_Pound_DarkGrey"
+CW_X, CW_Y = DOOR_HALL_X - 112.0, HY - WN         # under the weight | the hall face of the wall. Local +X west, +Y out of the wall
+CW_OUT = 40.0                                     # the plane of the weight and the ropes. The column behind stands out 17
+STOP_TOP, PAD_TOP, WEIGHT_H, WEIGHT_W, WEIGHT_D = 100.0, 10.0, 46.0, 28.0, 24.0
+HINGE_OUT, STOP_T = 21.5, 8.0                     # hanging, the stop fits between the column (17) and the weight (28)
+MAST_W, MAST_IN, MAST_OUT, MAST_TOP = 38.0, 17.0, 57.0, 338.0      # under the two pipes that cross the wall at 339
+HEAD_Z, HEAD_R, TRAV_R = 318.0, 13.75, 6.0
+TRAV_E, TRAV_Z = 33.5, 164.0                      # the travelling sheave: over the ram, on its lift arm (shut). E = to the east
+assert abs(TRAV_E - TRAV_R - 2.0 * HEAD_R) < 0.01, "the ropes between the two sheaves do not hang straight"
+WEIGHT_Z = STOP_TOP + 2.0 * gate_a.get_editor_property("catch_height")      # with the gate shut
+
+
+def _mat(name):
+    ob = unreal.load_object(None, "/Game/Pound/Materials/%s.%s" % (name, name))
+    assert ob, "missing material " + name
+    return ob
+
+
+cw_a = spawn(CW_CLS, CW_X, CW_Y, 0.0, yaw=180.0)
+_common(cw_a, "Lockdown_Counterweight")
+cw_a.set_editor_property("gate", gate_a)
+for k, v in (("stop_top", STOP_TOP), ("pad_top", PAD_TOP), ("rope_top", HEAD_Z), ("rope_eye", WEIGHT_H + 6.0), ("head_sheave_radius", HEAD_R), ("gate_sheave_radius", TRAV_R)):
+    cw_a.set_editor_property(k, v)
+CW = {k: cw_a.get_editor_property(k) for k in ("guard", "weight", "stop", "head_sheave", "gate_sheave", "rope_weight", "rope_gate_down", "rope_gate_up")}
+CW["guard"].set_box_extent(unreal.Vector(MAST_W / 2.0, (MAST_OUT - MAST_IN) / 2.0, MAST_TOP / 2.0))
+for k, at in (("guard", (0.0, (MAST_IN + MAST_OUT) / 2.0, MAST_TOP / 2.0)), ("weight", (0.0, CW_OUT, WEIGHT_Z)), ("stop", (0.0, HINGE_OUT, STOP_TOP - STOP_T / 2.0)),
+              ("head_sheave", (-HEAD_R, CW_OUT, HEAD_Z)), ("gate_sheave", (-TRAV_E, CW_OUT, TRAV_Z))):
+    CW[k].set_relative_location(unreal.Vector(*at), False, False)
+for k, x, z in (("rope_weight", 0.0, WEIGHT_Z + WEIGHT_H + 6.0), ("rope_gate_down", -2.0 * HEAD_R, TRAV_Z), ("rope_gate_up", -TRAV_E - TRAV_R, TRAV_Z)):
+    CW[k].set_static_mesh(SHAPES["Cylinder"])
+    CW[k].set_material(0, _mat(DARK))
+    CW[k].set_relative_location(unreal.Vector(x, CW_OUT, (z + HEAD_Z) / 2.0), False, False)
+    CW[k].set_relative_scale3d(unreal.Vector(0.02, 0.02, (HEAD_Z - z) / 100.0))
+
+
+def block(label, x, y, z, size, mat, to=None, shape="Cube", roll=0.0):
+    """A block with its centre at the counterweight's local (x, y, z), attached to a moving component if given. No collision."""
+    a = spawn(unreal.StaticMeshActor, CW_X - x, CW_Y - y, z, yaw=180.0, roll=roll)
+    c = a.static_mesh_component
+    if to:
+        c.set_mobility(unreal.ComponentMobility.MOVABLE)
+    c.set_static_mesh(SHAPES[shape])
+    c.set_material(0, _mat(mat))
+    c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    a.set_actor_scale3d(unreal.Vector(*[v / 100.0 for v in size]))
+    _common(a, "Lockdown_CW_" + label)
+    if to:
+        keep = unreal.AttachmentRule.KEEP_WORLD
+        assert a.attach_to_component(to, "", keep, keep, keep, False), label
+    return a
+
+
+# the weight: a yellow block between two dark plates, its eye on top
+for lab, z, h, m in (("weight_plate_low", 3.0, 6.0, CHAR), ("weight_block", WEIGHT_H / 2.0, WEIGHT_H - 12.0, YEL), ("weight_plate_top", WEIGHT_H - 3.0, 6.0, CHAR)):
+    block(lab, 0.0, CW_OUT, WEIGHT_Z + z, (WEIGHT_W, WEIGHT_D, h), m, CW["weight"])
+block("weight_eye", 0.0, CW_OUT, WEIGHT_Z + WEIGHT_H + 3.0, (9.0, 9.0, 8.0), BRIGHT, CW["weight"])
+# the stop: a yellow shelf on a hinge pin between the mast's back posts
+block("stop_shelf", 0.0, HINGE_OUT + 17.0, STOP_TOP - STOP_T / 2.0, (24.0, 34.0, STOP_T), YEL, CW["stop"])
+block("stop_hinge", 0.0, HINGE_OUT, STOP_TOP - STOP_T / 2.0, (8.8, 8.8, 33.0), BRIGHT, CW["stop"], "Cylinder").set_actor_relative_rotation(unreal.Rotator(roll=0.0, pitch=90.0, yaw=0.0), False, False)
+# the mast: four posts, two rails a cat cannot get between, the pad the weight lands on
+for sx, side in ((1.0, "west"), (-1.0, "east")):
+    for y, d in ((MAST_IN + 1.5, "back"), (MAST_OUT - 1.5, "front")):
+        block("post_%s_%s" % (side, d), sx * (MAST_W / 2.0 - 1.5), y, MAST_TOP / 2.0, (3.0, 3.0, MAST_TOP), STL)
+    for z in (24.0, 46.0):
+        block("rail_%s_%d" % (side, z), sx * (MAST_W / 2.0 - 1.5), (MAST_IN + MAST_OUT) / 2.0, z, (2.0, MAST_OUT - MAST_IN - 4.0, 3.0), STL)
+for z in (24.0, 46.0):
+    block("rail_front_%d" % z, 0.0, MAST_OUT - 1.5, z, (MAST_W - 4.0, 2.0, 3.0), STL)
+block("pad", 0.0, CW_OUT, PAD_TOP / 2.0, (WEIGHT_W + 3.0, WEIGHT_D + 4.0, PAD_TOP), CHAR)
+# the head: two cheeks with the big sheave between them, and the reel that takes up the slack once the weight is down
+HEAD_W = MAST_W / 2.0 + TRAV_E + TRAV_R + 5.0
+for y, d in ((CW_OUT - 5.0, "back"), (CW_OUT + 5.0, "front")):
+    block("head_cheek_" + d, MAST_W / 2.0 - HEAD_W / 2.0, y, HEAD_Z + 4.0, (HEAD_W, 2.0, 32.0), CHAR)
+block("head_bracket", 0.0, (MAST_IN + CW_OUT) / 2.0 - 2.0, HEAD_Z + 12.0, (MAST_W - 6.0, CW_OUT - MAST_IN - 4.0, 12.0), CHAR)
+block("head_reel", 8.0, CW_OUT + 9.0, HEAD_Z + 6.0, (18.0, 18.0, 7.0), STL, None, "Cylinder", 90.0)
+for lab, comp, x, z, r in (("head_sheave", "head_sheave", -HEAD_R, HEAD_Z, HEAD_R), ("gate_sheave", "gate_sheave", -TRAV_E, TRAV_Z, TRAV_R)):
+    block(lab, x, CW_OUT, z, (2.0 * r, 2.0 * r, 5.0), BRIGHT, CW[comp], "Cylinder", 90.0)
+    block(lab + "_spoke", x, CW_OUT, z, (1.7 * r, 5.8, 0.3 * r), CHAR, CW[comp])
+# the arm that carries the travelling sheave rides on the ram's rod
+block("gate_sheave_arm", -TRAV_E, (9.0 + CW_OUT) / 2.0 - 2.0, TRAV_Z, (4.0, CW_OUT - 9.0, 5.0), CHAR, gate_a.get_editor_property("rod"))
+n_cw = sum(1 for a in EAS.get_all_level_actors() if a.get_actor_label().startswith("Lockdown_CW_"))
+
+
 # Tuned by eye in the hall's daylight (2026-12-17), against the class defaults of 5 / 12 / 0.3:
 LAMP_SPILL = 1.4                                  # candelas. At 5 the lit lamp washed the rack beside it in its colour
 LAMP_LIT, LAMP_DARK = 5.0, 0.08                   # a lens's glow lit and dark. At 12 the lit lens bleached to white; at 0.3 a dark green lens still looked on
@@ -269,6 +361,6 @@ saved = "the host saves"
 if not HOST:
     UNDO.cancel()
     saved = LES.save_current_level()
-REPORT = "BUILT %s in %s: scale at (%.0f, %.0f) deck %s, gate over the hall's south door lifted by it (travel %.0f) with its ram, locked gate over the aisle's south door, 3 indicators (lamps from %.0f), sign, 5 floor marks, control housing, %d conduit pieces (%s) | saved %s" % (
-    ZONE_TAG, MAP_NAME, SCALE_X, SCALE_Y, SC["deck_size"], GT["max_lift"], LAMPS_Z + IND["lens_z"][-1], n_pipe, CONDUIT or "neutral", saved)
+REPORT = "BUILT %s in %s: scale at (%.0f, %.0f) deck %s, gate over the hall's south door lifted by it (travel %.0f) with its ram, locked gate over the aisle's south door, 3 indicators (lamps from %.0f), sign, 5 floor marks, control housing, the counterweight (%d blocks; stop at %.0f), %d conduit pieces (%s) | saved %s" % (
+    ZONE_TAG, MAP_NAME, SCALE_X, SCALE_Y, SC["deck_size"], GT["max_lift"], LAMPS_Z + IND["lens_z"][-1], n_cw, STOP_TOP, n_pipe, CONDUIT or "neutral", saved)
 print(REPORT)
