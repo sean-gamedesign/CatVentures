@@ -283,7 +283,16 @@
       "materials": [
         "MI_Pound_BowlSteel"
       ],
-      "collision_boxes": []
+      "collision_boxes": [
+        [
+          -10.875,
+          10.875,
+          -10.875,
+          10.875,
+          0.0,
+          9.375
+        ]
+      ]
     },
     "SM_Pound_ScaleFigure": {
       "key": "figure",

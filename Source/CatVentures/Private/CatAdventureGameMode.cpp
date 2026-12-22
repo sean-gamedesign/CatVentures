@@ -4,12 +4,14 @@
 #include "CatVenturesLog.h"
 #include "CatBase.h"
 #include "CatGameState.h"
+#include "CatOpeningDirector.h"
 #include "CatPlayerState.h"
 #include "CatPropSyncComponent.h"     // UCatPropRecoverySettings
 #include "CatScaleGate.h"             // ACatScalePlate, ACatSashGate
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerStart.h"
 #include "GameFramework/PlayerState.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -87,6 +89,20 @@ void ACatAdventureGameMode::RestartPlayer(AController* NewPlayer)
 {
 	if (!NewPlayer || NewPlayer->IsPendingKillPending()) return;
 
+	// While the kennels are shut everyone begins in one of their own, whenever they arrive: beside a friend there is no
+	// room, and outside there would be nobody to be let out (2026-12-21).
+	ACatOpeningDirector* Opening = ACatOpeningDirector::Find(GetWorld());
+	if (Opening && Opening->AreCatsStillInKennels())
+	{
+		if (APlayerStart* Kennel = Opening->FindFreeKennel(NewPlayer))
+		{
+			UE_LOG(LogCatVentures, Log, TEXT("[Arrival] %s wakes in a kennel of its own (%s)"),
+				NewPlayer->PlayerState ? *NewPlayer->PlayerState->GetPlayerName() : TEXT("<newcomer>"), *Kennel->GetName());
+			RestartPlayerAtPlayerStart(NewPlayer, Kennel);
+			return;
+		}
+	}
+
 	if (ACatBase* Friend = PickFriendFor(NewPlayer))
 	{
 		FTransform Spot;
@@ -102,6 +118,11 @@ void ACatAdventureGameMode::RestartPlayer(AController* NewPlayer)
 		UE_LOG(LogCatVentures, Log, TEXT("[Arrival] no safe spot beside %s (%s) — using a PlayerStart"), *CatAdventure::CatName(Friend), *Why);
 	}
 
+	if (APlayerStart* Kennel = Opening ? Opening->FindFreeKennel(NewPlayer) : nullptr)
+	{
+		RestartPlayerAtPlayerStart(NewPlayer, Kennel);     // an empty one, not whichever comes up
+		return;
+	}
 	Super::RestartPlayer(NewPlayer);
 }
 

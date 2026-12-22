@@ -93,6 +93,10 @@ def palette():
         "lens_red": _mat("MI_Pound_Lens_Red", (0.60, 0.05, 0.04), 0.25),
         "lens_amber": _mat("MI_Pound_Lens_Amber", (0.75, 0.38, 0.03), 0.25),
         "lens_green": _mat("MI_Pound_Lens_Green", (0.06, 0.50, 0.12), 0.25),
+        # batch 8, the evacuation system (2026-12-21): the beacon's red glass, the standby lamp's opal, the control conduit
+        "beacon_glass": _glass("MI_Pound_BeaconGlass", (0.95, 0.10, 0.07)),
+        "lens_standby": _mat("MI_Pound_Lens_Standby", (0.75, 0.66, 0.50), 0.25),
+        "conduit": _mat("MI_Pound_ConduitBlue", (0.107, 0.202, 0.332), 0.60),
         "floor": _mat("Studio_Floor", (0.47, 0.47, 0.48), 0.65),
         "wall": _mat("Studio_Wall", (0.66, 0.65, 0.63), 0.85),
     }

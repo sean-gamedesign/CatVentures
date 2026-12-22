@@ -157,7 +157,7 @@ def layout(S, X):
     put("bowl_wide", (780.0, 492.0, 0.0, 0.0), "East_water_bowl")
 
     # ---- the quiet corner, south-west, behind the low wall
-    carrier((176.0, 1046.0, 0.0, 24.0), "Quiet_carrier", door=-95.0, towel=True)
+    carrier((300.0, 958.0, 0.0, 58.0), "Quiet_carrier", door=-95.0, towel=True)      # clear of the low kennel's door (2026-12-21)
     put("bed", (186.0, 952.0, 0.0, -20.0), "Quiet_bed_on_the_floor")
     put("bowl_wide", (236.0, 1004.0, 0.0, 0.0), "Quiet_water_bowl")
     put("bowl", (150.0, 936.0, 0.0, 0.0), "Quiet_bowl")

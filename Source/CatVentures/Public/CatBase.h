@@ -777,6 +777,10 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Impact")
 	TObjectPtr<class UCatImpactResponseComponent> ImpactResponse;
 
+	/** The line on the object the cat would grab, on its own player's screen only (2026-12-21). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mouth Grab")
+	TObjectPtr<class UCatGrabHighlightComponent> GrabHighlight;
+
 	/** Radius (cm) of the mouth sphere trace used to detect grabbable objects. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mouth Grab", meta = (ClampMin = "5.0"))
 	float GrabTraceRadius = 35.0f;
@@ -1230,9 +1234,11 @@ protected:
 	UFUNCTION(Server, Reliable)
 	void Server_Interact();
 
-	/** Client → Server: initiate a mouth grab at the current mouth socket position. */
+	/** Client → Server: initiate a mouth grab. Named is the object lit on the player's screen
+	 *  (UCatGrabHighlightComponent): the server takes that one or nothing, by its own reach and line of sight —
+	 *  never another in its place. Null = nothing was lit; the server looks for itself, as it always has. */
 	UFUNCTION(Server, Reliable)
-	void Server_Grab();
+	void Server_Grab(UPrimitiveComponent* Named);
 
 	/** Client → Server: release the currently grabbed component. A client that was simulating its
 	 *  own carry (UCatPropSyncComponent local carry) sends where it let go, and the server adopts
@@ -1300,6 +1306,13 @@ public:   // a static utility — BPC_ChaosItem and ACatCenterpiece call it (202
 	/** What the mouth grab holds on this machine (null when nothing). Power-cord prototype,
 	 *  2026-12-12: a cable finds the cat carrying its plug with this. */
 	UPrimitiveComponent* GetGrabbedComponent() const { return GrabbedComponent.Get(); }
+
+	/** The object a grab would take right now as THIS machine sees it (null = none), by the server's own
+	 *  selection. Only: could this one be taken? What the highlight and the tests ask. */
+	UFUNCTION(BlueprintPure, Category = "Mouth Grab")
+	UPrimitiveComponent* FindGrabTarget(const UPrimitiveComponent* Only = nullptr) const;
+
+	UCameraComponent* GetFollowCamera() const { return FollowCamera; }
 
 	/** Server: make this cat let go of whatever it carries, on every machine — the same release
 	 *  the drift auto-release uses. No-op off authority or when nothing is held. Power-cord
@@ -2190,9 +2203,14 @@ private:
 	 *  the capsule (see GrabAnchor). */
 	void UpdateGrabAnchor(float DeltaTime);
 
-	/** Server, grab from the body (Fix 2): the prop in front of the gameplay mouth that the cat can
-	 *  reach, and the point on its near surface it bites. False when there is none. */
-	bool FindBodyGrab(UPrimitiveComponent*& OutComp, FName& OutBone, FVector& OutBite, FVector& OutBiteNormal) const;
+	/** Grab from the body (Fix 2): the prop in front of the gameplay mouth that the cat can
+	 *  reach, and the point on its near surface it bites. False when there is none. Only: consider this one
+	 *  prop and no other. The server grabs with it; the highlight asks it every frame. */
+	bool FindBodyGrab(UPrimitiveComponent*& OutComp, FName& OutBone, FVector& OutBite, FVector& OutBiteNormal,
+		const UPrimitiveComponent* Only = nullptr, FString* OutWhyNot = nullptr) const;
+
+	/** What refuses a grab whatever the reach: a plug seated in its socket, a lost prop being put back. */
+	static bool IsGrabRefused(const UPrimitiveComponent* Comp);
 
 	/** The frame a bite point is kept in on every machine: a Geometry Collection's root (where the prop
 	 *  really is — its component never moves), otherwise the bone or the component. */

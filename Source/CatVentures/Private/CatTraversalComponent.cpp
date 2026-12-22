@@ -1,4 +1,5 @@
 #include "CatTraversalComponent.h"
+#include "CatKennelRelease.h"
 
 #include "CatBase.h"
 #include "CatImpactResponseComponent.h"
@@ -514,6 +515,14 @@ void UCatTraversalComponent::TryDetectMantle()
 		FMath::Max(Radius - 1.0f, 1.0f), FMath::Max(HalfHeight - 1.0f, 1.0f));
 	if (GetWorld()->OverlapBlockingTestByChannel(Target, FQuat::Identity,
 			ECC_Visibility, FitShape, Params))
+	{
+		NoteReject(ETraversalReject::NoHeadroom);
+		return;
+	}
+
+	// Every test above looks at where the cat would land, none at what lies between: a kennel held shut is where that
+	// matters (a cat could climb "through" its side into the one diagonally above, or in through the bars).
+	if (ACatKennelDoor::CrossesClosedDoor(GetWorld(), Center, Target))
 	{
 		NoteReject(ETraversalReject::NoHeadroom);
 		return;
@@ -1218,12 +1227,16 @@ bool UCatTraversalComponent::TryWallBounce()
 				}
 				// The owner's yaw seeds BOTH machines' sweep — see StartWallTransfer.
 				const float SeedYaw = Cat->GetActorRotation().Yaw;
-				StartWallTransfer(P0, Target, NormalB, bKickRight, SeedYaw);
-				if (!Cat->HasAuthority())
+				// Not out of a kennel that is held shut: the climb would carry the cat through its ceiling.
+				if (!ACatKennelDoor::CrossesClosedDoor(GetWorld(), P0, Target))
 				{
-					Cat->Server_WallTransfer(P0, Target, NormalB, bKickRight, SeedYaw);
+					StartWallTransfer(P0, Target, NormalB, bKickRight, SeedYaw);
+					if (!Cat->HasAuthority())
+					{
+						Cat->Server_WallTransfer(P0, Target, NormalB, bKickRight, SeedYaw);
+					}
+					return true;
 				}
-				return true;
 			}
 		}
 	}

@@ -141,6 +141,10 @@ public:
 	 *  ACatBase::Server_Grab and ACatLooseProp ask. */
 	static bool IsRecovering(const UGeometryCollectionComponent* GCC);
 
+	/** Authority: put every loose prop that is not where the map placed it back there, the way a lost one is put back
+	 *  (each waits for its place to be free). For the puzzle reset and the replay of the opening. Returns how many. */
+	static int32 ReturnAllHome(const UWorld* World);
+
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	/** Flip a whole Geometry Collection kinematic or dynamic with a uniform dynamic-state field —
@@ -250,6 +254,7 @@ private:
 		FVector SpawnBoxCentre = FVector::ZeroVector;   // its box where the map placed it, in its root's frame
 		FVector SpawnBoxExtent = FVector::ZeroVector;
 		TArray<TWeakObjectPtr<AActor>> AuthoredNeighbours;   // props the map placed inside its box (a lid on its tub)
+		bool   bSentHome      = false;    // the puzzle reset asked for it (ReturnAllHome); it was not lost, so it is never isolated for this
 		uint8  RecoverStep    = 0;        // 0 none · 1 held still, waiting for its place · 2 placed, waiting to verify · 3 landed, dynamic next
 		bool   bCollisionWas  = true;     // its actor's collision before it was found lost (off until it is back and still)
 		uint64 RecoverFrame   = 0;        // GFrameCounter of the last step — the next runs on a LATER frame

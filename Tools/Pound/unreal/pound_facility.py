@@ -764,12 +764,25 @@ def build_rig(zone="Rig"):
         base = PLAN["LEVELS"][r["level"]]
         ev = EV_WALK if r["kind"] == "walk" else EV_CELLAR if r["level"] == "B" else EV_IN
         top = 900.0 if r["kind"] == "own" else r["h"]
-        for n, (x0, y0, x1, y1) in enumerate(r["rects"]):
+        blend, prio = (BLEND if r["level"] != "B" else 60.0), 1.0
+        boxes = [(rc, top, blend) for rc in r["rects"]]
+        if name == "CatHolding":
+            # An area whose exposure changes on its own (ACatLockdownArea). Its neighbours reach BLEND through the shared
+            # walls, which nobody can see while they all hold one value; once this area cleared to 0.45, a camera within
+            # 130 of a wall was drawn back to their 0.9 (Sean, 2026-12-21). So it wins inside its own walls, and its own
+            # edge is half a wall: neither side reaches into the other's room. Two boxes, because the rooms east of the
+            # aisle have another floor over them, which this area must not win.
+            # The hatch is the one opening players cross between two values: a box behind it eases the change over 75 on the
+            # corridor's side, or it lands within a few frames (measured: half a stop in 0.15 s at a run).
+            prio = 2.0
+            (x0, y0, x1, y1), = r["rects"]
+            boxes = [((x0, y0, 8, y1), 900.0, 15.0), ((8, y0, x1, y1), 450.0, 15.0), ((940.0 / G, 3060.0 / G, 1085.0 / G, y1), 300.0, 75.0)]
+        for n, ((x0, y0, x1, y1), top, blend) in enumerate(boxes):
             v = EAS.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector((x0 + x1) * G / 2.0, (y0 + y1) * G / 2.0, base + top / 2.0), unreal.Rotator())
             v.set_actor_scale3d(unreal.Vector((x1 - x0) * G / 200.0, (y1 - y0) * G / 200.0, top / 200.0))     # the volume's own box is 200 each way
             v.set_editor_property("unbound", False)
-            v.set_editor_property("priority", 1.0)
-            v.set_editor_property("blend_radius", BLEND if r["level"] != "B" else 60.0)
+            v.set_editor_property("priority", prio)
+            v.set_editor_property("blend_radius", blend)
             st = v.get_editor_property("settings")
             for k in ("auto_exposure_min_brightness", "auto_exposure_max_brightness"):
                 st.set_editor_property("override_" + k, True)

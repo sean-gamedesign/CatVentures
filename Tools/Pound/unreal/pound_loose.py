@@ -36,7 +36,10 @@ assert not missing, "no kit mesh has the key(s) %s" % missing
 
 TOOLS_ASSET = unreal.AssetToolsHelpers.get_asset_tools()
 built, problems = [], []
+ONLY = globals().get("POUND_LOOSE_ONLY")          # a list of keys: rebuild just those
 for key, mass in sorted(LOOSE.items(), key=lambda kv: kv[1]):
+    if ONLY and key not in ONLY:
+        continue
     mesh_name = KEY2MESH[key]
     mesh = unreal.load_object(None, "/Game/Pound/Meshes/%s.%s" % (mesh_name, mesh_name))
     name = gc_name(mesh_name)

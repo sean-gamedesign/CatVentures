@@ -3,6 +3,7 @@
 #include "CatBase.h"
 #include "CatVenturesLog.h"
 #include "CatImpactResponseComponent.h"
+#include "CatGrabHighlightComponent.h"
 #include "CatTraversalComponent.h"
 #include "CatCenterpiece.h"
 #include "CatGameMode.h"
@@ -111,6 +112,7 @@ ACatBase::ACatBase()
 
 	Traversal = CreateDefaultSubobject<UCatTraversalComponent>(TEXT("Traversal"));
 	ImpactResponse = CreateDefaultSubobject<UCatImpactResponseComponent>(TEXT("ImpactResponse"));
+	GrabHighlight  = CreateDefaultSubobject<UCatGrabHighlightComponent>(TEXT("GrabHighlight"));
 	GrabTargetLocation->SetupAttachment(GetMesh(), TEXT("socket_mouth"));
 	// Push the hold point 80 cm forward in mouth-socket space so the held object sits
 	// in front of the cat's capsule rather than pressing against it.
@@ -2634,7 +2636,14 @@ void ACatBase::TriggerGrab()
 	// rubber-band stutter waiting for the server round-trip.
 	ApplyDragMovementSettings();
 
-	Server_Grab();
+	// Ask for the object that is lit on this screen. The server checks it; it takes that one or nothing.
+	UPrimitiveComponent* Named = nullptr;
+	if (GrabHighlight && CVarCatGrabFromBody.GetValueOnGameThread() != 0)
+	{
+		GrabHighlight->UpdateTarget(0.0f);
+		Named = GrabHighlight->GetTarget();
+	}
+	Server_Grab(Named);
 }
 
 void ACatBase::TriggerRelease()
@@ -2651,7 +2660,7 @@ void ACatBase::TriggerRelease()
 	Server_ReleaseGrab(bHasClientPose, ReleasePose.GetLocation(), ReleasePose.GetRotation());
 }
 
-void ACatBase::Server_Grab_Implementation()
+void ACatBase::Server_Grab_Implementation(UPrimitiveComponent* Named)
 {
 	if (bIsGrabbing) return;
 
@@ -2664,8 +2673,12 @@ void ACatBase::Server_Grab_Implementation()
 
 	if (bFromBody)
 	{
-		if (!FindBodyGrab(HitComp, HitBone, GripPoint, GripNormal))
+		FString WhyNot;
+		if (!FindBodyGrab(HitComp, HitBone, GripPoint, GripNormal, Named, &WhyNot))
 		{
+			UE_LOG(LogCatVentures, Log, TEXT("[%s] Grab from the body — %s"), *GetName(),
+				Named ? *FString::Printf(TEXT("the lit %s is not in reach here; nothing else is taken (%s)"), *GrabPropName(Named), *WhyNot)
+					  : *FString::Printf(TEXT("nothing to take in front of the mouth (%s)"), *WhyNot));
 			Client_GrabFailed();
 			return;
 		}
@@ -2707,21 +2720,9 @@ void ACatBase::Server_Grab_Implementation()
 		GripPoint = HitResult.ImpactPoint;
 	}
 
-	// Power-cord prototype (2026-12-12): a seated plug is locked in its socket. Refused BEFORE
-	// the kinematic field below, which would set the frozen plug dynamic again.
-	if (const ACatPowerCable* Cord = Cast<ACatPowerCable>(HitComp->GetOwner()))
-	{
-		if (Cord->IsSeated())
-		{
-			Client_GrabFailed();
-			return;
-		}
-	}
-
-	// A lost prop being put back (Fix 1C, 2026-12-19) — held still below the world, or placed and not
-	// yet proven. Nobody takes hold of it until it is dynamic again: the field below would wake it in
-	// the middle of its placement.
-	if (UCatPropSyncComponent::IsRecovering(Cast<UGeometryCollectionComponent>(HitComp)))
+	// Refused BEFORE the kinematic field below, which would set a frozen plug dynamic again, or wake a lost
+	// prop in the middle of being put back.
+	if (IsGrabRefused(HitComp))
 	{
 		Client_GrabFailed();
 		return;
@@ -2883,7 +2884,29 @@ void ACatBase::UpdateGrabPull()
 	}
 }
 
-bool ACatBase::FindBodyGrab(UPrimitiveComponent*& OutComp, FName& OutBone, FVector& OutBite, FVector& OutBiteNormal) const
+bool ACatBase::IsGrabRefused(const UPrimitiveComponent* Comp)
+{
+	if (!Comp) return true;
+	// Power-cord prototype (2026-12-12): a seated plug is locked in its socket.
+	if (const ACatPowerCable* Cord = Cast<ACatPowerCable>(Comp->GetOwner()))
+	{
+		if (Cord->IsSeated()) return true;
+	}
+	// A lost prop being put back (Fix 1C, 2026-12-19) — held still below the world, or placed and not yet
+	// proven. Nobody takes hold of it until it is dynamic again. Only the server knows of one.
+	return UCatPropSyncComponent::IsRecovering(Cast<UGeometryCollectionComponent>(Comp));
+}
+
+UPrimitiveComponent* ACatBase::FindGrabTarget(const UPrimitiveComponent* Only) const
+{
+	UPrimitiveComponent* Comp = nullptr;
+	FName Bone;
+	FVector Bite, Normal;
+	return FindBodyGrab(Comp, Bone, Bite, Normal, Only) && !IsGrabRefused(Comp) ? Comp : nullptr;
+}
+
+bool ACatBase::FindBodyGrab(UPrimitiveComponent*& OutComp, FName& OutBone, FVector& OutBite, FVector& OutBiteNormal,
+	const UPrimitiveComponent* Only, FString* OutWhyNot) const
 {
 	OutComp = nullptr;
 	OutBiteNormal = FVector::UpVector;
@@ -2917,7 +2940,7 @@ bool ACatBase::FindBodyGrab(UPrimitiveComponent*& OutComp, FName& OutBone, FVect
 	for (const FHitResult& Hit : Hits)
 	{
 		UPrimitiveComponent* Comp = Hit.GetComponent();
-		if (!Comp || Seen.Contains(Comp)) continue;
+		if (!Comp || Seen.Contains(Comp) || (Only && Comp != Only)) continue;
 		Seen.Add(Comp);
 		// A world-dynamic fixture (the scale's deck, a gate) is not something to take — and no longer hides
 		// the prop behind it.
@@ -2980,10 +3003,9 @@ bool ACatBase::FindBodyGrab(UPrimitiveComponent*& OutComp, FName& OutBone, FVect
 		}
 	}
 
-	if (!OutComp)
+	if (!OutComp && OutWhyNot)
 	{
-		UE_LOG(LogCatVentures, Log, TEXT("[%s] Grab from the body — nothing to take in front of the mouth (%d in reach, %d behind something solid)"),
-			*GetName(), Seen.Num(), Blocked);
+		*OutWhyNot = FString::Printf(TEXT("%d in reach, %d behind something solid"), Seen.Num(), Blocked);
 	}
 	return OutComp != nullptr;
 }

@@ -3,6 +3,7 @@
 #include "CatScaleGate.h"
 #include "CatBase.h"
 #include "CatPropSyncComponent.h"
+#include "CatSoundHook.h"
 #include "CatVenturesLog.h"
 #include "Components/AudioComponent.h"
 #include "Components/BoxComponent.h"
@@ -43,13 +44,6 @@ namespace
 	constexpr float LooseDepenetrationSpeed = 12.0f;
 
 	// A sound slot that may be empty (they all are until the sound pass).
-	void PlayIfSet(const AActor* Owner, USoundBase* Sound, const FVector& Where, float Volume = 1.0f)
-	{
-		if (Sound && Owner && Owner->GetNetMode() != NM_DedicatedServer)
-		{
-			UGameplayStatics::PlaySoundAtLocation(Owner, Sound, Where, FMath::Clamp(Volume, 0.05f, 2.0f));
-		}
-	}
 }
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -295,7 +289,7 @@ void ACatScalePlate::Tick(float DeltaTime)
 	if (!FMath::IsNearlyEqual(Load, HeardLoad, 0.02f))
 	{
 		const float Change = Load - HeardLoad;
-		PlayIfSet(this, Change > 0.0f ? LoadSound : UnloadSound, Deck->GetComponentLocation(), 0.35f + FMath::Abs(Change));
+		CatSound::Play(this, Change > 0.0f ? LoadSound : UnloadSound, Deck->GetComponentLocation(), Change > 0.0f ? TEXT("ScaleLoad") : TEXT("ScaleUnload"), 0.35f + FMath::Abs(Change));
 		HeardLoad = Load;
 	}
 
@@ -500,7 +494,7 @@ void ACatSashGate::TrackMotion(float PreviousShown, float DeltaTime)
 		{
 			RunStart  = PreviousShown;
 			BounceAmp = 0.0f;
-			PlayIfSet(this, StartSound, Where);
+			CatSound::Play(this, StartSound, Where, TEXT("GateStart"));
 			if (MoveLoopSound && !MoveLoop && GetNetMode() != NM_DedicatedServer)
 			{
 				MoveLoop = UGameplayStatics::SpawnSoundAttached(MoveLoopSound, Leaf, NAME_None, FVector::ZeroVector,
@@ -525,7 +519,7 @@ void ACatSashGate::TrackMotion(float PreviousShown, float DeltaTime)
 			const bool bShut = ShownHeight < 0.5f;
 			BounceAmp = Size * (RunDir > 0 ? SettleBounce : (bShut ? ShutBounce : ShutBounce * 0.5f));
 			BounceAge = 0.0f;
-			PlayIfSet(this, bShut ? ShutSound : StopSound, Where, Size);
+			CatSound::Play(this, bShut ? ShutSound : StopSound, Where, bShut ? TEXT("GateShut") : TEXT("GateStop"), Size);
 			if (MoveLoop) MoveLoop->FadeOut(0.15f, 0.0f);
 			RunDir = 0;
 		}
@@ -534,9 +528,14 @@ void ACatSashGate::TrackMotion(float PreviousShown, float DeltaTime)
 	const bool bCaught = IsLatched();
 	if (bCaught && !bWasCaught)
 	{
-		PlayIfSet(this, PassableSound, Where);
+		CatSound::Play(this, CatchSound, Where, TEXT("CatchEngages"));
+		CatSound::Play(this, PassableSound, Where, TEXT("GateFree"));
+		CatSound::Loop(this, Leaf, RamLoopSound, RamLoop, true, TEXT("HydraulicRam"));
 	}
 	bWasCaught = bCaught;
+	const bool bRam = bCaught && ShownHeight < MaxLift - 0.5f;
+	if (bRamRuns && !bRam) CatSound::Loop(this, Leaf, RamLoopSound, RamLoop, false, TEXT("HydraulicRam"), 0.25f);
+	bRamRuns = bRam;
 }
 
 void ACatSashGate::OnConstruction(const FTransform& Transform)
@@ -742,6 +741,25 @@ void ACatGateCounterweight::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	Apply();
+	Listen(DeltaTime);
+}
+
+void ACatGateCounterweight::Listen(float DeltaTime)
+{
+	const float Was = HeardZ < 0.0f ? WeightZ : HeardZ;
+	HeardZ = WeightZ;
+	const float Speed = DeltaTime > 0.0f ? FMath::Abs(WeightZ - Was) / DeltaTime : 0.0f;
+	if (Was - WeightZ > 200.0f) return;                    // shown at once, not heard (a late joiner)
+	QuietFor = Speed > 3.0f ? 0.0f : QuietFor + DeltaTime;
+	const bool bRuns = QuietFor < 0.15f;
+	if (bRuns != bPulleyRuns)
+	{
+		bPulleyRuns = bRuns;
+		CatSound::Loop(this, HeadSheave, PulleyLoopSound, PulleyLoop, bRuns, TEXT("Pulley"), 0.12f);
+	}
+	const FVector At = Weight->GetComponentLocation();
+	if (Was > StopTop + 0.3f && WeightZ <= StopTop + 0.3f && WeightZ > StopTop - 1.0f) CatSound::Play(this, WeightOnStopSound, At, TEXT("WeightOnStop"));
+	if (Was > PadTop + 0.3f && WeightZ <= PadTop + 0.3f) CatSound::Play(this, WeightLandsSound, At, TEXT("WeightLands"));
 }
 
 void ACatGateCounterweight::Apply()
@@ -853,7 +871,7 @@ void ACatGateIndicator::Tick(float DeltaTime)
 	{
 		if (Now == ECatGateState::Caught) FlashAge = 0.0f;
 		State = Now;
-		PlayIfSet(this, RelaySound, GetActorLocation(), 0.7f);
+		CatSound::Play(this, RelaySound, GetActorLocation(), TEXT("LampRelay"), 0.7f);
 		UE_LOG(LogCatVentures, Log, TEXT("[Indicator] %s '%s' %s"), GateRoleTag(this), *GetName(),
 			Now == ECatGateState::Shut ? TEXT("RED") : (Now == ECatGateState::Partial ? TEXT("AMBER") : TEXT("GREEN")));
 	}
@@ -867,7 +885,7 @@ void ACatGateIndicator::Tick(float DeltaTime)
 	float Strongest = 0.0f;
 	for (int32 i = 0; i < 3; ++i)
 	{
-		const float Target = (static_cast<int32>(State) == i) ? 1.0f : 0.0f;
+		const float Target = (bPowered && static_cast<int32>(State) == i) ? 1.0f : 0.0f;
 		Level[i] = FMath::FInterpConstantTo(Level[i], Target, DeltaTime, 1.0f / FMath::Max(FadeTime, 0.01f));
 		const float Lit = Level[i] * (i == 2 ? Boost : 1.0f);
 		if (Lens[i])

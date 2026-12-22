@@ -74,10 +74,10 @@ def _manifest(name):
         return json.load(fh)
 
 
-ARCH, KIT, UTIL, FURN, FIT = (_manifest(n) for n in ("arch_manifest.json", "kit_manifest.json", "utility_manifest.json",
-                                                      "furniture_manifest.json", "fitout_manifest.json"))
+ARCH, KIT, UTIL, FURN, FIT, EVAC = (_manifest(n) for n in ("arch_manifest.json", "kit_manifest.json", "utility_manifest.json",
+                                                      "furniture_manifest.json", "fitout_manifest.json", "evacuation_manifest.json"))
 M = {}                                           # every kit piece by its key (the keys are unique across the kits)
-for man in (ARCH, KIT, UTIL, FURN, FIT):
+for man in (ARCH, KIT, UTIL, FURN, FIT, EVAC):
     for name, v in man["assets"].items():
         ob = unreal.load_object(None, "/Game/Pound/Meshes/%s.%s" % (name, name))
         assert ob, "missing mesh %s: import its kit first (pound_import.py)" % name
@@ -183,11 +183,39 @@ class Frame:
         return put(key, x, y, z, label, folder, yaw=self.yaw - turn, pitch=180.0 if flip else 0.0, see_past=see_past)
 
 
+# THE KENNEL RELEASE (2026-12-21). Every fixed kennel's door is an ACatKennelDoor on one evacuation circuit
+# (ACatKennelRelease): the nine banks are built in and wired - the blue conduit up each column to the relay box on the
+# cap, and a strike at every latch - because the staff must be able to empty the block from one place, and the circuit
+# cannot know which kennels are occupied. The portable carriers are not wired and stay as they are.
+DOOR_CLS = unreal.load_class(None, "/Script/CatVentures.CatKennelDoor")
+RELEASE_CLS = unreal.load_class(None, "/Script/CatVentures.CatKennelRelease")
+assert DOOR_CLS and RELEASE_CLS, "no ACatKennelDoor / ACatKennelRelease class: build the C++ first"
+KENNEL_DOORS = []
+
+
+def kennel_door(fr, x, y, z, label, folder, angle):
+    wx, wy, wz = fr.world((x, y, z))
+    a = spawn(DOOR_CLS, wx, wy, wz, yaw=fr.yaw)
+    a.get_editor_property("leaf").set_static_mesh(M["door"])
+    a.get_editor_property("strike").set_static_mesh(M["strike"])
+    n = len(KENNEL_DOORS)
+    r = [((n * k) % 31) / 30.0 for k in (7, 11, 17)]          # the same every build; no two doors alike
+    a.set_editor_property("open_angle", angle)
+    a.set_editor_property("release_delay", 0.10 + 0.95 * r[0])
+    a.set_editor_property("swing_rate", 2.3 + 1.3 * r[1])
+    a.set_editor_property("swing_damping", 0.66 + 0.2 * r[2])
+    _common(a, label, folder)
+    KENNEL_DOORS.append(a)
+    return a
+
+
 def bank(fr, name, folder, cols, tiers, doors, empty=(), linen=()):
-    """A kennel bank. doors[(col, tier)] = opening angle, 0 or absent = closed (the blocker mesh).
+    """A kennel bank. doors[(col, tier)] = how far that door opens when the circuit lets it go; the rest have the
+    default. A door with a neighbour on its hinge side stays under 90, or it would stand across that one's mouth.
     empty = kennels with nothing in them; linen = kennels with a folded towel instead of a bed and a bowl."""
     fr.place("plinth%d" % cols, (0, 0, 0), name + "_Plinth", folder)
     fr.place("cap%d" % cols, (0, 0, PLINTH_H + tiers * H), name + "_Cap", folder)
+    fr.place("evac_run%d" % cols, (0, 0, PLINTH_H + tiers * H), name + "_EvacRun", folder)
     for c in range(1, cols):
         jx = (c - cols / 2.0) * W
         fr.place("junction_half", (jx, 0, PLINTH_H), "%s_Junction_c%d_plinth" % (name, c), folder)
@@ -200,9 +228,8 @@ def bank(fr, name, folder, cols, tiers, doors, empty=(), linen=()):
             tz = PLINTH_H + t * H
             tag = "%s_c%d_t%d" % (name, c, t)
             fr.place("shell", (cx, 0, tz), tag + "_Shell", folder)
-            deg = doors.get((c, t), 0.0)
-            fr.place("door" if deg else "door_closed", (cx + SOCK["door_hinge"][0], SOCK["door_hinge"][1], tz + SOCK["door_hinge"][2]),
-                     tag + ("_Door" if deg else "_DoorClosed"), folder, turn=deg, see_past=True)
+            deg = doors.get((c, t), 80.0 + (5 * len(KENNEL_DOORS)) % 9)
+            kennel_door(fr, cx + SOCK["door_hinge"][0], SOCK["door_hinge"][1], tz + SOCK["door_hinge"][2], tag + "_Door", folder, deg)
             if (c, t) in linen:
                 fr.place("towel", (cx + SOCK["bed"][0], SOCK["bed"][1], tz + SOCK["bed"][2]), tag + "_Towel", folder)
             elif (c, t) not in empty:
@@ -383,17 +410,19 @@ B["IslWA"] = (Frame(ISL_W, 2.5 * G, 0.0, 90.0), 2, 3)               # island, we
 B["IslWB"] = (Frame(ISL_W, 3.25 * G, 0.0, 90.0), 1, 1)              # island, west row, y 675..787.5: the step up
 B["IslEA"] = (Frame(ISL_E, 2.25 * G, 0.0, -90.0), 1, 3)             # island, east row, y 450..562.5
 B["IslEB"] = (Frame(ISL_E, 3.0 * G, 0.0, -90.0), 2, 2)              # island, east row, y 562.5..787.5
-# A start kennel's door stands at about 90 degrees (edge-on from inside), and the kennel south of it on the same
-# tier is shut: a door opened past 90 swings across the mouth of its northern neighbour.
-bank(*B["StartTall"][:1], "KStartTall", F_KENNEL, 2, 3, {(1, 1): 91.0, (0, 2): 88.0, (0, 0): 34.0}, linen=((1, 2),))
-bank(*B["StartLow"][:1], "KStartLow", F_KENNEL, 2, 2, {(1, 1): 90.0, (0, 0): 92.0})
-bank(*B["Quiet"][:1], "KQuiet", F_KENNEL, 1, 2, {(0, 0): 78.0}, empty=((0, 1),))
-bank(*B["NorthA"][:1], "KNorthA", F_KENNEL, 2, 2, {(1, 0): 84.0, (0, 1): 21.0}, linen=((1, 1),))
+# Where each door ends is its own; what stands beside it was measured (pound_kennels_check.py, doors()).
+bank(*B["StartTall"][:1], "KStartTall", F_KENNEL, 2, 3, {}, linen=((1, 2),))
+bank(*B["StartLow"][:1], "KStartLow", F_KENNEL, 2, 2, {})
+bank(*B["Quiet"][:1], "KQuiet", F_KENNEL, 1, 2, {}, empty=((0, 1),))
+bank(*B["NorthA"][:1], "KNorthA", F_KENNEL, 2, 2, {}, linen=((1, 1),))
 bank(*B["NorthB"][:1], "KNorthB", F_KENNEL, 1, 1, {(0, 0): 101.0}, linen=((0, 0),))
-bank(*B["IslWA"][:1], "KIslWA", F_KENNEL, 2, 3, {(0, 0): 72.0, (1, 2): 28.0}, empty=((0, 2),))
-bank(*B["IslWB"][:1], "KIslWB", F_KENNEL, 1, 1, {(0, 0): 92.0})
-bank(*B["IslEA"][:1], "KIslEA", F_KENNEL, 1, 3, {(0, 1): 58.0}, empty=((0, 2),), linen=((0, 0),))
-bank(*B["IslEB"][:1], "KIslEB", F_KENNEL, 2, 2, {(0, 0): 96.0, (1, 1): 44.0})
+bank(*B["IslWA"][:1], "KIslWA", F_KENNEL, 2, 3, {}, empty=((0, 2),))
+bank(*B["IslWB"][:1], "KIslWB", F_KENNEL, 1, 1, {})
+bank(*B["IslEA"][:1], "KIslEA", F_KENNEL, 1, 3, {}, empty=((0, 2),), linen=((0, 0),))
+bank(*B["IslEB"][:1], "KIslEB", F_KENNEL, 2, 2, {})
+circuit = spawn(RELEASE_CLS, HX / 2, HY / 2, 300.0)
+circuit.set_editor_property("doors", KENNEL_DOORS)
+_common(circuit, "KennelRelease_Circuit", F_KENNEL)
 # the four starts: neighbours on the west bank at three heights, all looking east into the hall
 start_in(B["StartTall"][0], 2, 1, 1)                # y 281, second tier
 start_in(B["StartTall"][0], 2, 0, 2)                # y 394, top tier

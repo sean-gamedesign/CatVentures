@@ -288,6 +288,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sash Gate|Sound")
 	TObjectPtr<USoundBase> PassableSound;
 
+	/** The mechanical catch falls into place, and the ram that then drives the leaf (a loop until it is up). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sash Gate|Sound")
+	TObjectPtr<USoundBase> CatchSound;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sash Gate|Sound")
+	TObjectPtr<USoundBase> RamLoopSound;
+
 	/** How far the leaf is up (cm). Decided by the server. */
 	float GetHeight() const { return Height; }
 
@@ -370,6 +377,9 @@ private:
 	bool    bCatchReady    = true;                  // server: false after a debug release, until the scale is seen light
 	UPROPERTY(Transient)
 	TObjectPtr<UAudioComponent> MoveLoop;
+	UPROPERTY(Transient)
+	TObjectPtr<UAudioComponent> RamLoop;
+	bool  bRamRuns = false;
 	FVector LeafBoxCentre  = FVector::ZeroVector;   // the leaf's collision box in its own space
 	FVector LeafBoxExtent  = FVector(71.5f, 10.0f, 80.0f);
 	float   LastLoggedHeight = -1.0f;
@@ -436,6 +446,17 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Counterweight", meta = (ClampMin = "1.0"))
 	float GateSheaveRadius = 6.0f;
 
+	/** Sound slots, empty until the sound pass: the sheaves turning (a loop), the weight coming down on the stop, and the
+	 *  weight coming down on its pad once the catch has let it past. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Counterweight|Sound")
+	TObjectPtr<USoundBase> PulleyLoopSound;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Counterweight|Sound")
+	TObjectPtr<USoundBase> WeightOnStopSound;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Counterweight|Sound")
+	TObjectPtr<USoundBase> WeightLandsSound;
+
 	/** The gap between the weight and the stop on this machine (cm): above zero = more weight is needed, zero = it
 	 *  rests on the stop, below zero = the catch has the gate and the weight has gone past. */
 	UFUNCTION(BlueprintPure, Category = "Counterweight")
@@ -483,6 +504,14 @@ protected:
 private:
 	void Apply();
 	void Stretch(UStaticMeshComponent* Rope, float FromZ, float ToZ) const;
+
+	void Listen(float DeltaTime);
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAudioComponent> PulleyLoop;
+	float HeardZ         = -1.0f;   // where the weight was when it was last listened to
+	float QuietFor       = 1.0f;
+	bool  bPulleyRuns    = false;
 
 	float WeightZ        = 0.0f;    // the weight's underside
 	float StopOpen       = 0.0f;
@@ -559,6 +588,9 @@ public:
 
 	ECatGateState GetShownState() const { return State; }
 
+	/** The area's power. Without it all three lamps are dark. */
+	void SetPowered(bool bOn) { bPowered = bOn; }
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -582,6 +614,7 @@ private:
 	float Level[3] = { 0.0f, 0.0f, 0.0f };          // 0 dark .. 1 lit, eased
 	float FlashAge = 1000.0f;
 	bool  bStarted = false;
+	bool  bPowered = true;
 };
 
 // ══════════════════════════════════════════════════════════════════════════

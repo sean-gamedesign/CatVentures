@@ -705,9 +705,42 @@ bool UCatPropSyncComponent::BeginRecovery(FTracked& T, AActor* Prop, const FTran
 	T.bLoggedWaiting   = false;
 	T.NotStillSince    = -1.0;
 	T.SmoothedVelocity = FVector::ZeroVector;
-	UE_LOG(LogCatVentures, Log, TEXT("[PropSync] SRV '%s' left the playable world (z %.0f, below %.0f) — held still; it goes back where the map placed it"),
-		*GetNameSafe(Prop), Root.GetLocation().Z, RecoverBelowZ);
+	if (T.bSentHome)
+	{
+		UE_LOG(LogCatVentures, Verbose, TEXT("[PropSync] SRV '%s' is sent home by a reset"), *GetNameSafe(Prop));
+	}
+	else
+	{
+		UE_LOG(LogCatVentures, Log, TEXT("[PropSync] SRV '%s' left the playable world (z %.0f, below %.0f) — held still; it goes back where the map placed it"),
+			*GetNameSafe(Prop), Root.GetLocation().Z, RecoverBelowZ);
+	}
 	return true;
+}
+
+int32 UCatPropSyncComponent::ReturnAllHome(const UWorld* World)
+{
+	UCatPropSyncComponent* Sync = Get(World);
+	if (!Sync || !Sync->GetOwner()->HasAuthority()) return 0;
+	const double Now = World->GetTimeSeconds();
+	int32 Sent = 0;
+	for (auto It = Sync->Props.CreateIterator(); It; ++It)
+	{
+		FTracked& T = It.Value();
+		AActor* Prop = It.Key().Get();
+		UGeometryCollectionComponent* GCC = T.GCC.Get();
+		if (!Prop || !GCC || GCC->IsRootBroken() || T.RecoverStep != 0 || T.AdoptStep != 0) continue;
+		const FTransform Root = GCC->GetRootCurrentTransform();
+		if (FVector::Dist(Root.GetLocation(), T.SpawnPose.GetLocation()) < 2.0f && Root.GetRotation().AngularDistance(T.SpawnPose.GetRotation()) < 0.05f) continue;
+		T.LastRecovered = -1000.0;   // asked for, not lost: it does not count towards a place that keeps losing its prop
+		// Awake first. A body asleep takes the switch to kinematic without reporting it, so HeldStill waited
+		// for ever and the prop was isolated after RecoverStillTimeout (measured 2026-12-21). A lost prop is
+		// falling, so it is always awake.
+		GCC->WakeAllRigidBodies();
+		T.bSentHome = true;
+		if (!Sync->BeginRecovery(T, Prop, Root, Now)) { It.RemoveCurrent(); continue; }
+		++Sent;
+	}
+	return Sent;
 }
 
 bool UCatPropSyncComponent::StepRecovery(FTracked& T, AActor* Prop, double Now)
@@ -732,6 +765,17 @@ bool UCatPropSyncComponent::StepRecovery(FTracked& T, AActor* Prop, double Now)
 	}
 	else if (Now - T.NotStillSince > RecoverStillTimeout)
 	{
+		if (T.bSentHome)
+		{
+			// Nothing was wrong with it: it stays where it is, in play.
+			UE_LOG(LogCatVentures, Warning, TEXT("[PropSync] SRV '%s' could not be sent home; it stays where it is"), *GetNameSafe(Prop));
+			Prop->SetActorEnableCollision(T.bCollisionWas);
+			SetDynamicState(GCC, /*bKinematic=*/false);
+			T.bSentHome     = false;
+			T.RecoverStep   = 0;
+			T.NotStillSince = -1.0;
+			return true;
+		}
 		Isolate(Prop, GCC, FString::Printf(TEXT("it would not hold still while being put back (%.0f s at step %d)"),
 			Now - T.NotStillSince, static_cast<int32>(T.RecoverStep)), GCC->GetRootCurrentTransform().GetLocation());
 		return false;
@@ -806,6 +850,7 @@ bool UCatPropSyncComponent::StepRecovery(FTracked& T, AActor* Prop, double Now)
 	if (!bStill) return true;
 	SetDynamicState(GCC, /*bKinematic=*/false);
 	T.RecoverStep      = 0;
+	T.bSentHome        = false;
 	T.LastRecovered    = Now;
 	T.SmoothedVelocity = FVector::ZeroVector;
 	UE_LOG(LogCatVentures, Log, TEXT("[PropSync] SRV '%s' put back where the map placed it — landed %.1f cm off, %.1f s after it was lost"),

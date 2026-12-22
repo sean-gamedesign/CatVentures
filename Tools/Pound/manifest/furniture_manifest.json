@@ -577,7 +577,24 @@
         "MI_Pound_WarmWhite",
         "MI_Pound_Trim"
       ],
-      "collision_boxes": []
+      "collision_boxes": [
+        [
+          -4.5,
+          4.5,
+          -4.5,
+          4.5,
+          0.0,
+          15.0
+        ],
+        [
+          -2.7,
+          2.7,
+          -4.5,
+          2.7,
+          15.0,
+          21.0
+        ]
+      ]
     },
     "SM_Pound_Bottle_Spray": {
       "key": "bottle_spray",
@@ -586,7 +603,24 @@
         "MI_Pound_LightGrey",
         "MI_Pound_Trim"
       ],
-      "collision_boxes": []
+      "collision_boxes": [
+        [
+          -5.0,
+          5.0,
+          -3.4,
+          3.4,
+          0.0,
+          15.6
+        ],
+        [
+          -2.4,
+          2.4,
+          -4.6,
+          2.8,
+          15.6,
+          24.0
+        ]
+      ]
     },
     "SM_Pound_Bucket": {
       "key": "bucket",

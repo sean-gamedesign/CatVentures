@@ -1,0 +1,96 @@
+{
+  "units": "Unreal cm, native",
+  "axes": "Blender: Z up. Unreal import flips Y.",
+  "wall_x": 24.0,
+  "ceil_z": 26.0,
+  "collision": "none on purpose: every piece is small, out of a cat's way or against a wall",
+  "assets": {
+    "SM_Pound_Beacon_Wall": {
+      "key": "beacon_wall",
+      "tris": 1728,
+      "materials": [
+        "MI_Pound_Steel",
+        "MI_Pound_Charcoal",
+        "MI_Pound_DarkGrey"
+      ],
+      "collision_boxes": [],
+      "collision_hulls": []
+    },
+    "SM_Pound_Beacon_Ceiling": {
+      "key": "beacon_ceiling",
+      "tris": 1480,
+      "materials": [
+        "MI_Pound_Steel",
+        "MI_Pound_Charcoal",
+        "MI_Pound_DarkGrey"
+      ],
+      "collision_boxes": [],
+      "collision_hulls": []
+    },
+    "SM_Pound_Beacon_Dome": {
+      "key": "beacon_dome",
+      "tris": 312,
+      "materials": [
+        "MI_Pound_BeaconGlass"
+      ],
+      "collision_boxes": [],
+      "collision_hulls": []
+    },
+    "SM_Pound_Beacon_Reflector": {
+      "key": "beacon_reflector",
+      "tris": 304,
+      "materials": [
+        "MI_Pound_BowlSteel",
+        "MI_Pound_Charcoal",
+        "MI_Pound_Lens_Red"
+      ],
+      "collision_boxes": [],
+      "collision_hulls": []
+    },
+    "SM_Pound_Standby_Wall": {
+      "key": "standby_wall",
+      "tris": 572,
+      "materials": [
+        "MI_Pound_Steel",
+        "MI_Pound_Charcoal",
+        "MI_Pound_Lens_Standby"
+      ],
+      "collision_boxes": [],
+      "collision_hulls": []
+    },
+    "SM_Pound_Kennel_Strike": {
+      "key": "strike",
+      "tris": 698,
+      "materials": [
+        "MI_Pound_DarkGrey",
+        "MI_Pound_Steel",
+        "MI_Pound_ConduitBlue",
+        "MI_Pound_Lens_Red"
+      ],
+      "collision_boxes": [],
+      "collision_hulls": []
+    },
+    "SM_Pound_Evac_Run_1": {
+      "key": "evac_run1",
+      "tris": 712,
+      "materials": [
+        "MI_Pound_DarkGrey",
+        "MI_Pound_Steel",
+        "MI_Pound_ConduitBlue"
+      ],
+      "collision_boxes": [],
+      "collision_hulls": []
+    },
+    "SM_Pound_Evac_Run_2": {
+      "key": "evac_run2",
+      "tris": 808,
+      "materials": [
+        "MI_Pound_DarkGrey",
+        "MI_Pound_Steel",
+        "MI_Pound_ConduitBlue"
+      ],
+      "collision_boxes": [],
+      "collision_hulls": []
+    }
+  }
+}

@@ -89,8 +89,11 @@ COLLISION = {
     "cap1": [(-W / 2 - 3.0, W / 2 + 3.0, _FY - 4.0, 0.0, 0.0, CAP_H)],
     "cap2": [(-W - 3.0, W + 3.0, _FY - 4.0, 0.0, 0.0, CAP_H)],
     # the pad only, 8 high (under the 10 step limit): the cat walks onto the bed and sinks 4 into it.
-    # No collision on the bolster, the bowl or the junction fillers.
+    # No collision on the bolster or the junction fillers.
     "bed": [(-31.4, 31.4, -32.0, 19.0, 0.0, 8.0)],
+    # The bowl is a loose prop (2026-12-21): the engine's generated shape for it had no working collision, so no cat
+    # could take, swat or push one. Wider than the foot, inside the rim: stable, and it does not catch on a neighbour.
+    "bowl": [(-14.5, 14.5, -14.5, 14.5, 0.0, 12.5)],
 }
 
 
