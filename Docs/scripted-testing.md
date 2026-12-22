@@ -118,3 +118,19 @@ check_finish()        # stops play, writes Saved/Pound/Scripted/<stamp>_lockdown
 - **Traps.** `AutomationLibrary.take_high_res_screenshot` ticks the engine from inside the call, which re-enters the tick callback that drives the run: a `busy` flag turns the nested calls away. A still is drawn a frame or two after it is asked for, so every still step is followed by a short hold. The play camera is pulled in close wherever furniture or a wall stands behind the cat (round the pad, in the corridor): a picture that must show one particular thing is better staged in the editor. A dragged box trails about 113 behind the cat, so a carry step ends when the *box* is over the deck (`until=`), not the cat.
 - **A two-player run is not repeatable step for step.** The client's dragged box sometimes hangs back (the parked prop-sync issue), which changes how the rest of that run goes. What the check is for still holds: the two machines are compared at every step.
 - Results on record: `Docs/pound-environment.md` §13 → *Checks on record*.
+
+## The lockdown states check — `pound_lockstates_check.py` (2026-12-21, `Pound_Facility`)
+
+A focused check of States M1 (`Docs/pound-environment.md` §13). It drives the cats in and out of Cat Holding and, at the end of every step, compares what each machine shows (each area's state and exposure, the hatch, the latch) with what the step expects. The two-player run disconnects the client and brings it back twice.
+
+```python
+import unreal; exec(open(r"C:\Projects\CatVentures\Tools\Pound\unreal\pound_lockstates_check.py").read())
+states_check(players=1)      # or 2 (Play As Listen Server). Starts play and returns at once
+# wait for Saved/Pound/Scripted/_lockstates_done.flag, then in a LATER call:
+states_finish()              # stops play, writes Saved/Pound/Scripted/<stamp>_lockstates_<n>p.json
+```
+
+- **One cat:** 11 steps. **Two players:** 19 steps.
+- **Trap: a standalone world says it is a server.** After a disconnect the client's world is the menu map, which runs standalone, so `is_server` cannot tell it from the host. The client's world is the play world that is not the host's.
+- **Trap: a joiner's first frames show the map's defaults** until the actors have replicated. Measure how long that lasts; do not judge the first frame.
+- **Trap: Lumen takes several seconds to settle** after a big light change. Wait about 8 s before a still.

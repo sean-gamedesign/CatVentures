@@ -26,7 +26,8 @@ LEVELS = {"B": -(ROOM_H + SLAB), "G": 0.0, "U": ROOM_H + SLAB, "R": 2 * (ROOM_H 
 ZONES = ["CatHolding", "Garden", "MainHall", "CatWing", "Public", "Clinic", "DogWing", "ServiceYard", "Site",
          "CatUpper", "ClinicUpper", "PublicUpper", "Basement"]
 EXTERNAL = {"CatHolding": "pound_catholding.py",   # zones another generator builds: the shell leaves their cells and walls alone
-            "Lockdown": "pound_lockdown.py"}       # the first encounter (2026-12-17): a layer of its own on top of section 1
+            "Lockdown": "pound_lockdown.py",       # the first encounter (2026-12-17): a layer of its own on top of section 1
+            "LockStates": "pound_lockstates.py"}   # the lockdown states (2026-12-21): areas, emergency and standby lights
 
 ROOMS = {}
 

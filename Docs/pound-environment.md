@@ -4,7 +4,7 @@
 
 **Where the words come from.** Sean's rulings in this phase arrived as pasted briefs he develops with Codex. The decisions are his; the wording may not be. Text in quotation marks below is from those briefs — do not present it as something Sean typed unless it says so.
 
-## 1. Start here (state on 2026-12-20)
+## 1. Start here (state on 2026-12-21)
 
 - **What we are building:** the animal pound the cats break out of, as **one continuous, interconnected facility** — the complete development focus. The approved master plan is §8.
 - **Branch:** `feat/pound-environment`, pushed.
@@ -13,6 +13,7 @@
 - **Extensive environment construction and furnishing are PAUSED (Sean, 2026-12-16).** Sections 2–7 stay an unfurnished shell for now.
 - **Gameplay development has begun: The Lockdown, milestones 1 and 2, is built, played and approved (Sean, 2026-12-17).** The first co-operative encounter, inside Cat Holding in `Pound_Facility`: a scale that lifts a goods hatch in proportion to the weight on it, 212 loose props that count as weight, three-lamp indicators, a hydraulic ram, a sign and floor paint. Committed and pushed. **Everything about it is in §13.**
 - **Multiplayer reliability and the Pound over Steam (2026-12-18/19).** Committed and pushed: the prop-sync fixes 1, 1A, 1B and lost-prop recovery 1C with its safeguards (`Docs/match-destruction.md`), and the grab from the body with mouth contact, Fix 2 and 2B (`Docs/catbase.md`), played and accepted by Sean. **The Pound over Steam — built 2026-12-19, passed Sean's two-PC Steam test on 2026-12-20 (build 27558927), accepted as a functional multiplayer milestone and committed (`68e4d59`):** `Pound_Facility` now runs its own **adventure mode** (`GM_PoundAdventure`: no Chaos HUD, score, objectives or match phases; guests arrive beside a friend; a cat that falls out of the world is put back), the game starts on temporary menus on `Map_PoundMenu`, and multiplayer is friends-only over Steam. All of it: `Docs/multiplayer-steam.md` → *The Pound over Steam*. **The test found one real blocker, shadow-related rendering cost** (facing into the Pound, PC1 ≈ 45 fps and PC2 28–32). **The performance investigation of 2026-12-20 led to Step 1, Nanite on 85 opaque kit meshes: built, played and accepted by Sean the same day, and committed** (PC1 facing in, 44 → 144 fps measured; Sean saw about 103 fps at the Lockdown gate and 140 in the Garden). **Further rendering optimization is parked by Sean.** Steps 2–5 are not approved, and the remaining rendering issues are recorded but not investigated (§12, *Performance investigation*). Attention returns to gameplay and creative development. **Next: Cat Holding's lockdown states.** Operational, Lockdown and Cleared were investigated on 2026-12-20, with lighting studies and a completion rule (all participating cats exit), and nothing is built yet. Sean's preferred Lockdown reference is the 160 cd red treatment. The decisions and M1 wait for his approval (§13 → *The lockdown states*). Parked: the slight stutter on remote cats and the guest's gate, the ~2 s prop pop-in on joining, non-blocking physics polish, co-operative pulling and restoring the 50 collisionless props.
+- **States M1 — built 2026-12-21:** Cat Holding and the cat corridor in Lockdown, Cat Holding's Cleared state, the hatch's permanent latch. §13 → *States M1 as built*. **Superseded the same day (Sean, 2026-12-21):** the everyone-outside rule is to be replaced by a mechanical catch on the hatch, so that players are inside the room when it clears.
 - **Next (Sean, 2026-12-17), in the order he listed them — the multiplayer items are now under way as above; nothing else approved for building:** multiplayer session architecture and adventure persistence design; facility-wide puzzle and progression design; focused multiplayer interaction reliability (§13, *Known issues*); dedicated audio development (§13 holds the hooks and the list of files wanted); preparation for the second external playtest. His production targets and performance targets: `Docs/game-direction.md` §11. The direction and the proposals behind the gameplay: `Docs/game-direction.md` §10–§11 and the creative bible, `Docs/creative-bible/creative-bible.md`.
 - **Needs Sean's approval:** anything in §11 (parked), any change to movement, multiplayer, engine, packaging or Steam, commits, pushes, and edits to `CLAUDE.md` or `Docs/`. Provisional dimensions and modelling decisions inside an approved scope are Claude's to make sensibly (§4); say what was chosen.
 - **Working rhythm (refined by Sean on 2026-12-15):** a short investigation → **a concise chat summary** → Sean's go → build → look at every Blender and Unreal result → an illustrated HTML report **at the completed milestone**, with real renders and reference comparisons → Sean plays. No elaborate HTML proposals, diagrams or mock-ups before a build unless he asks or a significant design decision warrants them (the master plan was such a case). Read docs selectively, decide autonomously inside the approved scope, do not investigate hypothetical edge cases, hand established repetitive modelling to a cheaper model. "I want the majority of our time and token expenditure going towards building the game."
@@ -478,7 +479,40 @@ Eight `USoundBase` slots exist on the placed actors and are empty. Each machine 
 - A reflected C++ change needs the closed-editor build (`CLAUDE.md` → *Build & Development*).
 - Play it by script: `Docs/scripted-testing.md` → *The Lockdown check*.
 
-### The lockdown states — investigation (2026-12-20; nothing built)
+### The lockdown states — States M1 as built (2026-12-21)
+
+**What it is.** Cat Holding and the cat corridor start in Lockdown. Cat Holding clears once, for the rest of the adventure; the corridor has no puzzle yet and stays in Lockdown. The rest of the cat wing and the upper floor keep their lighting. Report: `Saved/.Aura/plans/cat-holding-states-m1-2026-12-21.html`; stills and profiles in `Saved/Pound/LockStates/`.
+
+**Sean's rulings (2026-12-21, from his brief).**
+1. **Completion:** all participating cats outside at the same time for about 1 s; a player who leaves stops counting; Cleared holds for the adventure. **Superseded the same day (Sean, 2026-12-21):** the everyone-outside rule is to be replaced by a mechanical catch on the hatch, so that players are inside the room when it clears.
+2. **The hatch** latches fully open at 135 when the room clears, permanently.
+3. **Light:** Lockdown is the 160 cd red at EV 0.9. Cleared eases to EV 0.45 over about 3 s with the warm pool on. He confirmed later that day that the warm pool is **off** in Lockdown.
+4. **The gate's lamps** are always powered.
+5. **Rooms without windows** get a dim, warm standby light, in the end from believable fittings.
+6. **The siren:** about 15 s of urgency, then quieter, intermittent, distant; it winds down when an area clears. Audio is deferred.
+7. **Lockdown is the default** for areas not cleared, introduced as they are developed.
+
+**How it works** (`CatLockdownArea.h/.cpp`, placed by `unreal/pound_lockstates.py`, zone `LockStates`).
+- **`ACatLockdownArea`,** one per area, always relevant, replicates its state and the server time it changed. Each machine switches its own lights from that. A change more than 2 s old when it arrives (a late joiner) is shown at once.
+- **What belongs to an area is what stands inside its room boxes:** the house lamps, the ceiling fittings' lamp faces, the exposure volume and the `ACatAreaLight`s. A lamp tagged `LockdownAmbient` (the warm pool, tagged by `pound_catholding.py`) is off in Lockdown and on in Cleared.
+- **`ACatAreaLight`:** 13 temporary emergency fittings (red spot lights, 9 in Cat Holding and 4 in the corridor) and one standby light in the store.
+- **The completion rule in M1:** the server looks at the cats ten times a second. A cat is inside while its capsule touches a room box; the doorway counts to the far face of the leaf.
+- **The latch:** `ACatSashGate` replicates `LatchTime`; a latched leaf is driven to 135 and stays.
+- **Debug:** `cat.Lockdown.Status`, `Clear`, `Reset`, `Set <Area> <Operational|Lockdown|Cleared>`, `Show`. Operational is the lighting as it was before M1.
+
+**Checks on record** (`Docs/scripted-testing.md` → *The lockdown states check*; play-in-editor).
+- **One cat 11 of 11 steps; a listen server and a client 19 of 19,** including the doorway, backtracking, a disconnect and two late joins. Two earlier two-player runs failed at the late join (17 and 18 of 19), before the check and the net priority were corrected.
+- The room cleared 1.00 s after the last cat was out. A late joiner showed Cleared and the leaf at 135 after 0.05 s of the map's defaults.
+- The Lockdown check of 12-17 gave the same results with Cat Holding set to Operational. In the two-player run the client's dragged box hung back once (the parked prop-sync issue).
+- **Not tested:** Steam, a packaged build, real latency, more than two cats.
+
+**Cost** (editor play session, V1 view, medians): as built before M1 GPU 5.41 ms and 4,215 shadow-depth draws; Lockdown 4.44 and 2,951; Cleared 4.23 and 2,462.
+
+**Limits.** The fittings are stand-ins and the standby light has no fitting (M2). The red goes out at once; Lumen's bounce light follows over a few seconds. The corridor's red is denser than the hall's. The trolley view measures slightly brighter than the reference still (mean 58 against 50 of 255, with a slightly different framing). No sound slots (M3).
+
+**Future, not approved: the kennel release.** The evacuation system opens every connected kennel, occupied or empty. It does not clear Cat Holding. The closed kennel meshes carry invisible collision blockers that will need replacing.
+
+### The lockdown states — investigation (2026-12-20; the study behind States M1)
 
 **Sean's direction (pasted brief of 2026-12-20; design direction, not build approval).** The facility has three environmental states, and light tells players how far they have progressed through the interconnected facility, with no HUD markers.
 - **Operational.** Hard white fluorescent light and ordinary shelter operations; daylight is still present.

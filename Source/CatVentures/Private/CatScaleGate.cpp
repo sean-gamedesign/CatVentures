@@ -14,6 +14,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerController.h"
 #include "GeometryCollection/GeometryCollectionComponent.h"
 #include "GeometryCollection/GeometryCollectionObject.h"
@@ -336,6 +337,7 @@ ACatSashGate::ACatSashGate()
 	PrimaryActorTick.bCanEverTick = true;
 	bReplicates     = true;
 	bAlwaysRelevant = true;
+	NetPriority     = 3.0f;   // a joiner gets the leaf's height (and its latch) among the first actors (States M1)
 	SetNetUpdateFrequency(30.0f);
 
 	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
@@ -366,6 +368,54 @@ void ACatSashGate::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ACatSashGate, Height);
+	DOREPLIFETIME(ACatSashGate, LatchTime);
+}
+
+namespace
+{
+	double GateServerNow(const AActor* Actor)
+	{
+		const UWorld* World = Actor->GetWorld();
+		if (!World) return 0.0;
+		const AGameStateBase* GS = World->GetGameState();
+		return GS ? GS->GetServerWorldTimeSeconds() : World->GetTimeSeconds();
+	}
+}
+
+void ACatSashGate::Latch()
+{
+	if (!HasAuthority() || IsLatched()) return;
+	LatchTime = (float)GateServerNow(this);
+	ForceNetUpdate();
+	UE_LOG(LogCatVentures, Log, TEXT("[Gate] SRV '%s' latched: the ram drives the leaf to %.0f cm and it stays there (it was at %.0f)"),
+		*GetName(), MaxLift, Height);
+}
+
+void ACatSashGate::Unlatch()
+{
+	if (!HasAuthority() || !IsLatched()) return;
+	LatchTime = -1.0f;
+	ForceNetUpdate();
+	UE_LOG(LogCatVentures, Log, TEXT("[Gate] SRV '%s' unlatched: the leaf follows the scale again"), *GetName());
+}
+
+void ACatSashGate::OnRep_LatchTime()
+{
+	if (!IsLatched()) return;
+	// A latch older than a couple of seconds is news to this machine (it joined after the area cleared):
+	// show the leaf where it is, without the rise, the spring or the sounds.
+	const double Age = GateServerNow(this) - LatchTime;
+	if (Age > 2.0)
+	{
+		ShownHeight  = Height;
+		RunDir       = 0;
+		StillTime    = 0.0f;
+		BounceAmp    = 0.0f;
+		bWasPassable = GetGateState() == ECatGateState::Passable;
+		if (MoveLoop) MoveLoop->Stop();
+		ApplyLeaf();
+		UE_LOG(LogCatVentures, Log, TEXT("[Gate] CLI '%s' was latched %.0f s ago: shown at %.0f cm at once"), *GetName(), Age, ShownHeight);
+	}
 }
 
 float ACatSashGate::BounceOffset() const
@@ -536,7 +586,8 @@ void ACatSashGate::Tick(float DeltaTime)
 
 	if (HasAuthority())
 	{
-		const float Target = Plate ? FMath::Clamp(Plate->GetLoad() * LiftPerUnit, 0.0f, MaxLift) : 0.0f;
+		const float Target = IsLatched() ? MaxLift
+			: (Plate ? FMath::Clamp(Plate->GetLoad() * LiftPerUnit, 0.0f, MaxLift) : 0.0f);
 		float NewHeight = Height;
 		FString RestingOn;
 

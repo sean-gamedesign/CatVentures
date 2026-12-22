@@ -557,7 +557,8 @@ if not HOST:
 LAMPS = 0
 
 
-def lamp(x, y, ceil, cd, radius, kelvin):
+def lamp(x, y, ceil, cd, radius, kelvin, ambient=False):
+    """ambient: not a working light - off in Lockdown, back on once Cleared (tag LockdownAmbient, read by ACatLockdownArea)."""
     global LAMPS
     LAMPS += 1
     put("light", x, y, ceil, "Light_%d" % LAMPS, F_CEIL)
@@ -573,17 +574,20 @@ def lamp(x, y, ceil, cd, radius, kelvin):
     rc.set_editor_property("use_temperature", True)
     rc.set_editor_property("temperature", kelvin)
     _common(r, "Lamp_%d" % LAMPS, RIG, RIG_TAG)
+    if ambient:
+        r.set_editor_property("tags", list(r.tags) + [unreal.Name("LockdownAmbient")])
 
 
-for (x, y, ceil, cd, radius, kelvin) in (
+# The warm pool is ambient light, not working light: off in Lockdown, back on in Cleared (Sean, 2026-12-21).
+for (x, y, ceil, cd, radius, kelvin, *amb) in (
         (225.0, 150.0, HZ, 12.0, 1700.0, 4800.0), (900.0, 150.0, HZ, 12.0, 1700.0, 4800.0), (900.0, 960.0, HZ, 12.0, 1700.0, 4800.0),   # the hall: fill only
-        (300.0, 1010.0, HZ, 320.0, 1300.0, 3200.0),                                                                               # the quiet corner: a warm pool from high up
+        (300.0, 1010.0, HZ, 320.0, 1300.0, 3200.0, True),                                                                         # the quiet corner: a warm pool from high up
         (AXC, 150.0, ROOM_H, 22.0, 900.0, 4300.0), (AXC, 700.0, ROOM_H, 22.0, 900.0, 4300.0),                                    # the aisle
         (1575.0, 250.0, ROOM_H, 24.0, 900.0, 4600.0),                                                                             # laundry
         (1575.0, 675.0, ROOM_H, 30.0, 900.0, 5600.0),                                                                             # wash room: cooler, brighter
         (1575.0, 1012.5, ROOM_H, 9.0, 700.0, 3000.0),                                                                             # store: dim
         (AXC, TRUNK_Y, GAL_TOP, 12.0, 650.0, 3000.0), (AXC, 675.0, GAL_TOP, 8.0, 600.0, 3000.0), (AXC, SOUTH_Y, GAL_TOP, 12.0, 650.0, 3000.0)):
-    lamp(x, y, ceil, cd, radius, kelvin)
+    lamp(x, y, ceil, cd, radius, kelvin, ambient=bool(amb and amb[0]))
 
 saved = "left to the host"
 if not HOST:

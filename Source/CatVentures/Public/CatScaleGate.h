@@ -26,6 +26,9 @@
 // green from the leaf's real clearance, and every state change has a sound slot (all empty for now).
 // Everything here is cosmetic and derived on each machine from the two replicated numbers.
 //
+// States M1 (2026-12-21) adds the latch: when Cat Holding clears (ACatLockdownArea, CatLockdownArea.h) the gate is
+// latched fully open for the rest of the adventure, whatever is on the scale.
+//
 // Weight is authored, not measured: a prop's Weight is set where it is placed (the same table gives its
 // mass), a cat is CatWeight. Contact forces from the solver are noisy and differ per machine; positions
 // on the server do not.
@@ -277,9 +280,26 @@ public:
 
 	ECatGateState GetGateState() const;
 
+	/** Server: latch the leaf fully open for good — the area it lets cats out of has cleared (ACatLockdownArea,
+	 *  States M1, 2026-12-21). The ram drives the leaf to MaxLift, and it stays there whatever is on the scale. */
+	void Latch();
+
+	/** Server, debug: release the latch; the leaf follows the scale again. */
+	void Unlatch();
+
+	bool IsLatched() const { return LatchTime >= 0.0f; }
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void OnConstruction(const FTransform& Transform) override;
+
+	/** When the leaf was latched open, in the game state's server time; below zero = not latched. Replicated so
+	 *  that a player who joins long after it sees the leaf already up, not rising in front of them. */
+	UPROPERTY(ReplicatedUsing = OnRep_LatchTime, VisibleInstanceOnly, BlueprintReadOnly, Category = "Sash Gate")
+	float LatchTime = -1.0f;
+
+	UFUNCTION()
+	void OnRep_LatchTime();
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Sash Gate")
 	TObjectPtr<USceneComponent> Root;

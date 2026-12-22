@@ -173,6 +173,12 @@ Valve's own deadlines for the Fest are in `Docs/multiplayer-steam.md` → *Steam
 
 **An area clears its lockdown when all its puzzles are solved.** Cat Holding's provisional rule is that all participating cats have left the room through the escape route; in solo, that means the one cat. It keeps the scale, its unplanned solutions and the problem of getting the last cat through.
 
+**Update, 2026-12-21 (Sean).**
+- **Seven rulings for Cat Holding,** listed in `Docs/pound-environment.md` §13 → *States M1 as built*: completion, the permanent latch, the light of Lockdown and Cleared, the gate lamps' power, standby light, the siren, and Lockdown as the default elsewhere.
+- **States M1 was built on them.**
+- **A change of direction the same day.** Players should be inside Cat Holding when it transforms. The room is the introductory puzzle: pressure plates, weight, cooperation, and cause and effect between a mechanism and its surroundings. "How does the last cat get out?" is retired in favour of "how do we get enough weight onto the scale?"; harder puzzles come later. A mechanical catch on the hatch will replace the everyone-outside rule.
+- **The kennel release** (future, not approved to build): the evacuation system opens every connected kennel, occupied or empty, in solo and multiplayer. It does not clear Cat Holding.
+
 **Status at the end of 2026-12-20:**
 - **The investigation.** Lighting studies from the play cameras, the completion design and the hatch latch were investigated and reviewed.
 - **Sean's choice.** He prefers the darker, dramatic 160 cd red treatment as the visual reference for Lockdown.
