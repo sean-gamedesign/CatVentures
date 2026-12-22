@@ -176,7 +176,7 @@ Valve's own deadlines for the Fest are in `Docs/multiplayer-steam.md` → *Steam
 **Update, 2026-12-21 (Sean).**
 - **Seven rulings for Cat Holding,** listed in `Docs/pound-environment.md` §13 → *States M1 as built*: completion, the permanent latch, the light of Lockdown and Cleared, the gate lamps' power, standby light, the siren, and Lockdown as the default elsewhere.
 - **States M1 was built on them.**
-- **A change of direction the same day.** Players should be inside Cat Holding when it transforms. The room is the introductory puzzle: pressure plates, weight, cooperation, and cause and effect between a mechanism and its surroundings. "How does the last cat get out?" is retired in favour of "how do we get enough weight onto the scale?"; harder puzzles come later. A mechanical catch on the hatch will replace the everyone-outside rule.
+- **A change of direction the same day.** Players should be inside Cat Holding when it transforms. The room is the introductory puzzle: pressure plates, weight, cooperation, and cause and effect between a mechanism and its surroundings. "How does the last cat get out?" is retired in favour of "how do we get enough weight onto the scale?"; harder puzzles come later. A mechanical catch on the hatch replaced the everyone-outside rule; with its yellow counterweight it was built, played and approved the same day (`Docs/pound-environment.md` §13 → *The catch and the counterweight*).
 - **The kennel release** (future, not approved to build): the evacuation system opens every connected kennel, occupied or empty, in solo and multiplayer. It does not clear Cat Holding.
 
 **Status at the end of 2026-12-20:**

@@ -121,16 +121,17 @@ check_finish()        # stops play, writes Saved/Pound/Scripted/<stamp>_lockdown
 
 ## The lockdown states check — `pound_lockstates_check.py` (2026-12-21, `Pound_Facility`)
 
-A focused check of States M1 (`Docs/pound-environment.md` §13). It drives the cats in and out of Cat Holding and, at the end of every step, compares what each machine shows (each area's state and exposure, the hatch, the latch) with what the step expects. The two-player run disconnects the client and brings it back twice.
+Rewritten the same day for the catch and the counterweight (`Docs/pound-environment.md` §13); the first version, for the retired everyone-outside rule, is in `d978816`. It drives the cats, records every machine in every frame, and judges each step: the room's state, the hatch, the lamps, the hold time, and the counterweight's place on every machine.
 
 ```python
 import unreal; exec(open(r"C:\Projects\CatVentures\Tools\Pound\unreal\pound_lockstates_check.py").read())
-states_check(players=1)      # or 2 (Play As Listen Server). Starts play and returns at once
+states_check("solo")         # or "multi", "ram", "mech", "rush" (these four need Play As Listen Server)
 # wait for Saved/Pound/Scripted/_lockstates_done.flag, then in a LATER call:
-states_finish()              # stops play, writes Saved/Pound/Scripted/<stamp>_lockstates_<n>p.json
+states_finish()              # stops play, writes Saved/Pound/Scripted/<stamp>_catch_<suite>.json
 ```
 
-- **One cat:** 11 steps. **Two players:** 19 steps.
+- **`solo`** (19 steps): partial loads, pulses too short to count, a stalled machine, solving with the big box, the reset. **`multi`** (19): solving together, disconnects, late joins before, during and after the rise. **`ram`** (18): cats pushing at the part-open gate. **`mech`** (9): the counterweight's mast. **`rush`** (10): how soon a cat can be out.
+- **A test must be able to fail.** The first stall step passed with the fix or without it: its stall was too short to finish the hold either way. Work out what the old code would have done with the step's numbers.
 - **Trap: a standalone world says it is a server.** After a disconnect the client's world is the menu map, which runs standalone, so `is_server` cannot tell it from the host. The client's world is the play world that is not the host's.
 - **Trap: a joiner's first frames show the map's defaults** until the actors have replicated. Measure how long that lasts; do not judge the first frame.
 - **Trap: Lumen takes several seconds to settle** after a big light change. Wait about 8 s before a still.

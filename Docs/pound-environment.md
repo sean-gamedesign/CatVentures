@@ -13,7 +13,8 @@
 - **Extensive environment construction and furnishing are PAUSED (Sean, 2026-12-16).** Sections 2–7 stay an unfurnished shell for now.
 - **Gameplay development has begun: The Lockdown, milestones 1 and 2, is built, played and approved (Sean, 2026-12-17).** The first co-operative encounter, inside Cat Holding in `Pound_Facility`: a scale that lifts a goods hatch in proportion to the weight on it, 212 loose props that count as weight, three-lamp indicators, a hydraulic ram, a sign and floor paint. Committed and pushed. **Everything about it is in §13.**
 - **Multiplayer reliability and the Pound over Steam (2026-12-18/19).** Committed and pushed: the prop-sync fixes 1, 1A, 1B and lost-prop recovery 1C with its safeguards (`Docs/match-destruction.md`), and the grab from the body with mouth contact, Fix 2 and 2B (`Docs/catbase.md`), played and accepted by Sean. **The Pound over Steam — built 2026-12-19, passed Sean's two-PC Steam test on 2026-12-20 (build 27558927), accepted as a functional multiplayer milestone and committed (`68e4d59`):** `Pound_Facility` now runs its own **adventure mode** (`GM_PoundAdventure`: no Chaos HUD, score, objectives or match phases; guests arrive beside a friend; a cat that falls out of the world is put back), the game starts on temporary menus on `Map_PoundMenu`, and multiplayer is friends-only over Steam. All of it: `Docs/multiplayer-steam.md` → *The Pound over Steam*. **The test found one real blocker, shadow-related rendering cost** (facing into the Pound, PC1 ≈ 45 fps and PC2 28–32). **The performance investigation of 2026-12-20 led to Step 1, Nanite on 85 opaque kit meshes: built, played and accepted by Sean the same day, and committed** (PC1 facing in, 44 → 144 fps measured; Sean saw about 103 fps at the Lockdown gate and 140 in the Garden). **Further rendering optimization is parked by Sean.** Steps 2–5 are not approved, and the remaining rendering issues are recorded but not investigated (§12, *Performance investigation*). Attention returns to gameplay and creative development. **Next: Cat Holding's lockdown states.** Operational, Lockdown and Cleared were investigated on 2026-12-20, with lighting studies and a completion rule (all participating cats exit), and nothing is built yet. Sean's preferred Lockdown reference is the 160 cd red treatment. The decisions and M1 wait for his approval (§13 → *The lockdown states*). Parked: the slight stutter on remote cats and the guest's gate, the ~2 s prop pop-in on joining, non-blocking physics polish, co-operative pulling and restoring the 50 collisionless props.
-- **States M1 — built 2026-12-21:** Cat Holding and the cat corridor in Lockdown, Cat Holding's Cleared state, the hatch's permanent latch. §13 → *States M1 as built*. **Superseded the same day (Sean, 2026-12-21):** the everyone-outside rule is to be replaced by a mechanical catch on the hatch, so that players are inside the room when it clears.
+- **States M1 — built 2026-12-21:** Cat Holding and the cat corridor in Lockdown, Cat Holding's Cleared state, the hatch's permanent latch. §13 → *States M1 as built*. **Superseded the same day:** the everyone-outside rule.
+- **The catch and the counterweight — built, played and approved by Sean, 2026-12-21.** Enough weight on the scale for half a second, and a mechanical catch takes the hatch; the room clears at that moment, with the players inside it. A yellow counterweight on a two-to-one pulley shows how much weight is still missing. §13 → *The catch and the counterweight*.
 - **Next (Sean, 2026-12-17), in the order he listed them — the multiplayer items are now under way as above; nothing else approved for building:** multiplayer session architecture and adventure persistence design; facility-wide puzzle and progression design; focused multiplayer interaction reliability (§13, *Known issues*); dedicated audio development (§13 holds the hooks and the list of files wanted); preparation for the second external playtest. His production targets and performance targets: `Docs/game-direction.md` §11. The direction and the proposals behind the gameplay: `Docs/game-direction.md` §10–§11 and the creative bible, `Docs/creative-bible/creative-bible.md`.
 - **Needs Sean's approval:** anything in §11 (parked), any change to movement, multiplayer, engine, packaging or Steam, commits, pushes, and edits to `CLAUDE.md` or `Docs/`. Provisional dimensions and modelling decisions inside an approved scope are Claude's to make sensibly (§4); say what was chosen.
 - **Working rhythm (refined by Sean on 2026-12-15):** a short investigation → **a concise chat summary** → Sean's go → build → look at every Blender and Unreal result → an illustrated HTML report **at the completed milestone**, with real renders and reference comparisons → Sean plays. No elaborate HTML proposals, diagrams or mock-ups before a build unless he asks or a significant design decision warrants them (the master plan was such a case). Read docs selectively, decide autonomously inside the approved scope, do not investigate hypothetical edge cases, hand established repetitive modelling to a cheaper model. "I want the majority of our time and token expenditure going towards building the game."
@@ -390,6 +391,8 @@ Asked by Sean after the two-PC Steam test (`Docs/multiplayer-steam.md` → *The 
 
 **MUST READ before touching `CatScaleGate.h/.cpp`, `Tools/Pound/loose_props.py`, `unreal/pound_loose.py`, `unreal/pound_lockdown.py`, `unreal/pound_lockdown_check.py`, kit batch 7 or `/Game/Pound/Loose/`.** The first co-operative encounter, inside Cat Holding in `Pound_Facility`. Built on 2026-12-17 in two milestones; Sean played both, approved both and had them committed. Text in quotation marks is from his briefs (see the note at the top of this file).
 
+> **2026-12-21: the hatch no longer works in proportion all the way.** Below, wherever one cat lifts the gate to 64, two boxes hold it at 51, green means 47 or more, or stepping off always shuts it, read *The catch and the counterweight* instead. The rest of this section stands.
+
 ### What it is
 
 - Sean's pressure-plate proposal (`Docs/game-direction.md` §10), built on Claude's recommendation as a **scale** and not a switch. A weighing pad on the free floor of the holding hall lifts a vertical gate over the hall's south door **in proportion to what stands on it**: one cat's weight lifts it 64, and a cat passes from 47. Step off and it comes down. The hall's south door is the exit; the aisle's south door has the same gate with no scale and stays shut.
@@ -455,6 +458,36 @@ Measured in play: a cat on the pad, load 1.00, deck down 6.4, gate 64. One big b
 - Round the pad and in the corridor the play camera is pulled in close by the furniture and the wall behind the cat.
 - The Chaos HUD still shows *(gone since 2026-12-19 — `Pound_Facility` runs the adventure mode)*. There is no sound.
 
+### The catch and the counterweight (2026-12-21, built, played and approved by Sean)
+
+**What it does.** The scale alone lifts the hatch only as far as a catch, too low for a cat. Enough weight for half a second and the catch takes it: at that moment the room clears, the ram drives the leaf on to 135, and it stays there for the rest of the adventure whatever is on the scale. The question the puzzle asks is "how do we get enough weight onto the scale?".
+
+| Number (`ACatSashGate`) | Value | Why |
+|---|---|---|
+| `CatchLoad` | 1.17 cats | one cat alone is not enough; a cat and one big box (1.40) or two cats are |
+| `CatchHeight` | 40 | under the 47 a cat needs, so nobody leaves before the room clears |
+| `LiftCurve` | 1.6 | height = 40 × (load / 1.17)^1.6: one cat lifts it 31 |
+| `CatchHoldSeconds` | **0.5** | first 0.5, then 1.0, and back to 0.5 after Sean's second playtest ("too long"). Counted from the leaf reaching the catch, 0.13 s after the weight lands |
+| `DriveSpeed` / `MaxLift` | 50 cm/s / 135 | the ram, once caught |
+
+- **A stall is not holding.** One frame adds at most 0.1 s to the hold. The host hitches for about 0.35 s when a player drops out, and before this that one frame could finish the hold.
+- **Lamps:** red shut, amber lifting or not enough, green **caught**.
+- **The room** clears because `ACatLockdownArea::ExitGate` is latched; no rule looks at where the cats are any more.
+- **After a debug reset** the catch re-arms only once the weight has come off the scale.
+
+**The counterweight** (`ACatGateCounterweight`, blocks by `pound_lockdown.py`) stands in a guarded mast west of the hatch. The gap between the yellow weight and the yellow stop is the weight still missing: 80 with nothing on the scale, 18 with one cat, 0 at the catch. Then the stop gives way and the weight goes to the floor.
+- **Two to one:** the gate hangs on a travelling sheave, so the weight moves twice as far as the gate and the gap is large enough to read from the scale. The weight lands before the gate is fully up; a take-up reel on the head stands for the slack rope.
+- **It decides nothing.** Each machine works it out from its own gate's height, so nothing is replicated for it and late joiners and resets come out right.
+- **Collision:** only one still box, matching the visible mast; the moving parts have none. The camera ignores it.
+- **Why there and why so chunky:** the camera on the scale looks along this wall at about 30°. Flat marks on the door's jambs (the first version) could not be read from the scale; things that stand out from the wall and move up and down can.
+- It is **a working prototype in plain blocks.** Finished shapes, a landing bounce and dust, and sound come later.
+
+**Sean's verdict (second playtest, 2026-12-21):** it looks great, the gap communicates the need for more weight, the mechanism feels believable and the clearing feels rewarding. **Accepted for now:** a player who runs straight through the hatch can miss part of the room's change (the quickest is out 0.3 s after the catch, a sprint from the scale takes 1.4 s). To be judged again when the environmental audio and finished lighting transitions exist.
+
+**Checks on record, with the 0.5 s hold:** solo 19 of 19 steps, two players 19, mast 9, ramming 18, rushing the door 10; the Lockdown check 11 of 11 with one cat and 12 of 12 with two. **Not tested:** Steam, a packaged build, real latency, more than two cats, props thrown at the mast, the frame rate. Reports: `Saved/.Aura/plans/cat-holding-catch-m1-2026-12-21.html` and `cat-holding-counterweight-2026-12-21.html`.
+
+**The order Sean gave for later, none approved to build:** the kennel release, then States M2 (permanent emergency fixtures, with rotating red beacons and a steady emergency light under them), then States M3 (transitions and audio).
+
 ### Sound — the hooks, and the files wanted (for the audio milestone)
 
 Eight `USoundBase` slots exist on the placed actors and are empty. Each machine plays them from what its own scale and gate do, so nothing more is replicated: put an asset in a slot and it plays.
@@ -484,7 +517,7 @@ Eight `USoundBase` slots exist on the placed actors and are empty. Each machine 
 **What it is.** Cat Holding and the cat corridor start in Lockdown. Cat Holding clears once, for the rest of the adventure; the corridor has no puzzle yet and stays in Lockdown. The rest of the cat wing and the upper floor keep their lighting. Report: `Saved/.Aura/plans/cat-holding-states-m1-2026-12-21.html`; stills and profiles in `Saved/Pound/LockStates/`.
 
 **Sean's rulings (2026-12-21, from his brief).**
-1. **Completion:** all participating cats outside at the same time for about 1 s; a player who leaves stops counting; Cleared holds for the adventure. **Superseded the same day (Sean, 2026-12-21):** the everyone-outside rule is to be replaced by a mechanical catch on the hatch, so that players are inside the room when it clears.
+1. **Completion:** all participating cats outside at the same time for about 1 s; a player who leaves stops counting; Cleared holds for the adventure. **Superseded the same day:** the room now clears when the catch takes the hatch (*The catch and the counterweight*, above).
 2. **The hatch** latches fully open at 135 when the room clears, permanently.
 3. **Light:** Lockdown is the 160 cd red at EV 0.9. Cleared eases to EV 0.45 over about 3 s with the warm pool on. He confirmed later that day that the warm pool is **off** in Lockdown.
 4. **The gate's lamps** are always powered.
@@ -496,7 +529,7 @@ Eight `USoundBase` slots exist on the placed actors and are empty. Each machine 
 - **`ACatLockdownArea`,** one per area, always relevant, replicates its state and the server time it changed. Each machine switches its own lights from that. A change more than 2 s old when it arrives (a late joiner) is shown at once.
 - **What belongs to an area is what stands inside its room boxes:** the house lamps, the ceiling fittings' lamp faces, the exposure volume and the `ACatAreaLight`s. A lamp tagged `LockdownAmbient` (the warm pool, tagged by `pound_catholding.py`) is off in Lockdown and on in Cleared.
 - **`ACatAreaLight`:** 13 temporary emergency fittings (red spot lights, 9 in Cat Holding and 4 in the corridor) and one standby light in the store.
-- **The completion rule in M1:** the server looks at the cats ten times a second. A cat is inside while its capsule touches a room box; the doorway counts to the far face of the leaf.
+- **The completion rule in M1 (retired the same day; the code is in `d978816`):** the server looks at the cats ten times a second. A cat is inside while its capsule touches a room box; the doorway counts to the far face of the leaf.
 - **The latch:** `ACatSashGate` replicates `LatchTime`; a latched leaf is driven to 135 and stays.
 - **Debug:** `cat.Lockdown.Status`, `Clear`, `Reset`, `Set <Area> <Operational|Lockdown|Cleared>`, `Show`. Operational is the lighting as it was before M1.
 

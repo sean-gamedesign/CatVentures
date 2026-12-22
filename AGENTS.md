@@ -42,7 +42,7 @@ At wrap-up Codex updates the external production records and next-session handof
   - **The building.** The shell of the whole building exists and section 1 (Cat Holding) is furnished. Wide construction is paused.
   - **The Lockdown** (the scale and the goods hatch) is built and approved.
   - **The Pound over Steam** passed Sean's two-PC test, and performance Step 1 (Nanite on the kit) was accepted. Both are committed and pushed, through `71bba12`.
-  - **Investigated and reviewed, not built:** Cat Holding's lockdown states (§13 → *The lockdown states*). Sean prefers the 160 cd red as the Lockdown reference.
+  - **Built and approved, 2026-12-21:** Cat Holding's lockdown states (States M1), and the hatch's catch with its counterweight (§13). Sean's Lockdown reference is the 160 cd red.
   - **Waiting for Sean:** the remaining creative decisions and M1.
 - `Docs/plans/pound-masterplan.html` — the facility master plan, approved 2026-12-15 as the working architectural direction: four floor plans, the links between floors, human and cat-only routes, seven construction sections. `pound-holding-block-plan.html` beside it is section 1 as first proposed; both are built as far as the shell goes.
 - `Docs/game-direction.md` — what the game is; §10 says what the creative bible settles and what it only proposes; §11 (2026-12-17) holds the puzzle design principle, the next priorities, the production targets and the performance targets.
