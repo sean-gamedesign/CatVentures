@@ -163,7 +163,7 @@ Others: `pound_highlight_check.py` (is the lit object the one taken), `pound_per
 
 ## The exposure check - `pound_exposure_check.py` (2026-12-21, `Pound_Facility`)
 
-Does the picture's brightness depend on where the camera is? Each view is photographed twice in one session: as the map is, and with no exposure volume reaching past its walls (play world only). Same view, same light, so the difference IS the exposure.
+**It sees only faults of the exposure volumes:** it turns the camera, not the cat, and compares each view with itself. The highlight has its own check, next section. Does the picture's brightness depend on where the camera is? Each view is photographed twice in one session: as the map is, and with no exposure volume reaching past its walls (play world only). Same view, same light, so the difference IS the exposure.
 
 ```python
 import unreal; exec(open(r"C:\Projects\CatVentures\Tools\Pound\unreal\pound_exposure_check.py").read(), globals())
@@ -177,3 +177,26 @@ Then `python Tools/Pound/unreal/pound_exposure_read.py tag`. Flag: `_expo.flag`.
 - **`nan` for the gallery views is right:** the camera is inside a wall there and the picture is black. Judge those by the EV column.
 - **Trap: a wait that looks for "any recent flag" finds the last check's.** Wait for the check's own name.
 - **`along_the_front` (suite `mech`) can fail on time:** once in three runs the cat stood 1.1 s after the jump of the step before, then ran the same route at the same speed and was cut off. Run it again before believing it.
+
+## The highlight's light check - `pound_highlight_light_check.py` (2026-12-22, `Pound_Facility`)
+
+Does lighting an object change the room? The camera stands still and the **cat** turns, as Sean found it. Run it after any change to `PP_GrabHighlight`, the highlight component or the exposure.
+
+```python
+import unreal; exec(open(r"C:\Projects\CatVentures\Tools\Pound\unreal\pound_highlight_light_check.py").read(), globals()); auto(0)
+hll("tag", "turn")                                     # the cat's full turn, line off and on, in all four states (about 60 s)
+hll("tag", "switch", ("Operational", "PowerFailure"))  # each fade in slow motion, one object to the next, fast hopping (40 s)
+hll("tag", "switch", ("Lockdown", "Cleared"))
+hll("tag", "read")                                     # the line in shade and in sun: look at these pictures (50 s)
+hll("tag", "clear")                                    # the three-second clearing with something lit and without (35 s)
+session_stop()                                         # in a later call, after each; the flag is _hll_<tag>_<what>[_<initials>].flag
+auto(-1)                                               # last, as always
+```
+
+Then `python Tools/Pound/unreal/pound_highlight_light_read.py tag`: "all ok", or the rows that fail. Pictures: `Saved/Pound/HighlightLight/`. Limits: 0.03 stops over the room, 0.12 in any one part, 0.06 on the clearing.
+
+- **It can fail:** on the material as it was, every row with something lit failed, at 0.25 to 1.0 stops, but one (a towel in shade just after the clearing, 0.00, taken while the light was still settling).
+- **Trap: `take_high_res_screenshot` is not the frame on screen;** it draws the view again at another size. This check uses `shot`, which is.
+- **Trap: bounced light settles for up to 10 s** after a power cut or a clearing. Take the pair of pictures one straight after the other, or wait.
+- **Trap: a cat put down beside a box nudges it.** In the switching test only the still part of the picture is judged tile by tile.
+- **Trap: `cam_place()` puts a camera in the editor's map, and the next Python call saves the map with it** (the `lines` exposure check and `clip()` use it; this check does not). Afterwards run `cam_remove()` and look at `git status`; to get the exact file back, load another map, restore the file, load it again.

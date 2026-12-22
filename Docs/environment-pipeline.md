@@ -136,6 +136,8 @@ A prop a cat can move in multiplayer has to be a Geometry Collection: the prop s
 
 ## Traps
 
+- **A full-screen material that reads the picture from custom shader code must divide it by the exposure:** `Col.rgb *= View.OneOverPreExposure;` right after `SceneTextureLookup(UV, 14, false)`. The SceneTexture node does it by itself, the function does not, and the engine multiplies the result by the exposure either way (for materials placed before the tone mapper). Without it the whole picture darkens while the material is on (`PP_GrabHighlight`, 2026-12-22).
+- **`delete_all_material_expressions` on a material the play sessions had used tripped an engine assertion (`!IsRooted()`) and left the editor's Python unusable** (2026-12-22; it took a restart). To change a shader's text, set `code` on the existing Custom node and recompile, as `pound_highlight.py` now does.
 - **The editor's git integration stages assets when it saves them.** A later save leaves the index holding an old version: `git add` each asset again immediately before committing.
 - **Live Coding patches die with the editor.** A C++ change that only ran as a patch is silently gone after a restart; do a closed-editor `Build.bat`.
 - `EditorAssetLibrary.load_asset` returns `None` during a play session; use `unreal.load_object`.
