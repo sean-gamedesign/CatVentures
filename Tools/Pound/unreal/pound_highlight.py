@@ -11,6 +11,10 @@
 #                 the line like anything else;
 #   Adapt ....... the line is at least this many times as bright as what is under it, so it holds in sunlight;
 #   Key ......... a soft dark edge just outside the object, so a pale line reads on a pale object.
+#   exposure .... the engine multiplies what this returns by the exposure, so the picture must be divided by it first. The
+#                 SceneTexture node does that by itself; SceneTextureLookup, called from custom code, does NOT. Without the
+#                 division the whole room went 0.4-0.8 stops darker whenever anything was lit (found by Sean, 2026-12-22).
+#                 Check: pound_highlight_light_check.py.
 # The approved look (Art Direction Bible 04; Sean, 2026-12-21) is the defaults below. The study behind them:
 # Saved/.Aura/plans/interaction-readability-2026-12-21.html. The pass runs before motion blur and tone mapping.
 import unreal
@@ -23,6 +27,7 @@ TINT = (1.0, 0.74, 0.38)
 HLSL = r"""
 float2 UV = GetDefaultSceneTextureUV(Parameters, 14);
 float4 Col = SceneTextureLookup(UV, 14, false);
+Col.rgb *= View.OneOverPreExposure;
 if (Amount <= 0.001) return Col.rgb;
 float2 PX = View.BufferSizeAndInvSize.zw * (View.ViewSizeAndInvSize.y / 1080.0);
 #define CD(u) SceneTextureLookup(u, 13, false).r
@@ -62,38 +67,46 @@ m = unreal.load_object(None, "%s.%s" % (path, NAME)) if EAL.does_asset_exist(pat
 if not m:
     m = AT.create_asset(NAME, DIR, unreal.Material, unreal.MaterialFactoryNew())
     print("CREATED: " + path)
-MEL.delete_all_material_expressions(m)
-m.set_editor_property("material_domain", unreal.MaterialDomain.MD_POST_PROCESS)
-m.set_editor_property("blendable_location", unreal.BlendableLocation.BL_SCENE_COLOR_AFTER_DOF)
-c = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -300, 0)
-c.set_editor_property("code", HLSL)
-c.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
-c.set_editor_property("description", "UpperEdges")
-srcs = []
-for k, v in SCALARS.items():
-    x = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -700, 70 * len(srcs))
-    x.set_editor_property("parameter_name", k)
-    x.set_editor_property("default_value", v)
-    srcs.append((k, x))
-t = MEL.create_material_expression(m, unreal.MaterialExpressionVectorParameter, -700, 70 * len(srcs))
-t.set_editor_property("parameter_name", "Tint")
-t.set_editor_property("default_value", unreal.LinearColor(*TINT, 1.0))
-srcs.append(("Tint", t))
-srcs.append(("WP", MEL.create_material_expression(m, unreal.MaterialExpressionWorldPosition, -700, 760)))
-T = unreal.SceneTextureId
-for nm, sid in (("S0", T.PPI_POST_PROCESS_INPUT0), ("S1", T.PPI_CUSTOM_DEPTH), ("S2", T.PPI_SCENE_DEPTH), ("S3", T.PPI_WORLD_NORMAL)):
-    x = MEL.create_material_expression(m, unreal.MaterialExpressionSceneTexture, -1000, 200 * len(srcs))   # wired in so the shader may read them
-    x.set_editor_property("scene_texture_id", sid)
-    srcs.append((nm, x))
-ins = []
-for k, _ in srcs:
-    i = unreal.CustomInput()
-    i.set_editor_property("input_name", k)
-    ins.append(i)
-c.set_editor_property("inputs", ins)
-for k, x in srcs:
-    assert MEL.connect_material_expressions(x, "", c, k), k
-MEL.connect_material_property(c, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+old = MEL.get_material_property_input_node(m, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+if old and not globals().get("HIGHLIGHT_REBUILD"):
+    # The material is there: change the shader's text and leave its nodes. Deleting all of them once a play session has used
+    # the material trips an engine assertion that takes the editor's Python down with it (2026-12-22). New inputs or defaults
+    # need HIGHLIGHT_REBUILD = True, in an editor that has not played yet.
+    old.set_editor_property("code", HLSL)
+    print("MODIFIED: %s (shader text)" % path)
+else:
+    MEL.delete_all_material_expressions(m)
+    m.set_editor_property("material_domain", unreal.MaterialDomain.MD_POST_PROCESS)
+    m.set_editor_property("blendable_location", unreal.BlendableLocation.BL_SCENE_COLOR_AFTER_DOF)
+    c = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -300, 0)
+    c.set_editor_property("code", HLSL)
+    c.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    c.set_editor_property("description", "UpperEdges")
+    srcs = []
+    for k, v in SCALARS.items():
+        x = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -700, 70 * len(srcs))
+        x.set_editor_property("parameter_name", k)
+        x.set_editor_property("default_value", v)
+        srcs.append((k, x))
+    t = MEL.create_material_expression(m, unreal.MaterialExpressionVectorParameter, -700, 70 * len(srcs))
+    t.set_editor_property("parameter_name", "Tint")
+    t.set_editor_property("default_value", unreal.LinearColor(*TINT, 1.0))
+    srcs.append(("Tint", t))
+    srcs.append(("WP", MEL.create_material_expression(m, unreal.MaterialExpressionWorldPosition, -700, 760)))
+    T = unreal.SceneTextureId
+    for nm, sid in (("S0", T.PPI_POST_PROCESS_INPUT0), ("S1", T.PPI_CUSTOM_DEPTH), ("S2", T.PPI_SCENE_DEPTH), ("S3", T.PPI_WORLD_NORMAL)):
+        x = MEL.create_material_expression(m, unreal.MaterialExpressionSceneTexture, -1000, 200 * len(srcs))   # wired in so the shader may read them
+        x.set_editor_property("scene_texture_id", sid)
+        srcs.append((nm, x))
+    ins = []
+    for k, _ in srcs:
+        i = unreal.CustomInput()
+        i.set_editor_property("input_name", k)
+        ins.append(i)
+    c.set_editor_property("inputs", ins)
+    for k, x in srcs:
+        assert MEL.connect_material_expressions(x, "", c, k), k
+    MEL.connect_material_property(c, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
 MEL.recompile_material(m)
 EAL.save_loaded_asset(m, False)
 print("SAVED: %s | %d pixel instructions" % (path, MEL.get_statistics(m).get_editor_property("num_pixel_shader_instructions")))
