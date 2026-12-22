@@ -171,15 +171,17 @@ Valve's own deadlines for the Fest are in `Docs/multiplayer-steam.md` → *Steam
 - **Lockdown:** fluorescents off and red emergency lighting on. Daylight remains and sirens sound. The blue conduit, the scale, the gate and the clearance lamps stay readable.
 - **Cleared:** the local emergency lighting goes out and the siren winds down. Fluorescents stay off; daylight and ambient light remain. Looking back, players can see the areas they have cleared.
 
-**An area clears its lockdown when all its puzzles are solved.** Cat Holding's provisional rule is that all participating cats have left the room through the escape route; in solo, that means the one cat. It keeps the scale, its unplanned solutions and the problem of getting the last cat through.
+**An area clears its lockdown when all its puzzles are solved.** **Cat Holding's approved rule (Sean, 2026-12-21): it clears the moment the mechanical catch takes the hatch,** with the cats still inside. The scale must carry enough weight, 1.17 cats, for 0.5 seconds without a break; a yellow counterweight shows how much is missing; the hatch then rises to full height and stays open for good. *(Corrected 2026-12-21. The provisional rule of 12-20, that every participating cat had to be outside, is retired.)*
 
 **Update, 2026-12-21 (Sean).**
 - **Seven rulings for Cat Holding,** listed in `Docs/pound-environment.md` §13 → *States M1 as built*: completion, the permanent latch, the light of Lockdown and Cleared, the gate lamps' power, standby light, the siren, and Lockdown as the default elsewhere.
 - **States M1 was built on them.**
 - **A change of direction the same day.** Players should be inside Cat Holding when it transforms. The room is the introductory puzzle: pressure plates, weight, cooperation, and cause and effect between a mechanism and its surroundings. "How does the last cat get out?" is retired in favour of "how do we get enough weight onto the scale?"; harder puzzles come later. A mechanical catch on the hatch replaced the everyone-outside rule; with its yellow counterweight it was built, played and approved the same day (`Docs/pound-environment.md` §13 → *The catch and the counterweight*).
-- **The kennel release** (future, not approved to build): the evacuation system opens every connected kennel, occupied or empty, in solo and multiplayer. It does not clear Cat Holding.
+- **The kennel release** (approved, built and played 2026-12-21): the evacuation system opens every connected kennel, occupied or empty, in solo and multiplayer. It does not clear Cat Holding.
 
-**Status at the end of 2026-12-20:**
+**The opening, as built (2026-12-21; lengths provisional).** The cats wake in shut kennels on an ordinary day (14 s), the power fails (4 s, daylight only), emergency power comes on (8 s), and the evacuation circuit opens every connected kennel at 26 s. Sean played it that night: it "felt good", and he is happy with the direction. **Sound and music are now the biggest missing element;** he and Codex develop them in a separate session, and no audio work is approved here.
+
+**Status at the end of 2026-12-20 (history):**
 - **The investigation.** Lighting studies from the play cameras, the completion design and the hatch latch were investigated and reviewed.
 - **Sean's choice.** He prefers the darker, dramatic 160 cd red treatment as the visual reference for Lockdown.
 - **Waiting for his approval.** The remaining decisions and the first implementation milestone (M1).

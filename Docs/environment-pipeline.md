@@ -112,7 +112,7 @@ finish_import(man="arch_manifest.json")       # materials by slot name, checks, 
 - **Section 1 is built by its own generator in host mode:** `pound_catholding.py`, run inside the facility map, leaves out its own ground, sun and sky, stands its two south doors open and uses clear glass in its high east and south windows and roof monitor. Run on its own it still builds `Pound_CatHolding` exactly as before.
 - **Wall letters** in the plan: `W` wall · `N` low wall + window · `T` window over window · `D` door · `G` glazed screen · `A` arch · `S` arch + low wall · `O` open bay with lintel · `C` wall with a cat opening · `R` rail · `F` fence · `Y` yard wall · `H` high window · `_` nothing. An edge is `("v", i, j)` on the line x = i beside cell (i, j), or `("h", i, j)` on the line y = j above it.
 - **Both generators run inside one editor transaction that is cancelled at the end,** so a run leaves nothing in the undo history and earlier undo steps survive (*Traps*).
-- **Lighting a whole building:** exposure is locked by a bounded post-process volume per roofed place, and the open-air value is the unbound one; many shadow-casting movable lamps are the render-thread cost — measure with lamp shadows off before blaming the number of actors (`Docs/pound-environment.md` §12).
+- **Lighting a whole building:** exposure is locked by a bounded post-process volume per roofed place, and the open-air value is the unbound one; **a volume's blend radius reaches through walls,** which shows as soon as two neighbours hold different values (`Docs/pound-environment.md` §13, *One exposure value cannot leak*); many shadow-casting movable lamps are the render-thread cost — measure with lamp shadows off before blaming the number of actors (`Docs/pound-environment.md` §12).
 
 ## Changing an asset
 
@@ -154,6 +154,8 @@ A prop a cat can move in multiplayer has to be a Geometry Collection: the prop s
   - The override is redundant once the parent is flagged, so restore such instances from git rather than commit them. This happened to 14 instances during Step 1.
   - A new opaque base material therefore goes into `NANITE_MATERIALS`, and `nanite_usage()` runs before `nanite()` or the import.
   - A cooked build still needs the flag on the base: without it, it draws the default material.
+
+- **A turning beam does not need a turning light (2026-12-21).** Rotating a shadowed lamp redraws its shadow map every frame. A light function that reads only the texture coordinate goes into the engine's light-function atlas (128-pixel tiles), and the lamp and its cached shadows stay still. The atlas is 8-bit, so the function cannot pass 1: set the lamp's candela for the peak. In a spot light, uv.x is up and uv.y is right.
 
 ## Handing modelling to a cheaper model
 

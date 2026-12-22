@@ -135,3 +135,45 @@ states_finish()              # stops play, writes Saved/Pound/Scripted/<stamp>_c
 - **Trap: a standalone world says it is a server.** After a disconnect the client's world is the menu map, which runs standalone, so `is_server` cannot tell it from the host. The client's world is the play world that is not the host's.
 - **Trap: a joiner's first frames show the map's defaults** until the actors have replicated. Measure how long that lasts; do not judge the first frame.
 - **Trap: Lumen takes several seconds to settle** after a big light change. Wait about 8 s before a still.
+
+## The integrated pass - `pound_opening_check.py` (2026-12-21, `Pound_Facility`)
+
+Shares `pound_session.py`: a check is a generator, `session(...)` runs it in play, and it leaves a table in `Saved/Pound/Scripted/<name>.json` and a flag `_<name>.flag`. `session_stop()` goes in a LATER call.
+
+```python
+import unreal; exec(open(r"C:\Projects\CatVentures\Tools\Pound\unreal\pound_opening_check.py").read(), globals())
+whole(1)                     # or 2, 4: from a shut kennel to the cleared hatch, out and back, with real input
+opening_mp()                 # four players; some leave and come back at each stage. Then opening_mp_report()
+kennels()                    # nobody gets out of a shut kennel; outside=True, style=0|1: nor in. open_control=True: the control
+swing()                      # the release with a cat leaning on the bars and one in a door's way
+tools()                      # commands, swat, carry, weigh, a late join, sending props home
+last()                       # a bowl lost out of the world; the frames of a puzzle reset
+routes()                     # floor routes with every door open
+stills(folder, ...); clip("release"|"beacons"|"clear"|"winddown"|"highlight"); film_opening()
+cam_remove(); auto(-1)       # ALWAYS last: the checks place a camera in the saved map and hold cat.Opening.Auto
+```
+
+Others: `pound_highlight_check.py` (is the lit object the one taken), `pound_perfcheck.py` (`perf(tag)`, `perf_moves()`), `pound_smallprops_check.py`. The older checks need `cat.Opening.Auto 0`.
+
+- **A check that finds nothing needs a control.** "Nobody got into a shut kennel" was also true of open ones: the approach jumped over them. With a proper approach the open ones let 29 of 31 in.
+- **Trap: a climb in progress undoes a teleport.** The next try then starts where the last one ended. Wait 0.45 s before placing the cat.
+- **Trap: a route traced in the editor ignores what play has moved,** such as open doors. Trace it in the play world (`floor_path`).
+- **Trap: `csvprofile` asked for as the last capture closes is lost.** Leave 2 s between captures.
+- **Trap: a prop left alone for some 15 s is asleep,** and behaves differently from one just touched. Test both.
+
+## The exposure check - `pound_exposure_check.py` (2026-12-21, `Pound_Facility`)
+
+Does the picture's brightness depend on where the camera is? Each view is photographed twice in one session: as the map is, and with no exposure volume reaching past its walls (play world only). Same view, same light, so the difference IS the exposure.
+
+```python
+import unreal; exec(open(r"C:\Projects\CatVentures\Tools\Pound\unreal\pound_exposure_check.py").read(), globals())
+expo("tag", "orbits")        # a still cat, its camera going round it, at four places. "lines": straight moves. "hold": does it settle?
+expo_walk("tag")             # the three-second clearing, then a walk out through the hatch and back
+cam_remove(); auto(-1)       # last, as always
+```
+
+Then `python Tools/Pound/unreal/pound_exposure_read.py tag`. Flag: `_expo.flag`.
+
+- **`nan` for the gallery views is right:** the camera is inside a wall there and the picture is black. Judge those by the EV column.
+- **Trap: a wait that looks for "any recent flag" finds the last check's.** Wait for the check's own name.
+- **`along_the_front` (suite `mech`) can fail on time:** once in three runs the cat stood 1.1 s after the jump of the step before, then ran the same route at the same speed and was cut off. Run it again before believing it.
