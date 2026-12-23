@@ -20,6 +20,36 @@ bool UCatMovementComponent::OwnsSteering() const
 		&& !HasAnimRootMotion() && !CurrentRootMotion.HasOverrideVelocity();
 }
 
+float UCatMovementComponent::SteerAngle() const
+{
+	const float Off = FRotator::NormalizeAxis(Acceleration.ToOrientationRotator().Yaw - Velocity.ToOrientationRotator().Yaw);
+	return (Off < -170.0f) ? Off + 360.0f : Off;
+}
+
+bool UCatMovementComponent::CanRunRound(float Off) const
+{
+	if (Velocity.SizeSquared2D() < FMath::Square(60.0f) || !UpdatedComponent || !GetWorld())
+	{
+		return false;
+	}
+	const FVector Dir = Velocity.GetSafeNormal2D();
+	const FVector Side = FVector(-Dir.Y, Dir.X, 0.0f) * FMath::Sign(Off);
+	const FVector Feet = UpdatedComponent->GetComponentLocation();
+	const float Half = CharacterOwner ? CharacterOwner->GetSimpleCollisionHalfHeight() : 22.0f;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(CatRunRound), false, CharacterOwner);
+	for (const FVector& Out : { Side * 24.0f, Side * 24.0f + Dir * 20.0f })
+	{
+		FHitResult Hit;
+		const FVector From = Feet + Out;
+		if (!GetWorld()->LineTraceSingleByChannel(Hit, From, From - FVector(0.0f, 0.0f, Half + MaxStepHeight + 5.0f),
+			UpdatedComponent->GetCollisionObjectType(), Params))
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
 float UCatMovementComponent::GetMaxAcceleration() const
 {
 	const float Base = Super::GetMaxAcceleration();
@@ -38,8 +68,14 @@ void UCatMovementComponent::CalcVelocity(float DeltaTime, float Friction, bool b
 	if (OwnsSteering() && DeltaTime >= MIN_TICK_TIME && SpeedNow > 1.0f && Acceleration.SizeSquared2D() > 1.0f
 		&& CharacterOwner && CharacterOwner->GetLocalRole() != ROLE_SimulatedProxy)
 	{
-		const float TravelYaw = Velocity.ToOrientationRotator().Yaw;
-		const float Off = FRotator::NormalizeAxis(Acceleration.ToOrientationRotator().Yaw - TravelYaw);
+		const float Off = SteerAngle();
+		if (FMath::Abs(Off) > SteerMaxAngle && CanRunRound(Off))
+		{
+			// A reversal: brake into it and keep running round. No dead stop, no turning on the spot.
+			const float NewSpeed = FMath::FInterpConstantTo(SpeedNow, FMath::Min(ReverseSpeed, SpeedNow), DeltaTime, ReverseBrake);
+			Velocity = (Velocity * (NewSpeed / SpeedNow)).RotateAngleAxis(FMath::Sign(Off) * ReverseRate * DeltaTime, FVector::UpVector);
+			return;
+		}
 		if (FMath::Abs(Off) <= SteerMaxAngle)
 		{
 			// The gaits' own top speeds, not MaxWalkSpeed: a boost or a slope must not move the corners.
@@ -75,8 +111,8 @@ void UCatMovementComponent::PhysicsRotation(float DeltaTime)
 	if (Velocity.SizeSquared2D() > FMath::Square(40.0f))
 	{
 		const float TravelYaw = Velocity.ToOrientationRotator().Yaw;
-		const float Off = FRotator::NormalizeAxis(InputYaw - TravelYaw);
-		if (FMath::Abs(Off) <= SteerMaxAngle)
+		const float Off = SteerAngle();
+		if (FMath::Abs(Off) <= SteerMaxAngle || CanRunRound(Off))
 		{
 			Want = TravelYaw + FMath::Clamp(Off * BodyLead, -BodyLeadMax, BodyLeadMax);
 		}

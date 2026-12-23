@@ -1,3 +1,4 @@
+import math
 # Cat Feel: timed ground-movement trials, measured or filmed.  (2026-12-22)
 #
 # pound_scripted.py ties its steering change to the jump; this one drives a timeline of real inputs and records facing,
@@ -329,3 +330,15 @@ def feel_checks():
             ft("mantle", [(3.0, (0, 1))], jump=[(1.0, 0.25)], start=(1625, 620), yaw=90.0),
             ft("carry", [(0.3, None), (2.0, (0, -1)), (2.8, (1, -1)), (3.4, None)], grab=[(0.1, 3.2)], start=(-1240, 955), yaw=90.0),
             ft("swat", [(0.6, None), (1.6, (0, 1))], swat=[0.2, 1.0], start=(-1500, 965), yaw=90.0)]
+
+
+def feel_small():
+    """Small adjustments: single and repeated taps at several angles, a creep, and reversals on a beam and beside an edge."""
+    a = lambda d: (math.sin(math.radians(d)), math.cos(math.radians(d)))
+    T = [ft("tap%d" % d, [(0.1, a(d))], tail=0.9) for d in (0, 20, 45, 90, 180)]
+    T += [ft("taps45", [(0.1, a(45)), (0.35, None), (0.45, a(45)), (0.7, None), (0.8, a(45))], tail=0.8),
+          ft("creep", [(2.5, (0, .35))]), ft("walk90cm", [(2.5, (0, .375))]),
+          ft("beam_reverse", [(1.2, (0, 1)), (2.2, (0, -1))], start=(925, 652.5), yaw=0.0, z=70.0),
+          ft("rev_L", [(1.2, (0, 1)), (2.4, (-.1, -1))]), ft("rev_R", [(1.2, (0, 1)), (2.4, (.1, -1))]),
+          ft("rev_twice", [(1.2, (0, 1)), (1.8, (0, -1)), (2.4, (0, 1))])]
+    return T

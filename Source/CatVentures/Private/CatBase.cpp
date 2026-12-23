@@ -2268,11 +2268,12 @@ void ACatBase::UpdateTurnInPlace()
 		{
 			Reason = TEXT("switched off");
 		}
-		else if (!bInputFresh)
+		else if (!bInputFresh && (!CatFeel::IsOn() || FMath::Abs(DeltaToInput) <= 6.0f))
 		{
+			// Cat Feel (2026-12-22): a tap means "face that way". The cat finishes the turn it was asked for.
 			Reason = TEXT("input released");
 		}
-		else if (FMath::Abs(DeltaToInput) <= TurnGoExit())
+		else if (bInputFresh && FMath::Abs(DeltaToInput) <= TurnGoExit())
 		{
 			Reason = TEXT("aligned");
 			bHandOver = true;
@@ -2513,9 +2514,43 @@ void ACatBase::UpdateFeelPose(float DeltaTime)
 	FeelHipYaw   = Limit * FMath::Tanh(FeelTrailYaw / Limit);   // never a hard stop at the limit
 	FeelChestYaw = -FeelHipYaw;
 
-	FeelGaitRate = CatFeel::IsOn()
-		? FMath::GetMappedRangeValueClamped(FVector2D(240.0f, 390.0f), FVector2D(FeelWalkClipRate, FeelSprintClipRate), Speed)
-		: 1.0f;
+	if (!CatFeel::IsOn())
+	{
+		FeelGaitRate = 1.0f;
+		FeelStride = 1.0f;
+		FeelLegAlpha = FeelTailAlpha = FeelTailYaw = FeelTailYawVel = 0.0f;
+		return;
+	}
+	// Cadence, then stride: together they cover the ground the cat really covers. The second line is how fast the clips'
+	// planted paws sweep back at that speed, measured from the clips (walk 22, trot 88, run 210 cm/s with their rates).
+	const auto Along = [this](float Creep, float Walk, float Sprint)
+	{
+		return Speed < 240.0f
+			? FMath::GetMappedRangeValueClamped(FVector2D(90.0f, 240.0f), FVector2D(Creep, Walk), Speed)
+			: FMath::GetMappedRangeValueClamped(FVector2D(240.0f, 390.0f), FVector2D(Walk, Sprint), Speed);
+	};
+	FeelGaitRate = Along(FeelCreepClipRate, FeelWalkClipRate, FeelSprintClipRate);
+	const float ClipSweep = Along(22.0f, 88.0f, 210.0f) * FMath::Min(Speed / 90.0f, 1.0f) * FeelGaitRate;
+	FeelStride = FMath::Clamp(Speed / FMath::Max(ClipSweep, 1.0f), 1.0f, FeelStrideMax);
+
+	// Only a cat walking on its own feet: the launch clip, a turn on the spot, a jump and a carry keep their own paws.
+	const bool bStriding = bShow && !bGoStartStep && !bGoPivot && !bGoSkid && SpeedType != ECatMoveType::Turn;
+	const float WantLegs = bStriding ? FMath::GetMappedRangeValueClamped(FVector2D(15.0f, 60.0f), FVector2D(0.0f, 1.0f), Speed) : 0.0f;
+	FeelLegAlpha = FMath::FInterpConstantTo(FeelLegAlpha, WantLegs, Dt, bIsOnGround ? 8.0f : 16.0f);
+
+	// The tail is up at a walk and streams out at a sprint; in a turn it swings wide and comes back late.
+	FeelTailAlpha = FMath::FInterpConstantTo(FeelTailAlpha, bShow ? 1.0f : 0.0f, Dt, 5.0f);
+	const float Raise = Speed < 200.0f
+		? FMath::GetMappedRangeValueClamped(FVector2D(10.0f, 80.0f), FVector2D(FeelTailStand, FeelTailWalk), Speed)
+		: FMath::GetMappedRangeValueClamped(FVector2D(250.0f, 370.0f), FVector2D(FeelTailWalk, FeelTailSprint), Speed);
+	FeelTailRaise = FMath::FInterpTo(FeelTailRaise, Raise, Dt, 4.0f);
+	const float TailGoal = FeelTailYawMax * FMath::Clamp(-FeelTurnRate / FMath::Max(FeelFullLeanTurnRate, 1.0f), -1.0f, 1.0f);
+	for (int32 i = 0; i < 2; ++i)
+	{
+		const float H = 0.5f * Dt;
+		FeelTailYawVel += (90.0f * (TailGoal - FeelTailYaw) - 9.0f * FeelTailYawVel) * H;
+		FeelTailYaw += FeelTailYawVel * H;
+	}
 }
 
 void ACatBase::BeginSwatTrace(USkeletalMeshComponent* MeshComp, FName SocketName)

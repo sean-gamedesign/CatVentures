@@ -55,7 +55,15 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "1.0"))
 	float BodyFollow = 16.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "30.0"))
-	float BodyMaxRate = 480.0f;
+	float BodyMaxRate = 720.0f;
+
+	/** A reversal: the cat brakes to this speed (at this rate, cm/s2) while its travel whips round (deg/s) in a tight running U. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "0.0"))
+	float ReverseSpeed = 90.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "0.0"))
+	float ReverseBrake = 2600.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "60.0"))
+	float ReverseRate = 700.0f;
 
 	/** Extra push off from a standstill, gone by this speed: a tap is a step, a press is a start. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "1.0"))
@@ -70,4 +78,9 @@ public:
 private:
 	/** The new steering applies: switched on, walking, and nothing else (a carry, a takeover) owns the body. */
 	bool OwnsSteering() const;
+
+	/** Input minus travel, degrees. Straight back always goes the same way round, so client and server never disagree. */
+	float SteerAngle() const;
+	/** Is this a reversal the cat can run round? Not off the side of a beam or a ledge. */
+	bool CanRunRound(float Off) const;
 };

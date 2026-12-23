@@ -45,6 +45,8 @@ class CATVENTURES_API ACatBase : public ACharacter
 {
 	GENERATED_BODY()
 
+	friend struct FCatAnimProxy;   // Cat Feel: the body layer reads the Feel* values below
+
 	// The traversal component is an extension of the character (owns traversal verbs'
 	// movement takeovers) — it reaches the mantle mirror RPC and anim-state setters.
 	friend class UCatTraversalComponent;
@@ -1827,9 +1829,35 @@ protected:
 
 	/** Cat Feel: the walking clips' playback rate, so the paws step nearer to the ground they cover. 1 = as before. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "0.5", ClampMax = "2.5"))
-	float FeelWalkClipRate = 1.3f;
+	float FeelWalkClipRate = 1.45f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "0.5", ClampMax = "2.5"))
 	float FeelSprintClipRate = 1.5f;
+
+	/** Cat Feel: how fast the walking clips play when creeping (they were made for 20 cm/s). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "0.5", ClampMax = "4.0"))
+	float FeelCreepClipRate = 2.2f;
+	/** Cat Feel: longest the legs' swing may be stretched, and how far (cm) a planted paw is held against the clip. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "1.0", ClampMax = "2.5"))
+	float FeelStrideMax = 2.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "0.0", ClampMax = "20.0"))
+	float FeelPawHoldMax = 9.0f;
+	/** Cat Feel: tail carriage, degrees up from the clip: standing, walking, sprinting. And how far it swings out in a turn. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel")
+	float FeelTailStand = 25.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel")
+	float FeelTailWalk = 75.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel")
+	float FeelTailSprint = 10.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel")
+	float FeelTailYawMax = 60.0f;
+
+	// Cat Feel: what UCatAnimInstance reads. Worked out on every machine, never replicated.
+	float FeelLegAlpha = 0.0f;
+	float FeelTailAlpha = 0.0f;
+	float FeelStride = 1.0f;
+	float FeelTailRaise = 0.0f;
+	float FeelTailYaw = 0.0f;
+	float FeelTailYawVel = 0.0f;
 
 	/** Cat Feel: standing turn before a start: where it begins, where the cat walks off, how fast (deg, deg, deg/s). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "20.0", ClampMax = "180.0"))

@@ -1,0 +1,223 @@
+#include "CatAnimInstance.h"
+
+#include "CatBase.h"
+#include "BonePose.h"
+#include "Components/SkeletalMeshComponent.h"
+
+void FCatAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
+{
+	FAnimInstanceProxy::PreUpdate(InAnimInstance, DeltaSeconds);
+
+	const ACatBase* Cat = InAnimInstance ? Cast<ACatBase>(InAnimInstance->GetOwningActor()) : nullptr;
+	const USkeletalMeshComponent* Mesh = InAnimInstance ? InAnimInstance->GetSkelMeshComponent() : nullptr;
+	if (!Cat || !Mesh)
+	{
+		LegAlpha = TailAlpha = 0.0f;
+		return;
+	}
+	Dt = DeltaSeconds;
+	bFreshUpdate = true;
+	ToWorld   = Mesh->GetComponentTransform();
+	LegAlpha  = InAnimInstance->IsAnyMontagePlaying() ? 0.0f : Cat->FeelLegAlpha;
+	TailAlpha = Cat->FeelTailAlpha;
+	Stride    = Cat->FeelStride;
+	HoldMax   = Cat->FeelPawHoldMax;
+	TailRaise = Cat->FeelTailRaise;
+	TailYaw   = Cat->FeelTailYaw;
+
+	FVector Travel = ToWorld.InverseTransformVectorNoScale(Cat->GetVelocity());
+	Travel.Z = 0.0f;
+	if (Travel.Normalize())
+	{
+		TravelDir = Travel;
+	}
+}
+
+void FCatAnimProxy::CacheBoneIndices(const FBoneContainer& Bones)
+{
+	static const FName Names[4][3] = {
+		{ TEXT("UpperArm_L"), TEXT("Forearm_L"), TEXT("Hand_L") },
+		{ TEXT("UpperArm_R"), TEXT("Forearm_R"), TEXT("Hand_R") },
+		{ TEXT("Thigh_L"),    TEXT("Shin_L"),    TEXT("Foot_L") },
+		{ TEXT("Thigh_R"),    TEXT("Shin_R"),    TEXT("Foot_R") } };
+	static const FName TailNames[8] = { TEXT("tail"), TEXT("tail_1"), TEXT("tail_2"), TEXT("tail_3"),
+		TEXT("tail_4"), TEXT("tail_5"), TEXT("tail_6"), TEXT("tail_7") };
+
+	auto Find = [&Bones](FName Name)
+	{
+		const int32 Index = Bones.GetPoseBoneIndexForBoneName(Name);
+		return Index == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Index));
+	};
+	for (int32 i = 0; i < 4; ++i)
+	{
+		Legs[i].Upper = Find(Names[i][0]);
+		Legs[i].Lower = Find(Names[i][1]);
+		Legs[i].Paw   = Find(Names[i][2]);
+	}
+	Root = Find(TEXT("Root"));
+	Tail.Reset();
+	for (const FName& Name : TailNames)
+	{
+		const FCompactPoseBoneIndex Index = Find(Name);
+		if (Index.IsValid())
+		{
+			Tail.Add(Index);
+		}
+	}
+	CachedSerial = Bones.GetSerialNumber();
+	bBonesCached = true;
+}
+
+bool FCatAnimProxy::Evaluate(FPoseContext& Output)
+{
+	if (LegAlpha <= 0.001f && TailAlpha <= 0.001f)
+	{
+		for (FLeg& Leg : Legs)
+		{
+			Leg.bPlanted = Leg.bSeeded = false;
+			Leg.Offset = FVector::ZeroVector;
+		}
+		Drop = 0.0f;
+		return false;   // the AnimBP exactly as it is
+	}
+
+	EvaluateAnimationNode(Output);
+
+	const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
+	if (!bBonesCached || CachedSerial != Bones.GetSerialNumber())
+	{
+		CacheBoneIndices(Bones);
+	}
+
+	const float Step = bFreshUpdate ? FMath::Clamp(Dt, 0.0f, 0.1f) : 0.0f;
+	bFreshUpdate = false;
+
+	FCSPose<FCompactPose> Pose;
+	Pose.InitPose(Output.Pose);
+
+	// ── Legs ──────────────────────────────────────────────────────────
+	bool bLegsOk = LegAlpha > 0.001f && Root.IsValid();
+	for (const FLeg& Leg : Legs)
+	{
+		bLegsOk = bLegsOk && Leg.Upper.IsValid() && Leg.Lower.IsValid() && Leg.Paw.IsValid();
+	}
+	if (bLegsOk)
+	{
+		FVector Goal[4];
+		float NeedDrop = 0.0f;
+		for (int32 i = 0; i < 4; ++i)
+		{
+			FLeg& Leg = Legs[i];
+			const FVector Hip = Pose.GetComponentSpaceTransform(Leg.Upper).GetLocation();
+			const FVector Paw = Pose.GetComponentSpaceTransform(Leg.Paw).GetLocation();
+
+			// Longer strides: the paw's reach fore and aft of its own hip, along the way the cat is going.
+			const float Reach = FVector::DotProduct(Paw - Hip, TravelDir);
+			Goal[i] = Paw + TravelDir * (Reach * (Stride - 1.0f) * LegAlpha);
+
+			// Planted: low, and swinging back under the cat.
+			if (!Leg.bSeeded)
+			{
+				Leg.LastPaw = Paw;
+				Leg.LowestZ = Paw.Z;
+				Leg.bSeeded = true;
+			}
+			if (Step > KINDA_SMALL_NUMBER)
+			{
+				const float Back = -FVector::DotProduct(Paw - Leg.LastPaw, TravelDir) / Step;
+				Leg.LastPaw = Paw;
+				Leg.LowestZ = FMath::Min(Paw.Z, Leg.LowestZ + 4.0f * Step);
+				const bool bDown = Back > 25.0f && Paw.Z < Leg.LowestZ + 2.8f && LegAlpha > 0.5f;
+				if (bDown)
+				{
+					const FVector World = ToWorld.TransformPosition(Goal[i]);
+					if (!Leg.bPlanted)
+					{
+						Leg.Held = World + Leg.Offset;
+					}
+					FVector Off = Leg.Held - World;
+					Off.Z = 0.0f;
+					Leg.Offset = Off.GetClampedToMaxSize(HoldMax);
+					Leg.Held = World + Leg.Offset;   // past its limit the paw is dragged, never stretched
+				}
+				else
+				{
+					Leg.Offset *= FMath::Exp(-14.0f * Step);
+				}
+				Leg.bPlanted = bDown;
+			}
+			Goal[i] += ToWorld.InverseTransformVectorNoScale(Leg.Offset) * LegAlpha;
+
+			if (Leg.bPlanted)
+			{
+				const FVector Knee = Pose.GetComponentSpaceTransform(Leg.Lower).GetLocation();
+				const float Len  = 0.985f * ((Knee - Hip).Size() + (Paw - Knee).Size());
+				const float Flat = FVector::Dist2D(Goal[i], Hip);
+				const float High = FMath::Sqrt(FMath::Max(Len * Len - Flat * Flat, 0.0f));
+				NeedDrop = FMath::Max(NeedDrop, (Hip.Z - Goal[i].Z) - High);
+			}
+		}
+
+		// A long stride sinks the body a little so the planted leg can reach.
+		Drop = FMath::FInterpTo(Drop, FMath::Clamp(NeedDrop, 0.0f, 3.5f), Step, 12.0f);
+		if (Drop > 0.01f)
+		{
+			FTransform T = Pose.GetComponentSpaceTransform(Root);
+			T.AddToTranslation(FVector(0.0f, 0.0f, -Drop * LegAlpha));
+			Pose.LocalBlendCSBoneTransforms({ FBoneTransform(Root, T) }, 1.0f);
+		}
+
+		for (int32 i = 0; i < 4; ++i)
+		{
+			const FLeg& Leg = Legs[i];
+			FTransform Upper = Pose.GetComponentSpaceTransform(Leg.Upper);
+			FTransform Lower = Pose.GetComponentSpaceTransform(Leg.Lower);
+			FTransform Paw   = Pose.GetComponentSpaceTransform(Leg.Paw);
+			const FVector A = Upper.GetLocation(), B = Lower.GetLocation(), C = Paw.GetLocation();
+			const float LenA = (B - A).Size(), LenB = (C - B).Size();
+			FVector To = Goal[i] - A;
+			const float Want = To.Size();
+			if (LenA < 1.0f || LenB < 1.0f || Want < 1.0f || FVector::DistSquared(Goal[i], C) < 0.0004f)
+			{
+				continue;
+			}
+			// Everything below the knee moves as one piece, so a cat's hock keeps the bend the clip gave it.
+			const float Dist = FMath::Clamp(Want, FMath::Abs(LenA - LenB) + 0.5f, 0.995f * (LenA + LenB));
+			To /= Want;
+			FVector Bend = (B - A) - To * FVector::DotProduct(B - A, To);
+			if (!Bend.Normalize())
+			{
+				continue;
+			}
+			const float Along = (LenA * LenA + Dist * Dist - LenB * LenB) / (2.0f * Dist);
+			const float Out   = FMath::Sqrt(FMath::Max(LenA * LenA - Along * Along, 0.0f));
+			const FVector NewB = A + To * Along + Bend * Out;
+			const FVector NewC = A + To * Dist;
+
+			Upper.SetRotation((FQuat::FindBetweenVectors(B - A, NewB - A) * Upper.GetRotation()).GetNormalized());
+			Lower.SetRotation((FQuat::FindBetweenVectors(C - B, NewC - NewB) * Lower.GetRotation()).GetNormalized());
+			Lower.SetLocation(NewB);
+			Paw.SetLocation(NewC);   // and the paw keeps the clip's own angle to the ground
+			Pose.LocalBlendCSBoneTransforms({ FBoneTransform(Leg.Upper, Upper), FBoneTransform(Leg.Lower, Lower), FBoneTransform(Leg.Paw, Paw) }, 1.0f);
+		}
+	}
+
+	// ── Tail ──────────────────────────────────────────────────────────
+	if (TailAlpha > 0.001f && Tail.Num() > 0)
+	{
+		// Carried from the base, straightening towards the tip; the sideways trail grows along it.
+		static const float RaiseShare[8] = { 0.34f, 0.24f, 0.16f, 0.10f, 0.06f, 0.04f, 0.03f, 0.03f };
+		static const float YawShare[8]   = { 0.06f, 0.08f, 0.10f, 0.12f, 0.14f, 0.16f, 0.17f, 0.17f };
+		for (int32 i = 0; i < Tail.Num(); ++i)
+		{
+			FTransform T = Pose.GetComponentSpaceTransform(Tail[i]);
+			const FQuat Lift(FVector::XAxisVector, FMath::DegreesToRadians(-TailRaise * RaiseShare[i] * TailAlpha));
+			const FQuat Swing(FVector::UpVector, FMath::DegreesToRadians(TailYaw * YawShare[i] * TailAlpha));
+			T.SetRotation((Swing * Lift * T.GetRotation()).GetNormalized());
+			Pose.LocalBlendCSBoneTransforms({ FBoneTransform(Tail[i], T) }, 1.0f);
+		}
+	}
+
+	FCSPose<FCompactPose>::ConvertComponentPosesToLocalPoses(Pose, Output.Pose);
+	return true;
+}
