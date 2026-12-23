@@ -303,7 +303,7 @@ def feel_run(trials, name, cvars=None, film=None, fps=60, players=1, map_name="P
                     unreal.log_warning("CatFeel INVALID_SETUP %s %s" % (tr["name"], cur["setup"][-1]))
                     if st["invalid"] >= 3:
                         raise RuntimeError("three invalid setups: the harness, not the cat")
-                elif st["again"] >= 6 and not (ok(own) and ok(srv)):
+                elif st["again"] >= 6 and any(abs(o[0]) > 2.0 or o[1] > 5.0 for o in (own, srv)):   # one still dropping to the floor is left to land
                     st["again"] = 0
                     put_at_start(tr, (pawn, auth))
                     cur["resets"] += 1

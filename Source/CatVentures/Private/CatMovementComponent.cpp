@@ -77,25 +77,8 @@ bool UCatMovementComponent::CanRunRound(float Off) const
 	FVector At = UpdatedComponent->GetComponentLocation();
 	FVector From = At;
 	float Left = FMath::Abs(Off);
-	for (int32 i = 1; i <= 30 && Left > 25.0f; ++i)
+	const auto IsClear = [&]()
 	{
-		float Step;
-		if (Left > SteerMaxAngle)
-		{
-			Pace = FMath::FInterpConstantTo(Pace, FMath::Min(ReverseSpeed, Pace), Dt, ReverseBrake);
-			Step = ReverseRate * Dt;
-		}
-		else
-		{
-			Step = FMath::Min(SteerRate(Pace) * Dt, Left * (1.0f - FMath::Exp(-SteerSettle * Dt)));
-		}
-		Left -= Step;
-		Dir = Dir.RotateAngleAxis(Turn * Step, FVector::UpVector);
-		At += Dir * Pace * Dt;
-		if (i % 3 != 0 && Left > 25.0f)
-		{
-			continue;
-		}
 		FHitResult Floor;
 		const FVector Over = At + Outward;
 		if (!GetWorld()->LineTraceSingleByChannel(Floor, Over, Over - FVector(0.0f, 0.0f, Half + MaxStepHeight + 5.0f), Channel, Params, Response)
@@ -111,6 +94,38 @@ bool UCatMovementComponent::CanRunRound(float Off) const
 			return false;
 		}
 		From = At;
+		return true;
+	};
+	for (int32 i = 1; i <= 30 && Left > 25.0f; ++i)
+	{
+		float Step;
+		if (Left > SteerMaxAngle)
+		{
+			Pace = FMath::FInterpConstantTo(Pace, FMath::Min(ReverseSpeed, Pace), Dt, ReverseBrake);
+			Step = ReverseRate * Dt;
+		}
+		else
+		{
+			Step = FMath::Min(SteerRate(Pace) * Dt, Left * (1.0f - FMath::Exp(-SteerSettle * Dt)));
+		}
+		Left -= Step;
+		Dir = Dir.RotateAngleAxis(Turn * Step, FVector::UpVector);
+		At += Dir * Pace * Dt;
+		if ((i % 3 == 0 || Left <= 25.0f) && !IsClear())
+		{
+			return false;
+		}
+	}
+	// The arc sets the cat down to one side of the way it came, so the first of the way back is looked at too: something
+	// it has just run past may be standing there.
+	const FVector Back = Acceleration.GetSafeNormal2D() * 15.0f;
+	for (int32 i = 0; i < 3; ++i)
+	{
+		At += Back;
+		if (!IsClear())
+		{
+			return false;
+		}
 	}
 	return true;
 }
