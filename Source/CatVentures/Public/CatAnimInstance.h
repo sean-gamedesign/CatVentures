@@ -79,6 +79,7 @@ private:
 	float Brace = 0.0f;        // a hard reversal: how far the cat has gathered itself
 	float Drop = 0.0f;
 	bool  bNewGait = false;    // the new clips may be playing: their body curves must be applied even in the air
+	float Braking = 0.0f;      // 1 = in a sprint's stop: the hind paws brake in turn
 	float GaitRate = 1.0f;     // how fast the AnimBP plays the clips
 };
 

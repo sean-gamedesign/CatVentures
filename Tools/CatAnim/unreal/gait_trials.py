@@ -24,3 +24,15 @@ def gait_jobs(name, gait=1, films=("trot", "sprint"), views=("side", "game"), me
     V = {"side": dict(every=1, view=(-230, 0, 42), size=(960, 540), fov=34), "game": dict(every=2, view="game", size=(960, 540)),
          "rear": dict(every=1, view=(0, -200, 95), size=(960, 540), fov=30)}
     return J + [dict(trials=F, name=name + "_" + v, film=V[v], cvars=cv) for v in views]
+
+
+def gait_stops(x=0):
+    """Sprint releases at eight moments of the stride (0.42 s), an immediate restart, a reversal out of the stop, a trot stop, and small taps."""
+    S = [(0.0, 99.0)]
+    T = [ft("rel_%d" % i, [(1.8 + i * 0.0525, (0, 1))], sprint=S, start=(x, -1300), tail=1.0) for i in range(8)]
+    T += [ft("restart", [(1.8, (0, 1)), (1.95, None), (3.0, (0, 1))], sprint=S, start=(x, -1300)),
+          ft("rel_reverse", [(1.8, (0, 1)), (1.95, None), (3.0, (0, -1))], sprint=S, start=(x, -1300)),
+          ft("tap_fwd", [(0.05, (0, 1))], tail=1.0), ft("tap_fwd2", [(0.1, (0, 1))], tail=1.0),
+          ft("taps_fwd", [(0.05, (0, 1)), (0.4, None), (0.45, (0, 1)), (0.8, None), (0.85, (0, 1)), (1.05, None), (1.1, (0, 1))], tail=1.0),
+          ft("taps_step", [(0.1, (0, 1)), (0.45, None), (0.55, (0, 1)), (0.9, None), (1.05, (0, 1)), (1.3, None), (1.4, (0, 1))], tail=1.0)]
+    return T

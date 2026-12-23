@@ -54,6 +54,7 @@ void FCatAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
 	}
 	Stride    = Cat->FeelStride;
 	bNewGait  = Cat->bFeelNewGait;
+	Braking   = FMath::FInterpConstantTo(Braking, bNewGait && Cat->bGoSkid ? 1.0f : 0.0f, DeltaSeconds, bNewGait && Cat->bGoSkid ? 20.0f : 6.0f);
 	GaitRate  = FMath::Max(FMath::Abs(Cat->FeelGaitRate), 0.1f);
 	HoldMax   = Cat->FeelPawHoldMax;
 	StepTime  = Cat->FeelPawStepTime;
@@ -219,19 +220,26 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 				// In the stride the clip says which paw is down. In a launch, a stop or a turn on the spot the clips let
 				// loaded paws ride along with the body, so there any paw resting on the floor counts.
 				const bool bSettled = LegAlpha > 0.5f && SteadyFor > 0.25f;
-				const bool bDown = (bSettled || StepTime <= 0.0f)
+				// A sprint's stop lowers the whole cat, so there the hind paws are judged by the floor itself. They brake in turn: one
+				// is planted and the body passes over it while the other steps ahead under the hips; what is left over is a short skid.
+				const float Brake = i >= 2 ? Braking : 0.0f;
+				const float Hold = FMath::Lerp(HoldMax, 8.0f, Brake);
+				const float Lead = FMath::Lerp(FMath::Min(GroundSpeed * 0.05f, HoldMax * 0.8f), FMath::Min(GroundSpeed * 0.085f, 16.0f), Brake);
+				const float OverFloor = Paw.Z - FloorPoint.Z + (FloorNormal.X * (Paw.X - FloorPoint.X) + FloorNormal.Y * (Paw.Y - FloorPoint.Y)) / FloorNormal.Z;
+				const bool bDown = Brake > 0.5f ? HoldAlpha > 0.3f && OverFloor < 4.5f : (bSettled || StepTime <= 0.0f)
 					? LegAlpha > 0.5f && Back > 25.0f && Paw.Z < Leg.LowestZ + 2.8f
 					: HoldAlpha > 0.3f && Back > -60.0f && Paw.Z < Leg.LowestZ + 2.0f;
 				// ...and a paw swinging forward along the floor is picked up, not scuffed.
 				const bool bScuff = !bSettled && StepTime > 0.0f && Back < -60.0f && Paw.Z < Leg.LowestZ + StepLift;
-				Leg.Clear = FMath::FInterpTo(Leg.Clear, bScuff ? 0.7f * StepLift : 0.0f, Step, 25.0f);
+				// A small tap ends while a paw is still up: it is put down at once, it does not hang and sink.
+				Leg.Clear = FMath::FInterpTo(Leg.Clear, bScuff ? 0.7f * StepLift : 0.0f, Step, !bScuff && bNewGait && GroundSpeed < 60.0f ? 60.0f : 25.0f);
 				const FVector World = ToWorld.TransformPosition(Goal[i]);
 				if (Leg.StepT >= 0.0f)
 				{
 					// A corrective step: up, over to a little ahead of where the clip has the paw, and down.
-					Leg.StepT += Step / FMath::Max(StepTime, 0.02f);
+					Leg.StepT += Step / FMath::Max(FMath::Lerp(StepTime, 0.12f, Brake), 0.02f);
 					const float T = FMath::Clamp(Leg.StepT, 0.0f, 1.0f);
-					const FVector Ahead = bDown ? ToWorld.TransformVectorNoScale(TravelDir) * FMath::Min(GroundSpeed * 0.05f, HoldMax * 0.8f) : FVector::ZeroVector;
+					const FVector Ahead = bDown ? ToWorld.TransformVectorNoScale(TravelDir) * Lead : FVector::ZeroVector;
 					// A paw can be found down halfway through its step: what it is put ahead by must grow, not appear.
 					Leg.StepAhead = bNewGait ? FMath::VInterpTo(Leg.StepAhead, Ahead, Step, 25.0f) : Ahead;
 					Leg.Offset = FMath::Lerp(Leg.StepFrom, Leg.StepAhead, FMath::SmoothStep(0.0f, 1.0f, T));
@@ -249,10 +257,10 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 					}
 					FVector Off = Leg.Held - World;
 					Off.Z = 0.0f;
-					Leg.Offset = Off.GetClampedToMaxSize(HoldMax);
+					Leg.Offset = Off.GetClampedToMaxSize(FMath::Max(Hold, bNewGait ? FMath::Min(Leg.Offset.Size2D(), 16.0f) - 60.0f * Step : 0.0f));
 					Leg.Held = World + Leg.Offset;
 					const FLeg& Partner = Legs[i ^ 1];
-					if (StepTime > 0.0f && Off.SizeSquared2D() > HoldMax * HoldMax && (Partner.StepT < 0.0f || Partner.StepT > 0.5f))
+					if (StepTime > 0.0f && Off.SizeSquared2D() > Hold * Hold && (Brake < 0.5f || FVector::DotProduct(Off, ToWorld.TransformVectorNoScale(TravelDir)) < 0.0f) && (Partner.StepT < 0.0f || Partner.StepT > 0.5f))
 					{
 						Leg.StepT = 0.0f;
 						Leg.StepFrom = Leg.Offset;
@@ -271,6 +279,11 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 			// The chest dips into a launch and a stop; the paws under it must not go into the floor with it.
 			const float Floor = FloorPoint.Z + 1.0f - (FloorNormal.X * (Goal[i].X - FloorPoint.X) + FloorNormal.Y * (Goal[i].Y - FloorPoint.Y)) / FloorNormal.Z;
 			Goal[i].Z += FMath::Max(Floor - Goal[i].Z, 0.0f) * FloorAlpha;
+			if (i >= 2 && Braking > 0.0f && Leg.StepT > 0.0f)
+			{
+				// The skid's crouch puts the clip's paw under the floor, which would swallow the braking step's lift.
+				Goal[i].Z = FMath::Max(Goal[i].Z, Floor + 3.5f * Braking * HoldAlpha * FMath::Sin(PI * FMath::Min(Leg.StepT, 1.0f)));
+			}
 
 			// The new gaits put a paw down at different moments, so while the cat gathers or loses speed the blend, and a held
 			// paw let go, can skim one along the floor. The faster a paw really crosses the floor, the higher it is carried.
