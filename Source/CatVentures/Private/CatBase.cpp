@@ -1,6 +1,7 @@
 // CatBase.cpp
 
 #include "CatBase.h"
+#include "CatMovementComponent.h"
 #include "CatVenturesLog.h"
 #include "CatImpactResponseComponent.h"
 #include "CatGrabHighlightComponent.h"
@@ -87,7 +88,8 @@ static double GrabClock(const UWorld* World)
 	return GS ? GS->GetServerWorldTimeSeconds() : (World ? World->GetTimeSeconds() : 0.0);
 }
 
-ACatBase::ACatBase()
+ACatBase::ACatBase(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer.SetDefaultSubobjectClass<UCatMovementComponent>(ACharacter::CharacterMovementComponentName))
 {
 	PrimaryActorTick.bCanEverTick = true;
 
@@ -776,6 +778,7 @@ void ACatBase::Tick(float DeltaTime)
 	// ── Cosmetic: skip on dedicated server (no visuals) ───────────
 	if (GetNetMode() != NM_DedicatedServer)
 	{
+		UpdateFeelPose(DeltaTime);
 		UpdateCosmeticInterpolation(DeltaTime);
 		UpdateLandCushion(DeltaTime);   // before foot IK: the IK traces must see the dipped paws
 		UpdateFootIK(DeltaTime);
@@ -1164,7 +1167,7 @@ void ACatBase::Move(const FInputActionValue& Value)
 		}
 		if (InputRampTimer > 0.0f && StartInputRampTime > KINDA_SMALL_NUMBER)
 		{
-			InputScale = FMath::Min(InputScale, 1.0f - (InputRampTimer / StartInputRampTime));
+			InputScale = FMath::Min(InputScale, 1.0f - (InputRampTimer / FMath::Max(FeelDelay(StartInputRampTime), KINDA_SMALL_NUMBER)));
 		}
 
 		// Wall-bounce rebound window: reaching a wall REQUIRES holding input into it, and
@@ -1838,7 +1841,7 @@ void ACatBase::ExitStop(bool bPlanted)
 			MeshCushionVelocity -= StopPlantDip * PlantScale * LandCushionFrequency * UE_EULERS_NUMBER;
 		}
 
-		StopReaccelDuration = StopReaccelDelay * PlantScale;
+		StopReaccelDuration = FeelDelay(StopReaccelDelay) * PlantScale;
 		StopReaccelTimer    = StopReaccelDuration;
 	}
 
@@ -1934,7 +1937,7 @@ void ACatBase::UpdateWeightyStart()
 		else if (bFreshInputEdge && StartInputRampTime > 0.0f)
 		{
 			// M4 input shaping: plain fresh start from idle — ease the input in.
-			InputRampTimer = StartInputRampTime;
+			InputRampTimer = FeelDelay(StartInputRampTime);
 		}
 		return;
 	}
@@ -1956,7 +1959,7 @@ void ACatBase::UpdateWeightyStart()
 
 		// Clip scrub, coil phase: timer fraction over the clip's authored coil portion.
 		StartProgress = FMath::Max(StartProgress,
-			StartClipCoilFrac * (1.0f - StartCoilTimer / FMath::Max(StartCoilTime, KINDA_SMALL_NUMBER)));
+			StartClipCoilFrac * (1.0f - StartCoilTimer / FMath::Max(FeelDelay(StartCoilTime), KINDA_SMALL_NUMBER)));
 		StreamStartProgress();
 
 		StartCoilTimer -= DeltaTime;
@@ -2031,7 +2034,7 @@ void ACatBase::EnterStartCoil()
 	}
 
 	bIsStartCoiling = true;
-	StartCoilTimer  = StartCoilTime;
+	StartCoilTimer  = FeelDelay(StartCoilTime);
 
 	// The authored §B2 crouch replaces the springy coil dip — both at once would
 	// double-dip the load.
@@ -2253,7 +2256,7 @@ void ACatBase::UpdateTurnInPlace()
 		TurnThenGoElapsed += DeltaTime;
 		// Failsafe: never hold the input hostage (a moving platform or a slope slide can
 		// keep the body from ever turning). Longest honest turn at this speed, plus a second.
-		const float MaxDuration = 180.0f / FMath::Max(TurnThenGoSpeedDegPerSec, 1.0f) + 1.0f;
+		const float MaxDuration = 180.0f / FMath::Max(TurnGoRate(), 1.0f) + 1.0f;
 
 		const TCHAR* Reason = nullptr;
 		bool bHandOver = false;   // true = the cat goes on to move (re-arms the start edge)
@@ -2265,7 +2268,7 @@ void ACatBase::UpdateTurnInPlace()
 		{
 			Reason = TEXT("input released");
 		}
-		else if (FMath::Abs(DeltaToInput) <= TurnThenGoExitAngle)
+		else if (FMath::Abs(DeltaToInput) <= TurnGoExit())
 		{
 			Reason = TEXT("aligned");
 			bHandOver = true;
@@ -2303,12 +2306,12 @@ void ACatBase::UpdateTurnInPlace()
 			bTurnThenGoReleaseEdge = bHandOver && bInputFresh;
 			// Footwork read-out: what the paws were stepping for against what the body turned at.
 			const float FootRate = FMath::Clamp(
-				TurnThenGoSpeedDegPerSec / FMath::Max(TurnFootworkAuthoredDegPerSec, 1.0f),
+				TurnGoRate() / FMath::Max(TurnFootworkAuthoredDegPerSec, 1.0f),
 				0.25f, FMath::Max(TurnFootworkMaxPlayRate, 0.25f));
 			UE_LOG(LogCatVentures, Log,
 				TEXT("[TurnGo] %s RELEASE (%s) | started %.0f deg off, %.0f deg left, %.2f s | footwork x%.2f steps for %.0f of %.0f deg/s"),
 				*GetName(), Reason, TurnThenGoStartAngle, DeltaToInput, TurnThenGoElapsed,
-				FootRate, FootRate * TurnFootworkAuthoredDegPerSec, TurnThenGoSpeedDegPerSec);
+				FootRate, FootRate * TurnFootworkAuthoredDegPerSec, TurnGoRate());
 		}
 	}
 
@@ -2359,7 +2362,7 @@ void ACatBase::UpdateTurnInPlace()
 		// Rotate the capsule toward the camera by the shortest signed path, capped per
 		// frame. FixedTurn clamps the final step to the remaining angle, so the rotation
 		// eases out naturally as it lands on target — and it can never wrap the wrong way.
-		const float TurnSpeedDegPerSec = bFollowCamera ? 150.0f : TurnThenGoSpeedDegPerSec;
+		const float TurnSpeedDegPerSec = bFollowCamera ? 150.0f : TurnGoRate();
 		const float NewYaw       = FMath::FixedTurn(CurrentYaw, DesiredYaw, TurnSpeedDegPerSec * DeltaTime);
 		const float AppliedDelta = FRotator::NormalizeAxis(NewYaw - CurrentYaw);
 		SetActorRotation(FRotator(0.0f, NewYaw, 0.0f));
@@ -2451,7 +2454,7 @@ bool ACatBase::ShouldTurnBeforeMoving()
 
 	const float DeltaToInput = FRotator::NormalizeAxis(
 		PivotLiveInputDir.Rotation().Yaw - GetActorRotation().Yaw);
-	if (FMath::Abs(DeltaToInput) < TurnThenGoAngle)
+	if (FMath::Abs(DeltaToInput) < TurnGoAngle())
 	{
 		return false;   // near enough to the facing: the ordinary start
 	}
@@ -2462,6 +2465,49 @@ bool ACatBase::ShouldTurnBeforeMoving()
 	UE_LOG(LogCatVentures, Log, TEXT("[TurnGo] %s ENGAGE | input %.0f deg off the facing"),
 		*GetName(), DeltaToInput);
 	return true;
+}
+
+// ── Cat Feel (2026-12-22): the numbers cat.Feel swaps ────────────────────
+float ACatBase::TurnGoAngle() const { return CatFeel::IsOn() ? FeelTurnGoAngle : TurnThenGoAngle; }
+float ACatBase::TurnGoExit() const  { return CatFeel::IsOn() ? FeelTurnGoExit : TurnThenGoExitAngle; }
+float ACatBase::TurnGoRate() const  { return CatFeel::IsOn() ? FeelTurnGoRate : TurnThenGoSpeedDegPerSec; }
+float ACatBase::FeelDelay(float Seconds) const { return CatFeel::IsOn() ? Seconds * FeelDelayScale : Seconds; }
+
+// How the body carries a turn. Everything here is read from the capsule's own yaw, so the owner, the host and every
+// other machine show the same thing and nothing is replicated. All of it eases to nothing with cat.Feel 0.
+void ACatBase::UpdateFeelPose(float DeltaTime)
+{
+	const float Yaw = GetActorRotation().Yaw;
+	if (!bFeelPoseSeeded)
+	{
+		FeelPrevYaw = Yaw;
+		bFeelPoseSeeded = true;
+	}
+	const float Dt = FMath::Clamp(DeltaTime, 0.001f, 1.0f / 20.0f);
+	const float Turned = FRotator::NormalizeAxis(Yaw - FeelPrevYaw);
+	FeelPrevYaw = Yaw;
+	// A teleport or a traversal's own spin is not a turn the hips should trail.
+	const bool bTakeover = Traversal && (Traversal->IsMantling() || Traversal->IsWallAttached() || Traversal->IsWallTransferring());
+	const bool bShow = CatFeel::IsOn() && bIsOnGround && !bIsGrabbing && !bTakeover && FMath::Abs(Turned) < 60.0f;
+
+	FeelTurnRate = FMath::FInterpTo(FeelTurnRate, bShow ? Turned / Dt : 0.0f, Dt, 14.0f);
+
+	// The hips are a damped spring towed by the chest: they start late, swing through and settle.
+	if (bShow)
+	{
+		FeelTrailYaw -= Turned;
+	}
+	const float W = FeelHipSpring;
+	for (int32 i = 0; i < 2; ++i)          // two half steps: the same curve at 30 and 120 frames a second
+	{
+		const float H = 0.5f * Dt;
+		FeelTrailVel += (-W * W * FeelTrailYaw - 2.0f * 0.8f * W * FeelTrailVel) * H;
+		FeelTrailYaw += FeelTrailVel * H;
+	}
+	const float Limit = FMath::Max(FeelHipYawMax, 0.1f);
+	FeelTrailYaw = FMath::Clamp(FeelTrailYaw, -4.0f * Limit, 4.0f * Limit);
+	FeelHipYaw   = Limit * FMath::Tanh(FeelTrailYaw / Limit);   // never a hard stop at the limit
+	FeelChestYaw = -FeelHipYaw;
 }
 
 void ACatBase::BeginSwatTrace(USkeletalMeshComponent* MeshComp, FName SocketName)
@@ -4024,7 +4070,7 @@ void ACatBase::UpdateCosmeticInterpolation(float DeltaTime)
 	if (bGoTurn && !bGoPivot && !bTurnInPlaceFollowsCamera)
 	{
 		PlayRate = FMath::Clamp(
-			TurnThenGoSpeedDegPerSec / FMath::Max(TurnFootworkAuthoredDegPerSec, 1.0f),
+			TurnGoRate() / FMath::Max(TurnFootworkAuthoredDegPerSec, 1.0f),
 			0.25f, FMath::Max(TurnFootworkMaxPlayRate, 0.25f));
 	}
 	PlayRateInterp = FMath::FInterpTo(PlayRateInterp, PlayRate, DeltaTime, 15.0f);
@@ -4054,6 +4100,13 @@ void ACatBase::UpdateCosmeticInterpolation(float DeltaTime)
 			// 60° of steering offset maps to full lean (±1)
 			RawLean = FMath::GetMappedRangeValueClamped(FVector2D(-60.0f, 60.0f), FVector2D(-1.0f, 1.0f), AngleDeg);
 		}
+		// Cat Feel (2026-12-22): the angle above is spent long before the body has turned, so the turning clips let go
+		// half way round. The body's real turn rate lasts exactly as long as the turn, on every machine.
+		const bool bFeel = CatFeel::IsOn();
+		if (bFeel)
+		{
+			RawLean = FMath::Clamp(FeelTurnRate / FMath::Max(FeelFullLeanTurnRate, 1.0f), -1.0f, 1.0f);
+		}
 
 		// Gate: only lean while actually moving, never during Turn or Idle
 		const bool bShouldLean = (Speed > 10.0f)
@@ -4061,7 +4114,7 @@ void ACatBase::UpdateCosmeticInterpolation(float DeltaTime)
 			&& (SpeedType != ECatMoveType::Idle);
 		const float TargetLean = bShouldLean ? RawLean : 0.0f;
 		// Fast attack while steering, slower decay to bleed the bank out smoothly.
-		const float LeanInterpSpeed = bShouldLean ? 8.0f : 3.0f;
+		const float LeanInterpSpeed = bShouldLean ? (bFeel ? 14.0f : 8.0f) : 3.0f;
 		LeanAmount = FMath::FInterpTo(LeanAmount, TargetLean, DeltaTime, LeanInterpSpeed);
 
 		UE_LOG(LogCatVentures, Verbose, TEXT("[%s] Lean -- Raw: %.3f | Final: %.3f | Gate: %d"),

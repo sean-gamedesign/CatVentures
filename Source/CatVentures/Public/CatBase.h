@@ -55,7 +55,7 @@ class CATVENTURES_API ACatBase : public ACharacter
 	friend class UCatImpactResponseComponent;
 
 public:
-	ACatBase();
+	ACatBase(const FObjectInitializer& ObjectInitializer);
 
 	//~ Begin AActor Interface
 	virtual void Tick(float DeltaTime) override;
@@ -1105,6 +1105,15 @@ protected:
 	 *  reached the CMC); UpdateTurnInPlace owns every release. */
 	bool ShouldTurnBeforeMoving();
 
+	/** Cat Feel: the standing turn's numbers and the start delays, with cat.Feel applied. */
+	float TurnGoAngle() const;
+	float TurnGoExit() const;
+	float TurnGoRate() const;
+	float FeelDelay(float Seconds) const;
+	void UpdateFeelPose(float DeltaTime);
+	float FeelPrevYaw = 0.0f, FeelTrailYaw = 0.0f, FeelTrailVel = 0.0f;
+	bool bFeelPoseSeeded = false;
+
 	// ── Moving Pivot (M2 part 2) ────────────────────────────────────────
 	/** At speed, detects a hard sustained steer and runs the plant-and-turn. Local owner only;
 	 *  runs BEFORE UpdateTurnInPlace so its SpeedType=Turn write gates turn-in-place off and
@@ -1787,6 +1796,42 @@ protected:
 	float StartProgress = 0.0f;
 
 	/** Procedural lean amount during locomotion (-1 = banking left, +1 = banking right). Drives Modify Bone Roll. */
+	/** Cat Feel (2026-12-22): how fast the body is really turning, smoothed, deg/s (+ = right). Worked out on every machine. */
+	UPROPERTY(BlueprintReadOnly, Category = "Animation|Feel")
+	float FeelTurnRate = 0.0f;
+
+	/** Cat Feel: the hips trail the turn and catch up, degrees (the AnimBP turns Root by this). 0 = the cat as it was. */
+	UPROPERTY(BlueprintReadOnly, Category = "Animation|Feel")
+	float FeelHipYaw = 0.0f;
+
+	/** Cat Feel: the chest's own turn on top of the hips', degrees (the AnimBP turns Spine_2 by this). */
+	UPROPERTY(BlueprintReadOnly, Category = "Animation|Feel")
+	float FeelChestYaw = 0.0f;
+
+	/** Cat Feel: how fast the walking clips play against their own rate. 1 = as they were. */
+	UPROPERTY(BlueprintReadOnly, Category = "Animation|Feel")
+	float FeelGaitRate = 1.0f;
+
+	/** Cat Feel knobs. Turn rate that shows the clips' full turning pose; how far the hips trail; how quickly they catch up. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "30.0"))
+	float FeelFullLeanTurnRate = 330.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "0.0", ClampMax = "45.0"))
+	float FeelHipYawMax = 22.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "1.0"))
+	float FeelHipSpring = 14.0f;
+
+	/** Cat Feel: standing turn before a start: where it begins, where the cat walks off, how fast (deg, deg, deg/s). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "20.0", ClampMax = "180.0"))
+	float FeelTurnGoAngle = 55.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "5.0", ClampMax = "90.0"))
+	float FeelTurnGoExit = 40.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "60.0"))
+	float FeelTurnGoRate = 420.0f;
+
+	/** Cat Feel: how much of the start and stop delays is left (input ramp, sprint coil, the wait after a stop). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float FeelDelayScale = 0.35f;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Animation|Cosmetic")
 	float LeanAmount = 0.0f;
 
