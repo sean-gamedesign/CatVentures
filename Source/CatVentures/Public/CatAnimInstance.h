@@ -99,6 +99,26 @@ private:
 	float TipCurlMax = 0.0f;               // degrees over the tail, less at a sprint
 	bool  bLifeSeeded = false, bLifeMoving = false, bLifeTurning = false;
 	FRandomStream LifeRandom;
+
+	// Expression (cat.Life 2): what the cat has noticed, and how its head and each ear answer. Degrees, + = to its right.
+	void UpdateExpression(const class ACatBase& Cat, const class UCatAnimInstance& Instance, float DeltaSeconds);
+	static FVector WhereIs(const AActor& Thing);
+	const AActor* FindSomethingToLookAt(const class ACatBase& Cat, const FVector& Eyes, float Reach) const;
+	struct FEar
+	{
+		float Turn = 0.0f, TurnVel = 0.0f, TurnGoal = 0.0f;   // + = outwards
+		float Back = 0.0f, BackVel = 0.0f;
+		float NextMove = 0.0f;
+		FCompactPoseBoneIndex Bone = FCompactPoseBoneIndex(INDEX_NONE);
+	};
+	FEar Ears[2];                          // left, right
+	FCompactPoseBoneIndex HeadChain[3] = { FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE) };
+	float ExpressAlpha = 0.0f;
+	float HeadYaw = 0.0f, HeadYawVel = 0.0f, HeadPitch = 0.0f, HeadPitchVel = 0.0f;
+	TWeakObjectPtr<const AActor> LookAt, SeenBefore[4];
+	int32 SeenNext = 0;
+	float LookFor = 0.0f, LookSince = 0.0f, NextLook = 2.0f, NextSearch = 0.0f;
+	float Breath = 0.0f, BreathPhase = 0.0f, Exertion = 0.0f;
 };
 
 UCLASS()
@@ -128,6 +148,14 @@ public:
 	/** Cat Life: how quickly each joint follows the one before it. Lower = later and looser. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Life", meta = (ClampMin = "4.0", ClampMax = "40.0"))
 	float LifeTailSpring = 20.0f;
+
+	/** Cat Life: how far the head follows something the cat has noticed, how far off it notices, and how far its ears turn. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Life")
+	float LifeHeadTurn = 24.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Life")
+	float LifeNoticeReach = 260.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Life")
+	float LifeEarTurn = 32.0f;
 
 protected:
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override { return new FCatAnimProxy(this); }

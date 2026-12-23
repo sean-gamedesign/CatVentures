@@ -1,15 +1,19 @@
 #include "CatAnimInstance.h"
 
 #include "CatBase.h"
+#include "Algo/Find.h"
 #include "Animation/BlendSpace.h"
 #include "BonePose.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "CatScaleGate.h"
+#include "EngineUtils.h"
+#include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "HAL/IConsoleManager.h"
 
 static TAutoConsoleVariable<int32> CVarCatLife(
-	TEXT("cat.Life"), 1,
-	TEXT("Cat Life: 1 = a relaxed tail that follows the cat late. 0 = the tail of 1187b74."),
+	TEXT("cat.Life"), 2,
+	TEXT("Cat Life: 2 = a relaxed tail, and ears, head and breath that answer what the cat passes. 1 = the tail only. 0 = the cat of 1187b74."),
 	ECVF_Default);
 
 #if WITH_EDITOR
@@ -79,6 +83,7 @@ void FCatAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
 	if (const UCatAnimInstance* CatInstance = Cast<UCatAnimInstance>(InAnimInstance))
 	{
 		UpdateLife(*Cat, *CatInstance, DeltaSeconds);
+		UpdateExpression(*Cat, *CatInstance, DeltaSeconds);
 	}
 
 	FVector Travel = ToWorld.InverseTransformVectorNoScale(Cat->GetVelocity());
@@ -99,20 +104,19 @@ void FCatAnimProxy::UpdateLife(const ACatBase& Cat, const UCatAnimInstance& Inst
 {
 	if (CVarCatLife.GetValueOnGameThread() == 0 || TailAlpha <= 0.0f)
 	{
+		// In the air, in a carry, on a wall: the tail is the clip's. It comes back from rest, but the clock and the tip's side
+		// go on from where they were, or every landing would replay the same few seconds.
 		LifeAlpha = 0.0f;
-		bLifeSeeded = false;
+		for (int32 i = 0; i < TailJoints; ++i)
+		{
+			TailSide[i] = TailSideVel[i] = TailUp[i] = TailUpVel[i] = 0.0f;
+		}
 		return;
 	}
 	if (!bLifeSeeded)
 	{
 		LifeRandom.Initialize(Cat.GetUniqueID());
 		LifeClock = LifeRandom.FRandRange(0.0f, 60.0f);
-		LifeNextPose = 0.0f;
-		TipCurl = TipCurlVel = 0.0f;
-		for (int32 i = 0; i < TailJoints; ++i)
-		{
-			TailSide[i] = TailSideVel[i] = TailUp[i] = TailUpVel[i] = 0.0f;
-		}
 		bLifeSeeded = true;
 	}
 	LifeAlpha = FMath::FInterpConstantTo(LifeAlpha, 1.0f, DeltaSeconds, 2.5f);
@@ -168,6 +172,163 @@ void FCatAnimProxy::UpdateLife(const ACatBase& Cat, const UCatAnimInstance& Inst
 	}
 }
 
+// Something the cat is passing, off to one side and in the open: another cat first, then the nearest loose thing it has not
+// just looked at. Nothing there, nothing to look at: an empty floor keeps the head still. Listed, not overlapped: a loose thing
+// that nobody has touched is asleep, and sleeping bodies drop out of overlap queries.
+FVector FCatAnimProxy::WhereIs(const AActor& Thing)
+{
+	const ACatLooseProp* Prop = Cast<ACatLooseProp>(&Thing);
+	return Prop ? Prop->GetBodyCentre() : Thing.GetActorLocation();
+}
+
+const AActor* FCatAnimProxy::FindSomethingToLookAt(const ACatBase& Cat, const FVector& Eyes, float Reach) const
+{
+	UWorld* World = Cat.GetWorld();
+	if (!World)
+	{
+		return nullptr;
+	}
+	const FVector Ahead = Cat.GetActorForwardVector();
+	const auto Fits = [&](const AActor& Thing, float& OutDistance)
+	{
+		const FVector To = WhereIs(Thing) - Eyes;
+		OutDistance = To.Size();
+		if (OutDistance < 30.0f || OutDistance > Reach || FMath::Abs(To.Z) > 80.0f || Algo::Find(SeenBefore, &Thing))
+		{
+			return false;
+		}
+		const float Angle = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(To.GetSafeNormal2D(), Ahead), -1.0, 1.0)));
+		return Angle > 14.0f && Angle < 65.0f;
+	};
+	TArray<TPair<float, const AActor*>, TInlineAllocator<16>> Near;
+	float Distance = 0.0f;
+	for (TActorIterator<ACatBase> It(World); It; ++It)
+	{
+		if (*It != &Cat && Fits(**It, Distance))
+		{
+			Near.Emplace(Distance - 1000.0f, *It);
+		}
+	}
+	for (TActorIterator<ACatLooseProp> It(World); It; ++It)
+	{
+		if (Fits(**It, Distance))
+		{
+			Near.Emplace(Distance, *It);
+		}
+	}
+	Near.Sort([](const TPair<float, const AActor*>& A, const TPair<float, const AActor*>& B) { return A.Key < B.Key; });
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(CatLifeLook), false, &Cat);
+	for (int32 i = 0; i < FMath::Min(Near.Num(), 4); ++i)
+	{
+		FHitResult Blocked;
+		if (!World->LineTraceSingleByChannel(Blocked, Eyes, WhereIs(*Near[i].Value), ECC_Visibility, Params) || Blocked.GetActor() == Near[i].Value)
+		{
+			return Near[i].Value;
+		}
+	}
+	return nullptr;
+}
+
+void FCatAnimProxy::UpdateExpression(const ACatBase& Cat, const UCatAnimInstance& Instance, float DeltaSeconds)
+{
+	// The camera's gaze, a carry, a climb, a jump and a montage all own the head: the tail's own weight is already nothing in
+	// most of them, and this gives way to the rest. Only the owner has the camera's gaze.
+	const float Gaze = Cat.IsLocallyControlled() ? FMath::Clamp(Cat.AlphaAimInterp * 2.0f, 0.0f, 1.0f) : 0.0f;
+	const float Want = CVarCatLife.GetValueOnGameThread() >= 2 ? LifeAlpha * TailAlpha * MontageFade * (1.0f - Gaze) : 0.0f;
+	ExpressAlpha = CVarCatLife.GetValueOnGameThread() >= 2 ? FMath::Min(FMath::FInterpConstantTo(ExpressAlpha, Want, DeltaSeconds, 3.0f), LifeAlpha * TailAlpha) : 0.0f;
+	if (ExpressAlpha <= 0.0f)
+	{
+		LookAt = nullptr;
+		HeadYaw = HeadYawVel = HeadPitch = HeadPitchVel = 0.0f;
+		return;
+	}
+
+	const float Running = FMath::GetMappedRangeValueClamped(FVector2D(260.0f, 370.0f), FVector2D(0.0f, 1.0f), GroundSpeed);
+	const bool bBusy = Running > 0.3f || FMath::Abs(Cat.FeelTurnRate) > 90.0f;   // it watches where it is going
+	const FVector Eyes = Cat.GetActorLocation() + Cat.GetActorForwardVector() * 24.0f + FVector(0.0f, 0.0f, 8.0f);
+
+	// ── What it has noticed ──
+	float YawGoal = 0.0f, PitchGoal = 0.0f, Heard = 0.0f;
+	NextLook -= DeltaSeconds;
+	NextSearch -= DeltaSeconds;
+	if (!LookAt.IsValid() && !bBusy && NextLook <= 0.0f && NextSearch <= 0.0f)
+	{
+		NextSearch = 0.35f;
+		if (const AActor* Thing = FindSomethingToLookAt(Cat, Eyes, Instance.LifeNoticeReach))
+		{
+			LookAt = Thing;
+			LookSince = 0.0f;
+			LookFor = LifeRandom.FRandRange(0.7f, 1.6f);
+			SeenBefore[SeenNext] = Thing;
+			SeenNext = (SeenNext + 1) % UE_ARRAY_COUNT(SeenBefore);
+		}
+	}
+	if (const AActor* Thing = LookAt.Get())
+	{
+		LookSince += DeltaSeconds;
+		const FVector To = Cat.GetActorTransform().InverseTransformVectorNoScale(WhereIs(*Thing) - Eyes);
+		const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(To.Y, To.X));
+		if (LookSince > LookFor || bBusy || FMath::Abs(Yaw) > 80.0f)
+		{
+			LookAt = nullptr;
+			NextLook = LifeRandom.FRandRange(2.5f, 7.0f);
+		}
+		else
+		{
+			Heard = FMath::Sign(Yaw);
+			if (LookSince > 0.14f)   // the ear is there first
+			{
+				YawGoal = Instance.LifeHeadTurn * FMath::Tanh(0.7f * Yaw / Instance.LifeHeadTurn);
+				PitchGoal = FMath::Clamp(0.4f * FMath::RadiansToDegrees(FMath::Atan2(To.Z, To.Size2D())), -9.0f, 6.0f);
+			}
+		}
+	}
+
+	// ── Each ear for itself: mostly forward and quiet ──
+	for (int32 i = 0; i < 2; ++i)
+	{
+		FEar& Ear = Ears[i];
+		const float Mine = i == 0 ? -1.0f : 1.0f;
+		Ear.NextMove -= DeltaSeconds;
+		if (Ear.NextMove <= 0.0f)
+		{
+			const bool bListen = LifeRandom.FRand() < 0.4f;
+			Ear.TurnGoal = bListen ? Instance.LifeEarTurn * LifeRandom.FRandRange(0.35f, 0.9f) : 0.0f;
+			Ear.NextMove = bListen ? LifeRandom.FRandRange(0.5f, 1.4f) : LifeRandom.FRandRange(1.8f, 6.5f);
+		}
+		float Turn = Ear.TurnGoal * (1.0f - 0.8f * Running);
+		if (Heard != 0.0f)
+		{
+			Turn = Heard == Mine ? Instance.LifeEarTurn : (LookSince > 0.35f ? -0.25f * Instance.LifeEarTurn : Turn);
+		}
+		// Laid back a little into a sprint; pricked as it brakes.
+		const float Back = 20.0f * Running - 7.0f * FMath::Clamp(-SpeedChange / 900.0f, 0.0f, 1.0f);
+		const float H = FMath::Min(DeltaSeconds, 0.05f) * 0.5f;
+		for (int32 s = 0; s < 2; ++s)
+		{
+			Ear.TurnVel += (324.0f * (Turn - Ear.Turn) - 27.0f * Ear.TurnVel) * H;
+			Ear.Turn += Ear.TurnVel * H;
+			Ear.BackVel += (144.0f * (Back - Ear.Back) - 21.0f * Ear.BackVel) * H;
+			Ear.Back += Ear.BackVel * H;
+		}
+	}
+
+	// ── Head: later and softer than the ears, never past what it looks at ──
+	const float H = FMath::Min(DeltaSeconds, 0.05f) * 0.5f;
+	for (int32 s = 0; s < 2; ++s)
+	{
+		HeadYawVel += (81.0f * (YawGoal - HeadYaw) - 18.0f * HeadYawVel) * H;
+		HeadYaw += HeadYawVel * H;
+		HeadPitchVel += (81.0f * (PitchGoal - HeadPitch) - 18.0f * HeadPitchVel) * H;
+		HeadPitch += HeadPitchVel * H;
+	}
+
+	// ── Breath: in the neck only, the chest would take the forepaws with it. Quicker and deeper after a run. ──
+	Exertion = FMath::FInterpConstantTo(Exertion, Running, DeltaSeconds, Running > Exertion ? 0.25f : 0.12f);
+	BreathPhase = FMath::Fmod(BreathPhase + DeltaSeconds * FMath::Lerp(0.4f, 1.5f, Exertion), 1.0f);
+	Breath = FMath::Lerp(0.5f, 2.0f, Exertion) * (1.0f - Running) * FMath::Sin(UE_TWO_PI * BreathPhase);
+}
+
 void FCatAnimProxy::CacheBoneIndices(const FBoneContainer& Bones)
 {
 	static const FName Names[4][3] = {
@@ -195,6 +356,11 @@ void FCatAnimProxy::CacheBoneIndices(const FBoneContainer& Bones)
 	Hips = Find(TEXT("Spine"));
 	MidBack = Find(TEXT("Spine_2"));
 	Neck = Find(TEXT("Neck"));
+	HeadChain[0] = Neck;
+	HeadChain[1] = Find(TEXT("Neck_1"));
+	HeadChain[2] = Find(TEXT("Head"));
+	Ears[0].Bone = Find(TEXT("ear_L"));
+	Ears[1].Bone = Find(TEXT("ear_R"));
 	Tail.Reset();
 	for (const FName& Name : TailNames)
 	{
@@ -520,6 +686,32 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 			Lower.SetLocation(NewB);
 			Paw.SetLocation(NewC);   // and the paw keeps the clip's own angle to the ground
 			Pose.LocalBlendCSBoneTransforms({ FBoneTransform(Leg.Upper, Upper), FBoneTransform(Leg.Lower, Lower), FBoneTransform(Leg.Paw, Paw) }, 1.0f);
+		}
+	}
+
+	// ── Head and ears ─────────────────────────────────────────────────
+	if (ExpressAlpha > 0.0f && HeadChain[0].IsValid() && HeadChain[1].IsValid() && HeadChain[2].IsValid())
+	{
+		static const float HeadShare[3] = { 0.25f, 0.30f, 0.45f };
+		for (int32 i = 0; i < 3; ++i)
+		{
+			FTransform T = Pose.GetComponentSpaceTransform(HeadChain[i]);
+			const float Nod = HeadPitch * HeadShare[i] + (i == 0 ? Breath : i == 2 ? -0.7f * Breath : 0.0f);   // the eyes stay level
+			const FQuat Turn(FVector::UpVector, FMath::DegreesToRadians(ExpressAlpha * HeadYaw * HeadShare[i]));
+			const FQuat Up(FVector::XAxisVector, FMath::DegreesToRadians(ExpressAlpha * Nod));
+			T.SetRotation((Turn * Up * T.GetRotation()).GetNormalized());
+			Pose.LocalBlendCSBoneTransforms({ FBoneTransform(HeadChain[i], T) }, 1.0f);
+		}
+		for (int32 i = 0; i < 2; ++i)
+		{
+			if (Ears[i].Bone.IsValid())
+			{
+				FTransform T = Pose.GetComponentSpaceTransform(Ears[i].Bone);
+				const FQuat Out(FVector::UpVector, FMath::DegreesToRadians(ExpressAlpha * Ears[i].Turn * (i == 0 ? -1.0f : 1.0f)));
+				const FQuat Back(FVector::XAxisVector, FMath::DegreesToRadians(ExpressAlpha * Ears[i].Back));
+				T.SetRotation((Out * Back * T.GetRotation()).GetNormalized());
+				Pose.LocalBlendCSBoneTransforms({ FBoneTransform(Ears[i].Bone, T) }, 1.0f);
+			}
 		}
 	}
 
