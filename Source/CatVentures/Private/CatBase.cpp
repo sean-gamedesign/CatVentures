@@ -2255,6 +2255,36 @@ void ACatBase::UpdateTurnInPlace()
 	const bool  bInputFresh  = PivotInputStaleTime < 0.15f;
 	const float InputYaw     = PivotLiveInputDir.Rotation().Yaw;
 	const float DeltaToInput = FRotator::NormalizeAxis(InputYaw - CurrentYaw);
+
+	// Cat Feel (2026-12-22): a tap from standing means "face that way", whatever the angle and the frame rate. A tap
+	// that got as far as a step before the key came up finishes its turn on the spot.
+	if (CatFeel::IsOn() && PivotInputStaleTime < 1.5f * DeltaTime)
+	{
+		FeelHeldTime += DeltaTime;
+		FeelTapLeft = 0.0f;
+	}
+	else
+	{
+		if (FeelHeldTime > 0.0f && FeelHeldTime < 0.25f)
+		{
+			FeelTapLeft = 0.35f;
+		}
+		FeelHeldTime = 0.0f;
+		FeelTapLeft = FMath::Max(FeelTapLeft - DeltaTime, 0.0f);
+	}
+	if (FeelTapLeft > 0.0f && CatFeel::IsOn() && !bIsTurnThenGo && !bFollowCamera && bEnableTurnThenGo
+		&& SpeedType == ECatMoveType::Idle && Speed < TurnThenGoMaxSpeed && FMath::Abs(DeltaToInput) > 3.0f
+		&& MovementStage == ECatMovementStage::OnGround && JumpPhase == ECatJumpPhase::None && JumpAnticipationTimer <= 0.0f
+		&& !bIsGrabbing && !bIsPivoting && !bIsStartCoiling
+		&& !(ImpactResponse && ImpactResponse->IsStaggerSuppressing())
+		&& !(Traversal && (Traversal->IsMantling() || Traversal->IsWallAttached() || Traversal->IsWallTransferring())))
+	{
+		FeelTapLeft = 0.0f;
+		bIsTurnThenGo = true;
+		TurnThenGoElapsed = 0.0f;
+		TurnThenGoStartAngle = DeltaToInput;
+	}
+
 	if (bIsTurnThenGo)
 	{
 		TurnThenGoElapsed += DeltaTime;
@@ -2268,13 +2298,13 @@ void ACatBase::UpdateTurnInPlace()
 		{
 			Reason = TEXT("switched off");
 		}
-		else if (!bInputFresh && (!CatFeel::IsOn() || FMath::Abs(DeltaToInput) <= 6.0f))
+		else if (!bInputFresh && (!CatFeel::IsOn() || FMath::Abs(DeltaToInput) <= 1.0f))
 		{
 			// Cat Feel (2026-12-22): a tap means "face that way". The cat finishes the turn it was asked for.
 			Reason = TEXT("input released");
 		}
 		else if (FMath::Abs(DeltaToInput) <= TurnGoExit()
-			&& (CatFeel::IsOn() ? PivotInputStaleTime < FMath::Max(0.03f, 1.5f * DeltaTime) : bInputFresh))
+			&& (CatFeel::IsOn() ? PivotInputStaleTime < 1.5f * DeltaTime : bInputFresh))
 		{
 			Reason = TEXT("aligned");
 			bHandOver = true;

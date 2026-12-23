@@ -2143,6 +2143,11 @@ private:
 	 *  input back while it is set — RestoreAllCMCOverrides clears it (the bPivotRollout rule). */
 	bool bIsTurnThenGo = false;
 
+	// Cat Feel: how long the stick or key has been held, and the time left for a cat that was only tapped to face
+	// the way it was pointed.
+	float FeelHeldTime = 0.0f;
+	float FeelTapLeft = 0.0f;
+
 	/** One-tick pulse: the turn-then-go just handed over with the input still held.
 	 *  UpdateWeightyStart reads it as a fresh-input edge, so the sprint coil/burst and
 	 *  the M4 input ramp fire at the moment the cat actually starts moving. */
