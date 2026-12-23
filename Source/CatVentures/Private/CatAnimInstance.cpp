@@ -707,7 +707,10 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 			if (Ears[i].Bone.IsValid())
 			{
 				FTransform T = Pose.GetComponentSpaceTransform(Ears[i].Bone);
-				const FQuat Out(FVector::UpVector, FMath::DegreesToRadians(ExpressAlpha * Ears[i].Turn * (i == 0 ? -1.0f : 1.0f)));
+				// The clips have a twitch of their own. This gives way as that turns the ear: the two together fold it off the head.
+				const float Clip = FMath::RadiansToDegrees(Output.Pose[Ears[i].Bone].GetRotation().AngularDistance(Bones.GetRefPoseTransform(Ears[i].Bone).GetRotation()));
+				const float Room = FMath::GetMappedRangeValueClamped(FVector2D(4.0f, 32.0f), FVector2D(1.0f, 0.0f), Clip);
+				const FQuat Out(FVector::UpVector, FMath::DegreesToRadians(ExpressAlpha * Room * Ears[i].Turn * (i == 0 ? -1.0f : 1.0f)));
 				const FQuat Back(FVector::XAxisVector, FMath::DegreesToRadians(ExpressAlpha * Ears[i].Back));
 				T.SetRotation((Out * Back * T.GetRotation()).GetNormalized());
 				Pose.LocalBlendCSBoneTransforms({ FBoneTransform(Ears[i].Bone, T) }, 1.0f);
