@@ -1116,6 +1116,8 @@ protected:
 	 *  a start covers the same ground at 30 and 120 frames a second. */
 	float RampScale(float TimeLeft, float Duration) const;
 	float StartRamp() const;
+	/** On its feet and its own master: not in the air, a jump's coil, a carry, a climb or a stagger. */
+	bool IsFreeOnFoot() const;
 	void UpdateFeelPose(float DeltaTime);
 	float FeelPrevYaw = 0.0f, FeelTrailYaw = 0.0f, FeelTrailVel = 0.0f;
 	bool bFeelPoseSeeded = false;
@@ -2295,6 +2297,9 @@ private:
 
 	/** Seconds remaining of the M4 fresh-input ramp (consumed by Move alongside the stop's ramp). */
 	float InputRampTimer = 0.0f;
+
+	/** Cat Feel: that ramp belongs to a start on foot, so it is dropped the moment the cat jumps, falls or takes hold. */
+	bool bRampIsStart = false;
 
 	/** Fires when PhysicsBumper overlaps a PhysicsBody. Applies BumperPushForce on authority. */
 	UFUNCTION()

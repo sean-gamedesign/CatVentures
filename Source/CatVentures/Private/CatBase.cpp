@@ -1165,9 +1165,21 @@ void ACatBase::Move(const FInputActionValue& Value)
 		}
 		// Cat Feel (2026-12-22): the ramp starts WITH the press. Armed a tick later it let one full frame through, then shut the
 		// input off and opened it again: a stutter in every start, and a tap whose length hung on the frame rate.
-		if (bFreshPress && CatFeel::IsOn())
+		// Only for a start on foot: in the air, in a jump's coil or with something in the mouth a press gets all of its input at
+		// once, and a ramp begun on the ground does not follow the cat there. (A stagger's own hand-back ramp is left alone.)
+		if (CatFeel::IsOn())
 		{
-			InputRampTimer = StartRamp();
+			const bool bOnFoot = IsFreeOnFoot();
+			if (bOnFoot && bFreshPress)
+			{
+				InputRampTimer = StartRamp();
+				bRampIsStart = true;
+			}
+			else if (!bOnFoot && bRampIsStart)
+			{
+				InputRampTimer = 0.0f;
+				bRampIsStart = false;
+			}
 		}
 		if (InputRampTimer > 0.0f && StartInputRampTime > KINDA_SMALL_NUMBER)
 		{
@@ -2267,11 +2279,7 @@ void ACatBase::UpdateTurnInPlace()
 	// that got as far as a step before the key came up finishes its turn on the spot.
 	// Only a press made on the ground by a cat free to act is such a tap: one swallowed by a stagger, a climb or a jump is
 	// spent, and must not turn the cat once it has recovered or landed.
-	const bool bFeelFree = MovementStage == ECatMovementStage::OnGround
-		&& (JumpPhase == ECatJumpPhase::None || JumpPhase == ECatJumpPhase::Land) && JumpAnticipationTimer <= 0.0f && !bIsGrabbing
-		&& !(ImpactResponse && ImpactResponse->IsStaggerSuppressing())
-		&& !(Traversal && (Traversal->IsMantling() || Traversal->IsWallAttached() || Traversal->IsWallTransferring()));
-	if (!bFeelFree)
+	if (!IsFreeOnFoot())
 	{
 		FeelHeldTime = 10.0f;   // a key still down stays spent until it comes up
 		FeelTapLeft = 0.0f;
@@ -2361,6 +2369,7 @@ void ACatBase::UpdateTurnInPlace()
 			if (bTurnThenGoReleaseEdge && CatFeel::IsOn())
 			{
 				InputRampTimer = StartRamp();   // the walk starts now, so its ramp does
+				bRampIsStart = true;
 			}
 			// Footwork read-out: what the paws were stepping for against what the body turned at.
 			const float FootRate = FMath::Clamp(
@@ -2531,6 +2540,15 @@ float ACatBase::TurnGoExit() const  { return CatFeel::IsOn() ? FeelTurnGoExit : 
 float ACatBase::TurnGoRate() const  { return CatFeel::IsOn() ? FeelTurnGoRate : TurnThenGoSpeedDegPerSec; }
 float ACatBase::FeelDelay(float Seconds) const { return CatFeel::IsOn() ? Seconds * FeelDelayScale : Seconds; }
 float ACatBase::StartRamp() const { return CatFeel::IsOn() ? FeelStartRampTime : StartInputRampTime; }
+
+bool ACatBase::IsFreeOnFoot() const
+{
+	const UCharacterMovementComponent* CMC = GetCharacterMovement();   // Move() runs before this frame's MovementStage is written
+	return CMC && CMC->IsMovingOnGround()
+		&& (JumpPhase == ECatJumpPhase::None || JumpPhase == ECatJumpPhase::Land) && JumpAnticipationTimer <= 0.0f && !bIsGrabbing
+		&& !(ImpactResponse && ImpactResponse->IsStaggerSuppressing())
+		&& !(Traversal && (Traversal->IsMantling() || Traversal->IsWallAttached() || Traversal->IsWallTransferring()));
+}
 
 float ACatBase::RampScale(float TimeLeft, float Duration) const
 {

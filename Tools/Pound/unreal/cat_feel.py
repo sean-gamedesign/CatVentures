@@ -17,7 +17,7 @@ import math
 #
 # THE START GATE (pass 3): no input goes in until EVERY copy of the cat (its own machine's, the server's, the other
 # machine's) has stood within 2 deg and 5 cm of the asked start, at rest, for 10 frames in a row. The frames before that are
-# kept in "setup" (setup_cols), with every reset. Not there in 3 s = the trial is recorded invalid with no input; three
+# kept in "setup" (setup_cols), with every reset. Not there in 2.5 s more than "rest" = the trial is recorded invalid with no input; three
 # of those end the run. gate=False is the old half-second wait, kept to show the fault it had.
 # rigs: solid boxes put into the play session only (never the map): [{"at": (x, y, z), "size": (x, y, z), "rot": (roll, pitch, yaw)}].
 
@@ -65,8 +65,11 @@ def _f_val(o, n):
     return round(float(v), 4)
 
 
-def feel_run(trials, name, cvars=None, film=None, fps=60, players=1, map_name="Proto_CatFeel", props=None, speed=4, gate=True, rigs=()):
-    """speed: the session runs this many times faster with the SAME game step (one player, unfilmed runs only)."""
+def feel_run(trials, name, cvars=None, film=None, fps=60, players=1, map_name="Proto_CatFeel", props=None, speed=4, gate=True, rigs=(), rest=1.0):
+    """speed: the session runs this many times faster with the SAME game step (one player, unfilmed runs only).
+    Compare runs made at the same speed: at 8 a key can last one frame more or less than at 4 (4 cm of walk).
+    rest: the least time at the start before any input. A cat that ran less than 0.7 s ago (FeelNoCoilAfterRun) starts a sprint
+    without its coil and burst, so with the 0.5 used up to p3e the first sprint of a run was 50 cm ahead of all the later ones."""
     speed = 1 if (film or players > 1) else speed
     old = getattr(__main__, "_feel", None)
     assert not (old and old["handle"] is not None), "a run is still going"
@@ -109,7 +112,7 @@ def feel_run(trials, name, cvars=None, film=None, fps=60, players=1, map_name="P
         s, k = s[0], k[0]
         hp, hc, cs = _F_GS.get_player_pawn(s, 0), _F_GS.get_player_controller(s, 0), _F_GS.get_player_pawn(s, 1)
         cp, cc = _F_GS.get_player_pawn(k, 0), _F_GS.get_player_controller(k, 0)
-        if None in (hp, hc, cs, cp, cc):
+        if None in (hc, cc) or not all(isinstance(p, unreal.CatBase) for p in (hp, cs, cp)):      # a guest is a spectator for a moment first
             return None
         oth = [a for a in _F_GS.get_all_actors_of_class(k, unreal.CatBase) if a != cp]
         if not oth:
@@ -292,9 +295,9 @@ def feel_run(trials, name, cvars=None, film=None, fps=60, players=1, map_name="P
                     return o is None or (abs(o[0]) <= 2.0 and o[1] <= 5.0 and o[2] <= 3.0)
                 st["still"] = st["still"] + 1 if ok(own) and ok(srv) and ok(oth) and abs(ctl) <= 2.0 and not turning else 0
                 st["again"] += 1
-                if st["still"] >= 10 and now - st["asked"] >= 0.5:
+                if st["still"] >= 10 and now - st["asked"] >= rest:
                     cur["valid"], st["t0"] = True, now     # input starts on the next frame
-                elif now - st["asked"] > 3.0:
+                elif now - st["asked"] > 2.5 + rest:
                     cur["valid"] = False
                     st["out"].append(cur)
                     st["i"] += 1
@@ -355,7 +358,7 @@ def feel_run(trials, name, cvars=None, film=None, fps=60, players=1, map_name="P
             open(flag, "w").write("ERROR")
 
     st["handle"] = unreal.register_slate_post_tick_callback(tick)
-    st["cvars"], st["fps"], st["gate"], st["rigs"] = cvars, fps, gate, list(rigs)
+    st["cvars"], st["fps"], st["gate"], st["rigs"], st["rest"] = cvars, fps, gate, list(rigs), rest
     __main__._feel = st
     r = unreal.ToolsetRegistry.execute_tool("EditorToolset.EditorAppToolset", "StartPIE",
         json.dumps({"options": {"bSimulate": False, "playMode": "PlayMode_InViewPort", "warmupSeconds": 0}}))
@@ -423,7 +426,7 @@ def feel_finish():
     cols = ["t", "wish", "x", "y", "z", "yaw", "vx", "vy", "vz"] + [b + a for b in _F_BONES for a in ("_x", "_y", "_z")] + list(_F_VARS + _F_EXTRA) + ["cam"]
     json.dump({"name": st["name"], "cvars": st["cvars"], "fps": st["fps"], "cols": cols, "far_cols": cols[2:-1],
                "setup_cols": ["t", "own yaw/pos/speed off", "server off", "other machine off", "control yaw off", "go_turn", "resets", "move_time", "corrections", "last_cm"],
-               "net_cols": ["move_time", "corrections", "last_cm", "server_move_time"], "gate": st["gate"], "rigs": st["rigs"], "error": st["err"], "trials": st["out"]}, open(path, "w"))
+               "net_cols": ["move_time", "corrections", "last_cm", "server_move_time"], "gate": st["gate"], "rest": st["rest"], "rigs": st["rigs"], "error": st["err"], "trials": st["out"]}, open(path, "w"))
     print("WROTE", path, feel_status())
 
 
