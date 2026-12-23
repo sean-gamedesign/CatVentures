@@ -133,7 +133,18 @@ def feel_run(trials, name, cvars=None, film=None, fps=60, players=1, map_name="P
         if k % film.get("every", 2):
             return
         cams = _F_GS.get_all_actors_of_class_with_tag(world, unreal.SceneCapture2D, "CatFeelCam")
-        a = cams[0]
+        if cams:
+            a = cams[0]
+        else:                          # another map: a camera that lives in the play session only
+            _F_SL.execute_console_command(world, "summon /Script/Engine.SceneCapture2D", _F_GS.get_player_controller(world, 0))
+            mine = _F_GS.get_all_actors_of_class(world, unreal.SceneCapture2D)
+            if not mine:
+                raise RuntimeError("no film camera")
+            a = mine[-1]
+            a.set_actor_enable_collision(False)
+            a.tags = ["CatFeelCam"]
+            a.root_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+            a.capture_component2d.set_editor_property("capture_every_frame", False)
         c = a.capture_component2d
         pcm = _F_GS.get_player_camera_manager(world, 0)
         if st["rt"] is None:
@@ -342,3 +353,15 @@ def feel_small():
           ft("rev_L", [(1.2, (0, 1)), (2.4, (-.1, -1))]), ft("rev_R", [(1.2, (0, 1)), (2.4, (.1, -1))]),
           ft("rev_twice", [(1.2, (0, 1)), (1.8, (0, -1)), (2.4, (0, 1))])]
     return T
+
+
+def feel_pound():
+    """The same cat in the real building (map_name="Pound_Facility", opening off). Places are world coordinates."""
+    s = [(0.0, 99.0)]
+    return [ft("hall", [(0.9, (0, 1)), (1.6, (1, 0)), (2.3, (0, -1)), (3.0, (-1, 0))], start=(1420, 2955), yaw=180.0),
+            ft("corridor", [(2.2, (0, 1)), (3.6, (0, -1))], start=(1150, 3300), yaw=0.0),
+            ft("corridor_sprint", [(2.6, (0, 1)), (4.0, (0, -1))], sprint=s, start=(1150, 3300), yaw=0.0),
+            ft("stairs_up", [(2.45, (0, 1)), (3.5, (1, 0)), (6.0, (0, -1))], start=(2760, 2805), yaw=0.0),
+            ft("stairs_down", [(2.4, (0, 1))], start=(3190, 2805), z=270.0, yaw=180.0),
+            ft("ramp_down", [(2.2, (0, 1)), (3.6, (0, -1))], start=(8480, 450), z=30.0, yaw=180.0),
+            ft("ramp_across", [(0.8, (0, 1)), (1.4, (1, 0)), (2.0, (-1, 0))], start=(8200, 450), z=-90.0, yaw=180.0)]

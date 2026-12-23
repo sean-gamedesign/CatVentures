@@ -1854,6 +1854,7 @@ protected:
 	// Cat Feel: what UCatAnimInstance reads. Worked out on every machine, never replicated.
 	float FeelLegAlpha = 0.0f;
 	float FeelTailAlpha = 0.0f;
+	float FeelFloorAlpha = 0.0f;   // how firmly the paws are kept out of the floor
 	float FeelStride = 1.0f;
 	float FeelTailRaise = 0.0f;
 	float FeelTailYaw = 0.0f;

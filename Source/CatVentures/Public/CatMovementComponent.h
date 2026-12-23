@@ -59,15 +59,15 @@ public:
 
 	/** A reversal: the cat brakes to this speed (at this rate, cm/s2) while its travel whips round (deg/s) in a tight running U. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "0.0"))
-	float ReverseSpeed = 90.0f;
+	float ReverseSpeed = 130.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "0.0"))
 	float ReverseBrake = 2600.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "60.0"))
-	float ReverseRate = 700.0f;
+	float ReverseRate = 780.0f;
 
 	/** Extra push off from a standstill, gone by this speed: a tap is a step, a press is a start. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "1.0"))
-	float LaunchBoost = 2.0f;
+	float LaunchBoost = 3.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "1.0"))
 	float LaunchBoostEndSpeed = 200.0f;
 

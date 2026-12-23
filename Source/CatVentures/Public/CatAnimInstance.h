@@ -51,6 +51,8 @@ private:
 	bool  bFreshUpdate = false;
 	float LegAlpha = 0.0f;
 	float TailAlpha = 0.0f;
+	float FloorAlpha = 0.0f;
+	FVector FloorNormal = FVector::UpVector;   // component space
 	float Stride = 1.0f;
 	float HoldMax = 0.0f;
 	float TailRaise = 0.0f;

@@ -3,6 +3,7 @@
 #include "CatBase.h"
 #include "BonePose.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
 
 void FCatAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
 {
@@ -12,7 +13,7 @@ void FCatAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
 	const USkeletalMeshComponent* Mesh = InAnimInstance ? InAnimInstance->GetSkelMeshComponent() : nullptr;
 	if (!Cat || !Mesh)
 	{
-		LegAlpha = TailAlpha = 0.0f;
+		LegAlpha = TailAlpha = FloorAlpha = 0.0f;
 		return;
 	}
 	Dt = DeltaSeconds;
@@ -20,6 +21,19 @@ void FCatAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
 	ToWorld   = Mesh->GetComponentTransform();
 	LegAlpha  = InAnimInstance->IsAnyMontagePlaying() ? 0.0f : Cat->FeelLegAlpha;
 	TailAlpha = Cat->FeelTailAlpha;
+	FloorAlpha = InAnimInstance->IsAnyMontagePlaying() ? 0.0f : Cat->FeelFloorAlpha;
+	FloorNormal = FVector::UpVector;
+	if (const UCharacterMovementComponent* Move = Cat->GetCharacterMovement())
+	{
+		if (Move->CurrentFloor.IsWalkableFloor())
+		{
+			FloorNormal = ToWorld.InverseTransformVectorNoScale(Move->CurrentFloor.HitResult.ImpactNormal);
+			if (FloorNormal.Z < 0.6f)
+			{
+				FloorNormal = FVector::UpVector;   // the lip of a step, not a slope
+			}
+		}
+	}
 	Stride    = Cat->FeelStride;
 	HoldMax   = Cat->FeelPawHoldMax;
 	TailRaise = Cat->FeelTailRaise;
@@ -70,7 +84,7 @@ void FCatAnimProxy::CacheBoneIndices(const FBoneContainer& Bones)
 
 bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 {
-	if (LegAlpha <= 0.001f && TailAlpha <= 0.001f)
+	if (LegAlpha <= 0.001f && TailAlpha <= 0.001f && FloorAlpha <= 0.001f)
 	{
 		for (FLeg& Leg : Legs)
 		{
@@ -96,7 +110,7 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 	Pose.InitPose(Output.Pose);
 
 	// ── Legs ──────────────────────────────────────────────────────────
-	bool bLegsOk = LegAlpha > 0.001f && Root.IsValid();
+	bool bLegsOk = (LegAlpha > 0.001f || FloorAlpha > 0.001f) && Root.IsValid();
 	for (const FLeg& Leg : Legs)
 	{
 		bLegsOk = bLegsOk && Leg.Upper.IsValid() && Leg.Lower.IsValid() && Leg.Paw.IsValid();
@@ -147,6 +161,10 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 				Leg.bPlanted = bDown;
 			}
 			Goal[i] += ToWorld.InverseTransformVectorNoScale(Leg.Offset) * LegAlpha;
+
+			// The chest dips into a launch and a stop; the paws under it must not go into the floor with it.
+			const float Floor = 1.0f - (FloorNormal.X * Goal[i].X + FloorNormal.Y * Goal[i].Y) / FloorNormal.Z;
+			Goal[i].Z += FMath::Max(Floor - Goal[i].Z, 0.0f) * FloorAlpha;
 
 			if (Leg.bPlanted)
 			{
@@ -211,6 +229,13 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 		for (int32 i = 0; i < Tail.Num(); ++i)
 		{
 			FTransform T = Pose.GetComponentSpaceTransform(Tail[i]);
+			// The clips wave the tail from side to side as it hangs; carried high, that wave would hook it over one hip.
+			if (i + 1 < Tail.Num())
+			{
+				const FVector Dir = Pose.GetComponentSpaceTransform(Tail[i + 1]).GetLocation() - T.GetLocation();
+				const FVector Straight(Dir.X * (1.0f - 0.7f * TailAlpha * FMath::Clamp(TailRaise / 60.0f, 0.0f, 1.0f)), Dir.Y, Dir.Z);
+				T.SetRotation((FQuat::FindBetweenVectors(Dir, Straight) * T.GetRotation()).GetNormalized());
+			}
 			const FQuat Lift(FVector::XAxisVector, FMath::DegreesToRadians(-TailRaise * RaiseShare[i] * TailAlpha));
 			const FQuat Swing(FVector::UpVector, FMath::DegreesToRadians(TailYaw * YawShare[i] * TailAlpha));
 			T.SetRotation((Swing * Lift * T.GetRotation()).GetNormalized());

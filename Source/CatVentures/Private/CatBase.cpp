@@ -2273,7 +2273,8 @@ void ACatBase::UpdateTurnInPlace()
 			// Cat Feel (2026-12-22): a tap means "face that way". The cat finishes the turn it was asked for.
 			Reason = TEXT("input released");
 		}
-		else if (bInputFresh && FMath::Abs(DeltaToInput) <= TurnGoExit())
+		else if (FMath::Abs(DeltaToInput) <= TurnGoExit()
+			&& (CatFeel::IsOn() ? PivotInputStaleTime < FMath::Max(0.03f, 1.5f * DeltaTime) : bInputFresh))
 		{
 			Reason = TEXT("aligned");
 			bHandOver = true;
@@ -2518,7 +2519,7 @@ void ACatBase::UpdateFeelPose(float DeltaTime)
 	{
 		FeelGaitRate = 1.0f;
 		FeelStride = 1.0f;
-		FeelLegAlpha = FeelTailAlpha = FeelTailYaw = FeelTailYawVel = 0.0f;
+		FeelLegAlpha = FeelFloorAlpha = FeelTailAlpha = FeelTailYaw = FeelTailYawVel = 0.0f;
 		return;
 	}
 	// Cadence, then stride: together they cover the ground the cat really covers. The second line is how fast the clips'
@@ -2529,7 +2530,9 @@ void ACatBase::UpdateFeelPose(float DeltaTime)
 			? FMath::GetMappedRangeValueClamped(FVector2D(90.0f, 240.0f), FVector2D(Creep, Walk), Speed)
 			: FMath::GetMappedRangeValueClamped(FVector2D(240.0f, 390.0f), FVector2D(Walk, Sprint), Speed);
 	};
-	FeelGaitRate = Along(FeelCreepClipRate, FeelWalkClipRate, FeelSprintClipRate);
+	// A cat turning hard takes quicker steps, most of all when it is going slowly.
+	FeelGaitRate = Along(FeelCreepClipRate, FeelWalkClipRate, FeelSprintClipRate)
+		* (1.0f + Along(0.7f, 0.15f, 0.0f) * FMath::Clamp(FMath::Abs(FeelTurnRate) / 500.0f, 0.0f, 1.0f));
 	const float ClipSweep = Along(22.0f, 88.0f, 210.0f) * FMath::Min(Speed / 90.0f, 1.0f) * FeelGaitRate;
 	FeelStride = FMath::Clamp(Speed / FMath::Max(ClipSweep, 1.0f), 1.0f, FeelStrideMax);
 
@@ -2537,6 +2540,8 @@ void ACatBase::UpdateFeelPose(float DeltaTime)
 	const bool bStriding = bShow && !bGoStartStep && !bGoPivot && !bGoSkid && SpeedType != ECatMoveType::Turn;
 	const float WantLegs = bStriding ? FMath::GetMappedRangeValueClamped(FVector2D(15.0f, 60.0f), FVector2D(0.0f, 1.0f), Speed) : 0.0f;
 	FeelLegAlpha = FMath::FInterpConstantTo(FeelLegAlpha, WantLegs, Dt, bIsOnGround ? 8.0f : 16.0f);
+
+	FeelFloorAlpha = FMath::FInterpConstantTo(FeelFloorAlpha, bShow ? 1.0f : 0.0f, Dt, bIsOnGround ? 8.0f : 16.0f);
 
 	// The tail is up at a walk and streams out at a sprint; in a turn it swings wide and comes back late.
 	FeelTailAlpha = FMath::FInterpConstantTo(FeelTailAlpha, bShow ? 1.0f : 0.0f, Dt, 5.0f);
