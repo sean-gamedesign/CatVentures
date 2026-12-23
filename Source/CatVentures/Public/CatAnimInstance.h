@@ -44,6 +44,7 @@ private:
 	FLeg Legs[4];
 	TArray<FCompactPoseBoneIndex, TInlineAllocator<8>> Tail;
 	FCompactPoseBoneIndex Root = FCompactPoseBoneIndex(INDEX_NONE);
+	FCompactPoseBoneIndex Scapula[2] = { FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE) };
 	FCompactPoseBoneIndex Hips = FCompactPoseBoneIndex(INDEX_NONE), MidBack = FCompactPoseBoneIndex(INDEX_NONE), Neck = FCompactPoseBoneIndex(INDEX_NONE);
 	uint16 CachedSerial = 0;
 	bool   bBonesCached = false;
@@ -64,6 +65,7 @@ private:
 	FVector FloorNormal = FVector::UpVector;   // component space, and a point on that floor
 	FVector FloorPoint = FVector::ZeroVector;
 	float Stride = 1.0f;
+	float GaitStride = 0.0f;   // the new gaits' stride, eased; 0 = not running
 	bool  bCarry = false;      // holding something: facing it, whichever way the cat goes
 	float CarrySign = 1.0f;    // -1 = the walk is playing backwards
 	FVector SwingDir = FVector(0.0f, 1.0f, 0.0f);   // component space: where a carry turns the clip's forward swing to
@@ -72,12 +74,21 @@ private:
 	float TailYaw = 0.0f;
 	float Brace = 0.0f;        // a hard reversal: how far the cat has gathered itself
 	float Drop = 0.0f;
+	bool  bNewGait = false;    // the new clips may be playing: their body curves must be applied even in the air
+	float GaitRate = 1.0f;     // how fast the AnimBP plays the clips
 };
 
 UCLASS()
 class CATVENTURES_API UCatAnimInstance : public UAnimInstance
 {
 	GENERATED_BODY()
+
+public:
+#if WITH_EDITOR
+	/** Editor only (Tools/CatAnim/unreal/gait_import.py): work out a blendspace's lookup again after a script changed its samples. */
+	UFUNCTION(BlueprintCallable, Category = "CatVentures|Animation")
+	static void RebuildBlendSpace(class UBlendSpace* BlendSpace);
+#endif
 
 protected:
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override { return new FCatAnimProxy(this); }

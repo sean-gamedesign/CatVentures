@@ -2606,6 +2606,7 @@ void ACatBase::UpdateFeelPose(float DeltaTime)
 	{
 		FeelGaitRate = 1.0f;
 		FeelStride = 1.0f;
+		bFeelNewGait = false;
 		bFeelCarryStride = false;
 		FeelCarrySign = 1.0f;
 		FeelCarrySide = 0.0f;
@@ -2646,6 +2647,13 @@ void ACatBase::UpdateFeelPose(float DeltaTime)
 	FeelGaitRate *= 1.0f + FeelCarrySideStep * FeelCarrySide;
 	const float ClipSweep = Along(22.0f, 88.0f, 210.0f) * FMath::Min(Speed / 90.0f, 1.0f) * FeelGaitRate;
 	FeelStride = FMath::Clamp(Speed / FMath::Max(ClipSweep, 1.0f), 1.0f, FeelStrideMax);
+	// The new gaits are each made for one ground speed at their own pace, so nothing is sped up; UCatAnimInstance reads from the
+	// clips' curves what speed the blend it is given really walks at, and evens out the rest. A carry keeps the old walk.
+	bFeelNewGait = CatFeel::IsGaitOn() && !bIsGrabbing;
+	if (bFeelNewGait)
+	{
+		FeelGaitRate = 1.0f + Along(0.5f, 0.12f, 0.0f) * FMath::Clamp(FMath::Abs(FeelTurnRate) / 500.0f, 0.0f, 1.0f);
+	}
 	FeelGaitRate *= FeelCarrySign;
 
 	if (FeelLegAlpha <= 0.0f)

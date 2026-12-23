@@ -13,6 +13,16 @@ bool CatFeel::IsOn()
 	return CVarCatFeel.GetValueOnGameThread() != 0;
 }
 
+static TAutoConsoleVariable<int32> CVarCatGait(
+	TEXT("cat.Gait"), 1,
+	TEXT("Walk, trot and gallop. 1 = the cat's own clips (2026-12-23), 0 = the pack's clips as in 8194afc. Needs cat.Feel 1. Looks only."),
+	ECVF_Default);
+
+bool CatFeel::IsGaitOn()
+{
+	return IsOn() && CVarCatGait.GetValueOnGameThread() != 0;
+}
+
 bool UCatMovementComponent::OwnsSteering() const
 {
 	// A carry switches orient-to-movement off on both machines, so it is the "someone else owns the body" flag.

@@ -17,6 +17,7 @@ namespace CatFeel
 {
 	/** Is the new feel switched on? (cat.Feel) */
 	CATVENTURES_API bool IsOn();
+	CATVENTURES_API bool IsGaitOn();   // the new walk, trot and gallop clips (cat.Gait)
 }
 
 UCLASS()

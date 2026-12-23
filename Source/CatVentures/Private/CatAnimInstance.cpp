@@ -1,9 +1,22 @@
 #include "CatAnimInstance.h"
 
 #include "CatBase.h"
+#include "Animation/BlendSpace.h"
 #include "BonePose.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
+
+#if WITH_EDITOR
+void UCatAnimInstance::RebuildBlendSpace(UBlendSpace* BlendSpace)
+{
+	if (BlendSpace)
+	{
+		BlendSpace->Modify();
+		BlendSpace->ResampleData();
+		BlendSpace->MarkPackageDirty();
+	}
+}
+#endif
 
 void FCatAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
 {
@@ -40,6 +53,8 @@ void FCatAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
 		}
 	}
 	Stride    = Cat->FeelStride;
+	bNewGait  = Cat->bFeelNewGait;
+	GaitRate  = FMath::Max(FMath::Abs(Cat->FeelGaitRate), 0.1f);
 	HoldMax   = Cat->FeelPawHoldMax;
 	StepTime  = Cat->FeelPawStepTime;
 	StepLift  = Cat->FeelPawStepLift;
@@ -87,6 +102,8 @@ void FCatAnimProxy::CacheBoneIndices(const FBoneContainer& Bones)
 		Legs[i].Paw   = Find(Names[i][2]);
 	}
 	Root = Find(TEXT("Root"));
+	Scapula[0] = Find(TEXT("Shoulder_L"));
+	Scapula[1] = Find(TEXT("Shoulder_R"));
 	Hips = Find(TEXT("Spine"));
 	MidBack = Find(TEXT("Spine_2"));
 	Neck = Find(TEXT("Neck"));
@@ -105,7 +122,7 @@ void FCatAnimProxy::CacheBoneIndices(const FBoneContainer& Bones)
 
 bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 {
-	if (LegAlpha <= 0.001f && TailAlpha <= 0.001f && FloorAlpha <= 0.001f)
+	if (LegAlpha <= 0.001f && TailAlpha <= 0.001f && FloorAlpha <= 0.001f && !bNewGait)
 	{
 		for (FLeg& Leg : Legs)
 		{
@@ -131,6 +148,38 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 
 	FCSPose<FCompactPose> Pose;
 	Pose.InitPose(Output.Pose);
+
+	// ── The new gaits' own body movement ──────────────────────────────
+	// The skeleton throws authored translations away, so those clips carry the body's lift, sink and push, and the shoulder
+	// blades' rise, as curves. They come through the blendspace, the states and the inertialization with the right weight.
+	static const FName NameT(TEXT("GaitT")), NameVT(TEXT("GaitVT")), NameX(TEXT("GaitX")), NameY(TEXT("GaitY")), NameZ(TEXT("GaitZ"));
+	static const FName NameScap[2] = { TEXT("ScapL"), TEXT("ScapR") };
+	const float GaitT = Output.Curve.Get(NameT);
+	if (GaitT > 0.002f && Root.IsValid())
+	{
+		FTransform T = Pose.GetComponentSpaceTransform(Root);
+		T.AddToTranslation(FVector(Output.Curve.Get(NameX), Output.Curve.Get(NameY), Output.Curve.Get(NameZ)));
+		Pose.LocalBlendCSBoneTransforms({ FBoneTransform(Root, T) }, 1.0f);
+		for (int32 i = 0; i < 2; ++i)
+		{
+			if (Scapula[i].IsValid())
+			{
+				FTransform S = Pose.GetComponentSpaceTransform(Scapula[i]);
+				S.AddToTranslation(FVector(0.0f, 0.0f, Output.Curve.Get(NameScap[i])));
+				Pose.LocalBlendCSBoneTransforms({ FBoneTransform(Scapula[i], S) }, 1.0f);
+			}
+		}
+		// Distance over time of whatever is blended here = the speed its planted paws walk at.
+		const float Walks = Output.Curve.Get(NameVT) / GaitT * GaitRate;
+		// A wall takes the speed away in one frame; the paws must not jump with it.
+		const float Fits = FMath::Clamp(GroundSpeed / FMath::Max(Walks, 1.0f), 0.35f, 1.5f);
+		GaitStride = GaitStride > 0.0f ? FMath::FInterpConstantTo(GaitStride, Fits, Step, 5.0f) : Fits;
+		Stride = GaitStride;
+	}
+	else
+	{
+		GaitStride = 0.0f;
+	}
 
 	// ── Legs ──────────────────────────────────────────────────────────
 	bool bLegsOk = (LegAlpha > 0.001f || FloorAlpha > 0.001f) && Root.IsValid();

@@ -402,6 +402,8 @@ def feel_queue(jobs):
         open(flag, "w").write(msg)
 
     def step(_dt):
+        if q.get("busy"):                  # loading the map ticks the editor again from inside feel_run
+            return
         try:
             if q["going"]:
                 if __main__._feel["done"]:
@@ -416,8 +418,12 @@ def feel_queue(jobs):
             if not q["jobs"]:
                 end("\n".join("%s: %s" % x for x in q["log"]))
                 return
-            feel_run(**q["jobs"].pop(0))
-            q["going"] = True
+            q["busy"] = True
+            try:
+                feel_run(**q["jobs"].pop(0))
+                q["going"] = True
+            finally:
+                q["busy"] = False
         except Exception:                  # noqa: BLE001
             import traceback
             end("QUEUE ERROR " + traceback.format_exc())

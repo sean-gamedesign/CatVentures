@@ -1820,6 +1820,10 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "Animation|Feel")
 	float FeelGaitRate = 1.0f;
 
+	/** Cat Gait (2026-12-23): the cat's own walk, trot and gallop instead of the pack's (cat.Gait). The AnimBP picks the blendspace by it. */
+	UPROPERTY(BlueprintReadOnly, Category = "Animation|Feel")
+	bool bFeelNewGait = false;
+
 	/** Cat Feel knobs. Turn rate that shows the clips' full turning pose; how far the hips trail; how quickly they catch up. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "30.0"))
 	float FeelFullLeanTurnRate = 330.0f;
