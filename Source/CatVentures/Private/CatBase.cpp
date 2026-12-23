@@ -3867,6 +3867,13 @@ void ACatBase::UpdateAnimationStates()
 		// (move-stop-move = the jitter in the 2026-07-06 MP retest). Velocity proportional
 		// to remaining error stays continuous; the few degrees of steady-state lag are
 		// invisible on a remote cat, and the reliable final yaw closes it at turn end.
+		// Cat Feel (2026-12-22): once the guest is walking again its input owns the body. A target it had not quite
+		// reached by then was never given up, and the host saw the guest run sideways, pulled back to an old facing.
+		if (bHasClientTurnTarget && !bGoTurn && CatFeel::IsOn() && GetCharacterMovement()
+			&& GetCharacterMovement()->GetCurrentAcceleration().SizeSquared2D() > 1.0f)
+		{
+			bHasClientTurnTarget = false;
+		}
 		if (bHasClientTurnTarget)
 		{
 			constexpr float PursuitInterpSpeed = 12.0f;
