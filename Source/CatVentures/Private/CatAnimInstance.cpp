@@ -5,6 +5,12 @@
 #include "BonePose.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "HAL/IConsoleManager.h"
+
+static TAutoConsoleVariable<int32> CVarCatLife(
+	TEXT("cat.Life"), 1,
+	TEXT("Cat Life: 1 = a relaxed tail that follows the cat late. 0 = the tail of 1187b74."),
+	ECVF_Default);
 
 #if WITH_EDITOR
 void UCatAnimInstance::RebuildBlendSpace(UBlendSpace* BlendSpace)
@@ -70,6 +76,10 @@ void FCatAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
 	TailRaise = Cat->FeelTailRaise;
 	TailYaw   = Cat->FeelTailYaw;
 	Brace     = Cat->FeelBrace * Cat->FeelBraceAmount;
+	if (const UCatAnimInstance* CatInstance = Cast<UCatAnimInstance>(InAnimInstance))
+	{
+		UpdateLife(*Cat, *CatInstance, DeltaSeconds);
+	}
 
 	FVector Travel = ToWorld.InverseTransformVectorNoScale(Cat->GetVelocity());
 	Travel.Z = 0.0f;
@@ -80,6 +90,82 @@ void FCatAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
 	CarrySign = Cat->FeelCarrySign;
 	bCarry = Cat->bFeelCarryStride;
 	SwingDir = bCarry && LegAlpha > 0.0f ? FMath::VInterpTo(SwingDir, TravelDir * CarrySign, DeltaSeconds, 12.0f) : TravelDir * CarrySign;
+}
+
+// The tail's own life. A straight walk gives it nothing to answer, so it carries a slow sway whose two periods never line up
+// with each other or with the stride, and a tip resting to one side that settles to another when the cat starts, stops or
+// comes out of a turn. Turns and changes of speed go in at the root and travel down it.
+void FCatAnimProxy::UpdateLife(const ACatBase& Cat, const UCatAnimInstance& Instance, float DeltaSeconds)
+{
+	if (CVarCatLife.GetValueOnGameThread() == 0 || TailAlpha <= 0.0f)
+	{
+		LifeAlpha = 0.0f;
+		bLifeSeeded = false;
+		return;
+	}
+	if (!bLifeSeeded)
+	{
+		LifeRandom.Initialize(Cat.GetUniqueID());
+		LifeClock = LifeRandom.FRandRange(0.0f, 60.0f);
+		LifeNextPose = 0.0f;
+		TipCurl = TipCurlVel = 0.0f;
+		for (int32 i = 0; i < TailJoints; ++i)
+		{
+			TailSide[i] = TailSideVel[i] = TailUp[i] = TailUpVel[i] = 0.0f;
+		}
+		bLifeSeeded = true;
+	}
+	LifeAlpha = FMath::FInterpConstantTo(LifeAlpha, 1.0f, DeltaSeconds, 2.5f);
+
+	const float Going = FMath::GetMappedRangeValueClamped(FVector2D(15.0f, 80.0f), FVector2D(0.0f, 1.0f), GroundSpeed);
+	const float Running = FMath::GetMappedRangeValueClamped(FVector2D(260.0f, 370.0f), FVector2D(0.0f, 1.0f), GroundSpeed);
+	LifeClock += DeltaSeconds * FMath::Lerp(0.6f, 1.0f, Going);
+
+	// Something to answer: it set off, it stopped, it came out of a turn. Otherwise now and then.
+	const bool bMoving = GroundSpeed > (bLifeMoving ? 20.0f : 45.0f);
+	const bool bTurning = FMath::Abs(Cat.FeelTurnRate) > (bLifeTurning ? 40.0f : 130.0f);
+	LifeSincePose += DeltaSeconds;
+	LifeNextPose -= DeltaSeconds;
+	if ((bMoving != bLifeMoving || (bLifeTurning && !bTurning)) && LifeSincePose > 1.5f)
+	{
+		LifeNextPose = FMath::Min(LifeNextPose, 0.2f);
+	}
+	bLifeMoving = bMoving;
+	bLifeTurning = bTurning;
+	if (LifeNextPose <= 0.0f)
+	{
+		const float Was = TipCurlGoal == 0.0f ? (LifeRandom.FRand() < 0.5f ? -1.0f : 1.0f) : FMath::Sign(TipCurlGoal);
+		TipCurlGoal = (LifeRandom.FRand() < 0.65f ? -Was : Was) * LifeRandom.FRandRange(0.55f, 1.0f);
+		LifeNextPose = LifeRandom.FRandRange(4.0f, 9.0f);
+		LifeSincePose = 0.0f;
+	}
+
+	const float Swell = 0.7f + 0.3f * FMath::Sin(UE_TWO_PI * 0.071f * LifeClock);
+	const float Sway = Swell * (0.6f * FMath::Sin(UE_TWO_PI * 0.53f * LifeClock) + 0.4f * FMath::Sin(UE_TWO_PI * 0.31f * LifeClock + 1.3f));
+	// In a turn the whole tail trails; a tip hooked the other way would undo it.
+	const float Turning = FMath::Clamp(FMath::Abs(TailYaw) / 25.0f, 0.0f, 1.0f);
+	TipCurlMax = Instance.LifeTipCurl * (1.0f - 0.5f * Running) * (1.0f - 0.7f * Turning);
+	const float SideGoal = Instance.LifeSway * Sway * FMath::Lerp(0.45f, 1.0f, Going) * (1.0f - 0.45f * Running) - Instance.LifeTurnLean * TailYaw;
+	const float UpGoal = Instance.LifeSpeedThrow * FMath::Clamp(-SpeedChange / 900.0f, -1.0f, 1.0f)
+		+ 5.0f * FMath::Sin(UE_TWO_PI * 0.19f * LifeClock);
+
+	// The same curve at any frame rate: fixed small steps.
+	const float Whole = FMath::Min(DeltaSeconds, 0.1f);
+	const int32 Steps = FMath::Max(1, FMath::CeilToInt(Whole * 120.0f));
+	const float H = Whole / Steps;
+	const float W = Instance.LifeTailSpring, W2 = W * W, Damp = 2.0f * 0.6f * W;
+	for (int32 s = 0; s < Steps; ++s)
+	{
+		TipCurlVel += (4.8f * (TipCurlGoal - TipCurl) - 3.6f * TipCurlVel) * H;   // about a second and a half to settle over
+		TipCurl += TipCurlVel * H;
+		for (int32 i = 0; i < TailJoints; ++i)
+		{
+			TailSideVel[i] += (W2 * ((i ? TailSide[i - 1] : SideGoal) - TailSide[i]) - Damp * TailSideVel[i]) * H;
+			TailSide[i] += TailSideVel[i] * H;
+			TailUpVel[i] += (W2 * ((i ? TailUp[i - 1] : UpGoal) - TailUp[i]) - Damp * TailUpVel[i]) * H;
+			TailUp[i] += TailUpVel[i] * H;
+		}
+	}
 }
 
 void FCatAnimProxy::CacheBoneIndices(const FBoneContainer& Bones)
@@ -443,6 +529,7 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 		// Carried from the base, straightening towards the tip; the sideways trail grows along it.
 		static const float RaiseShare[8] = { 0.34f, 0.24f, 0.16f, 0.10f, 0.06f, 0.04f, 0.03f, 0.03f };
 		static const float YawShare[8]   = { 0.06f, 0.08f, 0.10f, 0.12f, 0.14f, 0.16f, 0.17f, 0.17f };
+		FVector TailDir = FVector(0.0f, -1.0f, 0.0f);
 		for (int32 i = 0; i < Tail.Num(); ++i)
 		{
 			FTransform T = Pose.GetComponentSpaceTransform(Tail[i]);
@@ -456,6 +543,25 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 			const FQuat Lift(FVector::XAxisVector, FMath::DegreesToRadians(-TailRaise * RaiseShare[i] * TailAlpha));
 			const FQuat Swing(FVector::UpVector, FMath::DegreesToRadians(TailYaw * YawShare[i] * TailAlpha));
 			T.SetRotation((Swing * Lift * T.GetRotation()).GetNormalized());
+			if (LifeAlpha > 0.0f)
+			{
+				// Sideways is square to the tail itself, not to the floor: about the upright axis a raised tail only twists.
+				static const float SideShare[8] = { 0.14f, 0.15f, 0.15f, 0.14f, 0.12f, 0.11f, 0.10f, 0.09f };
+				static const float CurlShare[8] = { -0.09f, -0.10f, -0.06f, 0.08f, 0.24f, 0.32f, 0.38f, 0.40f };   // the root leans a little the other way
+				if (i + 1 < Tail.Num())
+				{
+					const FVector Was = Pose.GetComponentSpaceTransform(Tail[i + 1]).GetLocation() - Pose.GetComponentSpaceTransform(Tail[i]).GetLocation();
+					TailDir = (T.GetRotation() * Pose.GetComponentSpaceTransform(Tail[i]).GetRotation().Inverse()).RotateVector(Was);
+				}
+				const FVector Axis = FVector::CrossProduct(TailDir, -FVector::XAxisVector).GetSafeNormal();   // the cat's right is -X here
+				if (!Axis.IsZero())
+				{
+					const float Life = LifeAlpha * TailAlpha;
+					const FQuat Side(Axis, FMath::DegreesToRadians(Life * (TailSide[i] * SideShare[i] + TipCurl * TipCurlMax * CurlShare[i])));
+					const FQuat Up(FVector::XAxisVector, FMath::DegreesToRadians(-Life * TailUp[i] * SideShare[i]));
+					T.SetRotation((Side * Up * T.GetRotation()).GetNormalized());
+				}
+			}
 			Pose.LocalBlendCSBoneTransforms({ FBoneTransform(Tail[i], T) }, 1.0f);
 		}
 	}

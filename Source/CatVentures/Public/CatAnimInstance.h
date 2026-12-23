@@ -45,6 +45,7 @@ private:
 	};
 
 	void CacheBoneIndices(const FBoneContainer& Bones);
+	void UpdateLife(const class ACatBase& Cat, const class UCatAnimInstance& Instance, float DeltaSeconds);
 
 	FLeg Legs[4];
 	TArray<FCompactPoseBoneIndex, TInlineAllocator<8>> Tail;
@@ -85,6 +86,19 @@ private:
 	bool  bNewGait = false;    // the new clips may be playing: their body curves must be applied even in the air
 	float Braking = 0.0f;      // 1 = in a sprint's stop: the hind paws brake in turn
 	float GaitRate = 1.0f;     // how fast the AnimBP plays the clips
+
+	// Cat Life (cat.Life): a relaxed tail. Every machine rolls its own; nothing here is replicated or reaches the movement.
+	static constexpr int32 TailJoints = 8;
+	float LifeAlpha = 0.0f;
+	float LifeClock = 0.0f;
+	float LifeNextPose = 0.0f;             // seconds until the tip settles to another side
+	float LifeSincePose = 0.0f;
+	float TipCurl = 0.0f, TipCurlVel = 0.0f, TipCurlGoal = 0.0f;   // -1 left .. 1 right
+	float TailSide[TailJoints] = {}, TailSideVel[TailJoints] = {};   // degrees, + = right; each joint follows the one before it
+	float TailUp[TailJoints] = {}, TailUpVel[TailJoints] = {};
+	float TipCurlMax = 0.0f;               // degrees over the tail, less at a sprint
+	bool  bLifeSeeded = false, bLifeMoving = false, bLifeTurning = false;
+	FRandomStream LifeRandom;
 };
 
 UCLASS()
@@ -98,6 +112,22 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "CatVentures|Animation")
 	static void RebuildBlendSpace(class UBlendSpace* BlendSpace);
 #endif
+
+	/** Cat Life: how far the tail's tip curls to one side, and how far the whole tail sways, slowly (degrees over its length). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Life")
+	float LifeTipCurl = 88.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Life")
+	float LifeSway = 28.0f;
+
+	/** Cat Life: how much of the tail's swing in a turn also leans it over, and how far a start or a stop throws it (degrees). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Life")
+	float LifeTurnLean = 0.6f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Life")
+	float LifeSpeedThrow = 18.0f;
+
+	/** Cat Life: how quickly each joint follows the one before it. Lower = later and looser. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Life", meta = (ClampMin = "4.0", ClampMax = "40.0"))
+	float LifeTailSpring = 20.0f;
 
 protected:
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override { return new FCatAnimProxy(this); }
