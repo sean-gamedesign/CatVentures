@@ -1915,11 +1915,17 @@ void ACatBase::UpdateWeightyStart()
 	bInputWasFreshLastFrame = bInputFresh;
 	bWasSprintingLastFrame  = bIsSprinting;
 
+	// Cat Feel (2026-12-22): the coil and its rearing launch belong to a cat at rest. One that has only just reversed
+	// was running a moment ago: rearing up there read as a pop. It goes straight into its stride.
+	FeelSinceRunning = (Speed > 150.0f) ? 0.0f : FeelSinceRunning + DeltaTime;
+	const bool bFeelStillMoving = CatFeel::IsOn() && FeelSinceRunning < FeelNoCoilAfterRun;
+
 	if (!bIsStartCoiling && !bIsStartBursting)
 	{
 		const bool bEligible = bEnableWeightyStarts
 			&& StartCooldownTimer <= 0.0f
 			&& !bIsPivoting && !bIsStopping && !bIsGrabbing
+			&& !bFeelStillMoving
 			&& !bIsTurnThenGo                   // the on-the-spot turn comes first; its hand-over re-arms this edge
 			&& bGrounded
 			&& Speed <= StartCoilMaxSpeed

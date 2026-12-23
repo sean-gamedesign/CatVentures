@@ -1820,6 +1820,11 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "1.0"))
 	float FeelHipSpring = 14.0f;
 
+	/** Cat Feel: no loaded sprint launch within this many seconds of running (a reversal). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "0"))
+	float FeelNoCoilAfterRun = 0.7f;
+	float FeelSinceRunning = 10.0f;
+
 	/** Cat Feel: the walking clips' playback rate, so the paws step nearer to the ground they cover. 1 = as before. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "0.5", ClampMax = "2.5"))
 	float FeelWalkClipRate = 1.3f;
