@@ -231,6 +231,11 @@ def feel_run(trials, name, cvars=None, film=None, fps=60, players=1, map_name="P
         if view != "game" and isinstance(view[0], (tuple, list)):
             loc = unreal.Vector(*view[0])
             rot, fov = unreal.MathLibrary.find_look_at_rotation(loc, unreal.Vector(*view[1])), film.get("fov", 40.0)
+        elif view[0] == "body":            # ("body", behind, to its right, height): turns with the cat, for its hind legs
+            l, y = pawn.get_actor_location(), math.radians(pawn.get_actor_rotation().yaw)
+            fx, fy = math.cos(y), math.sin(y)
+            loc = unreal.Vector(l.x - fx * view[1] - fy * view[2], l.y - fy * view[1] + fx * view[2], view[3])
+            rot, fov = unreal.MathLibrary.find_look_at_rotation(loc, unreal.Vector(l.x, l.y, 17.0)), film.get("fov", 40.0)
         elif view == "game":
             loc, rot, fov = pcm.get_camera_location(), pcm.get_camera_rotation(), pcm.get_fov_angle()
         else:

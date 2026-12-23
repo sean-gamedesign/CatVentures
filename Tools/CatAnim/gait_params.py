@@ -15,13 +15,13 @@ TROT = clip(
               curl=75, curl_peak=0.36, fold=26, pastern_follow=0.35, pastern=[(0.0, -14), (0.17, 14), (0.34, 4), (0.6, 0), (0.85, -8)],
               scap=[(0.0, -27), (0.16, -4), (0.34, 24), (0.55, 10), (0.84, -26)],
               scap_lift=[(0.0, 0.0), (0.16, 1.3), (0.36, 0.2), (0.65, -0.3)]),
-    hind=dict(td={"L": 0.0, "R": 0.5}, duty=0.34, ahead=-0.07, under=-1.0, track=3.8, swing_out=0.9,
-              heel=0.5, push=42, flare=6, toe=3.6, follow=0.30, retract=0.18, lift=4.0, lift_shape=(1.0, 0.95),
-              curl=62, curl_peak=0.34, fold=16, hock=[(0.0, 4), (0.17, 8), (0.35, -8), (0.6, 6), (0.85, 4)]),
-    body=dict(hip_z=[(0.0, -1.5), (0.16, -3.9), (0.33, -1.4), (0.42, -0.6), (0.5, -1.5), (0.66, -3.9), (0.83, -1.4), (0.92, -0.6)],
+    hind=dict(td={"L": 0.0, "R": 0.5}, duty=0.34, ahead=-0.07, under=-1.0, track=3.6, swing_out=0.3,
+              heel=0.5, push=36, flare=6, toe=3.6, follow=0.12, retract=0.22, lift=2.8, lift_shape=(1.0, 0.7),
+              curl=30, curl_peak=0.26, fold=20, hock=[(0.0, 4), (0.17, 8), (0.35, -8), (0.6, 6), (0.85, 4)]),
+    body=dict(hip_z=[(0.0, -1.5), (0.16, -3.2), (0.33, -1.4), (0.42, -0.6), (0.5, -1.5), (0.66, -3.2), (0.83, -1.4), (0.92, -0.6)],
               chest_z=[(0.02, -3.2), (0.18, -5.4), (0.35, -3.0), (0.44, -2.2), (0.52, -3.2), (0.68, -5.4), (0.85, -3.0), (0.94, -2.2)],
               chest_mean=-3.6, surge=0.0, flex=[(0.05, 5), (0.3, -1), (0.55, 5), (0.8, -1)],
-              hip_roll=8.0, hip_roll_at=0.67, hip_yaw=7.0, hip_yaw_at=0.5, chest_roll=5.0, chest_roll_at=0.17, chest_yaw=5.0, chest_yaw_at=0.0,
+              hip_roll=5.5, hip_roll_at=0.67, hip_yaw=6.0, hip_yaw_at=0.5, chest_roll=5.0, chest_roll_at=0.17, chest_yaw=5.0, chest_yaw_at=0.0,
               sway=0.9, sway_at=0.17, neck=0, head=0, head_calm=0.8, nod=1.5, nod_f=2, nod_at=0.2, tail_wave=7, tail_at=0.1, tail_bounce=3))
 
 

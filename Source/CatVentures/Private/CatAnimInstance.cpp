@@ -65,6 +65,7 @@ void FCatAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
 		SpeedChange = FMath::FInterpTo(SpeedChange, (NowSpeed - GroundSpeed) / DeltaSeconds, DeltaSeconds, 20.0f);
 		SteadyFor = FMath::Abs(SpeedChange) < 150.0f ? SteadyFor + DeltaSeconds : 0.0f;
 	}
+	StoodFor = NowSpeed < 12.0f && !Cat->bGoTurn && Cat->bIsOnGround ? StoodFor + DeltaSeconds : 0.0f;
 	GroundSpeed = NowSpeed;
 	TailRaise = Cat->FeelTailRaise;
 	TailYaw   = Cat->FeelTailYaw;
@@ -178,6 +179,12 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 		GaitStride = GaitStride > 0.0f ? FMath::FInterpConstantTo(GaitStride, Fits, Step, 5.0f) : Fits;
 		Stride = GaitStride;
 	}
+	else if (bNewGait && GaitStride > 0.0f && FMath::Abs(GaitStride - Stride) > 0.02f)
+	{
+		// The stride of the clip that follows is another one; taken over in a single frame it flicks a swinging paw.
+		GaitStride = FMath::FInterpConstantTo(GaitStride, Stride, Step, 5.0f);
+		Stride = GaitStride;
+	}
 	else
 	{
 		GaitStride = 0.0f;
@@ -191,6 +198,17 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 	}
 	if (bLegsOk)
 	{
+		// How far a held paw is from where the clip has it, 1 = as far as it may be. Along the way the cat faces a leg swings, and
+		// can wait for the body to come over it; held out to the side it only splays, or crosses under the belly.
+		const FVector SideW = ToWorld.TransformVectorNoScale(FVector::XAxisVector).GetSafeNormal2D();
+		// A cat on the move steps out of it within a moment, and there a paw let go too early only drags.
+		const float SideHold = FMath::GetMappedRangeValueClamped(FVector2D(60.0f, 140.0f), FVector2D(2.5f, 1.5f), GroundSpeed);
+		const auto Strain = [&](const FVector& Off, float Hold)
+		{
+			const float Side = FVector::DotProduct(Off, SideW);
+			const float Ahead2 = FMath::Max(Off.SizeSquared2D() - Side * Side, 0.0f);
+			return FMath::Sqrt(Ahead2 + (bNewGait ? FMath::Square(Side * SideHold) : Side * Side)) / FMath::Max(Hold, 0.01f);
+		};
 		FVector Goal[4];
 		float NeedDrop = 0.0f;
 		for (int32 i = 0; i < 4; ++i)
@@ -237,9 +255,14 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 				if (Leg.StepT >= 0.0f)
 				{
 					// A corrective step: up, over to a little ahead of where the clip has the paw, and down.
-					Leg.StepT += Step / FMath::Max(FMath::Lerp(StepTime, 0.12f, Brake), 0.02f);
+					Leg.StepT += Step / FMath::Max(Leg.bHome ? 0.15f : FMath::Lerp(StepTime, 0.12f, Brake), 0.02f);
 					const float T = FMath::Clamp(Leg.StepT, 0.0f, 1.0f);
-					const FVector Ahead = bDown ? ToWorld.TransformVectorNoScale(TravelDir) * Lead : FVector::ZeroVector;
+					FVector Ahead = bDown ? ToWorld.TransformVectorNoScale(TravelDir) * Lead : FVector::ZeroVector;
+					if (bNewGait)
+					{
+						// While the cat still slides sideways to the way it faces, a lead along the slide would put the paw under its belly.
+						Ahead -= SideW * (FVector::DotProduct(Ahead, SideW) * (1.0f - 1.0f / SideHold));
+					}
 					// A paw can be found down halfway through its step: what it is put ahead by must grow, not appear.
 					Leg.StepAhead = bNewGait ? FMath::VInterpTo(Leg.StepAhead, Ahead, Step, 25.0f) : Ahead;
 					Leg.Offset = FMath::Lerp(Leg.StepFrom, Leg.StepAhead, FMath::SmoothStep(0.0f, 1.0f, T));
@@ -257,14 +280,26 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 					}
 					FVector Off = Leg.Held - World;
 					Off.Z = 0.0f;
-					Leg.Offset = Off.GetClampedToMaxSize(FMath::Max(Hold, bNewGait ? FMath::Min(Leg.Offset.Size2D(), 16.0f) - 60.0f * Step : 0.0f));
+					const float Far = Strain(Off, Hold);
+					const float May = FMath::Max(1.0f, bNewGait ? FMath::Min(Strain(Leg.Offset, Hold), 2.0f) - 7.0f * Step : 0.0f);
+					Leg.Offset = Far > May ? Off * (May / Far) : Off;
 					Leg.Held = World + Leg.Offset;
 					const FLeg& Partner = Legs[i ^ 1];
-					if (StepTime > 0.0f && Off.SizeSquared2D() > Hold * Hold && (Brake < 0.5f || FVector::DotProduct(Off, ToWorld.TransformVectorNoScale(TravelDir)) < 0.0f) && (Partner.StepT < 0.0f || Partner.StepT > 0.5f))
+					if (StepTime > 0.0f && Far > 1.0f && (Brake < 0.5f || FVector::DotProduct(Off, ToWorld.TransformVectorNoScale(TravelDir)) < 0.0f) && (Partner.StepT < 0.0f || Partner.StepT > 0.5f))
 					{
 						Leg.StepT = 0.0f;
 						Leg.StepFrom = Leg.Offset;
 						Leg.StepAhead = FVector::ZeroVector;
+						Leg.bHome = false;
+					}
+					else if (bNewGait && StepTime > 0.0f && StoodFor > 0.12f && Leg.Offset.SizeSquared2D() > 4.0f
+						&& Legs[0].StepT < 0.0f && Legs[1].StepT < 0.0f && Legs[2].StepT < 0.0f && Legs[3].StepT < 0.0f)
+					{
+						// Standing: a paw left out of place is brought back under the cat, one at a time.
+						Leg.StepT = 0.0f;
+						Leg.StepFrom = Leg.Offset;
+						Leg.StepAhead = FVector::ZeroVector;
+						Leg.bHome = true;
 					}
 				}
 				else
@@ -274,7 +309,16 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 				Leg.bPlanted = bDown;
 			}
 			Goal[i] += ToWorld.InverseTransformVectorNoScale(Leg.Offset) * HoldAlpha;
-			Goal[i].Z += HoldAlpha * FMath::Max(Leg.Clear, Leg.StepT > 0.0f ? StepLift * FMath::Sin(PI * Leg.StepT) : 0.0f);
+			if (bNewGait && i >= 2)
+			{
+				// A quick turn throws a hind paw out to the side, or across under the other: past a stance's width it gives way softly.
+				const float Outward = i == 2 ? 1.0f : -1.0f;
+				const float Side = Outward * (Goal[i].X - Hip.X);
+				const float Eased = Side > SplayFrom ? SplayFrom + SplayMore * (1.0f - FMath::Exp(-(Side - SplayFrom) / SplayMore))
+					: Side < -CrossFrom ? -CrossFrom - CrossMore * (1.0f - FMath::Exp((Side + CrossFrom) / CrossMore)) : Side;
+				Goal[i].X += Outward * (Eased - Side) * HoldAlpha;
+			}
+			Goal[i].Z += HoldAlpha * FMath::Max(Leg.Clear, Leg.StepT > 0.0f ? StepLift * (Leg.bHome ? 0.6f : 1.0f) * FMath::Sin(PI * Leg.StepT) : 0.0f);
 
 			// The chest dips into a launch and a stop; the paws under it must not go into the floor with it.
 			const float Floor = FloorPoint.Z + 1.0f - (FloorNormal.X * (Goal[i].X - FloorPoint.X) + FloorNormal.Y * (Goal[i].Y - FloorPoint.Y)) / FloorNormal.Z;
@@ -353,13 +397,23 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 			// Everything below the knee moves as one piece, so a cat's hock keeps the bend the clip gave it.
 			const float Dist = FMath::Clamp(Want, FMath::Abs(LenA - LenB) + 0.5f, 0.995f * (LenA + LenB));
 			To /= Want;
+			const float Along = (LenA * LenA + Dist * Dist - LenB * LenB) / (2.0f * Dist);
+			const float Out   = FMath::Sqrt(FMath::Max(LenA * LenA - Along * Along, 0.0f));
 			FVector Bend = (B - A) - To * FVector::DotProduct(B - A, To);
+			if (bNewGait)
+			{
+				// A paw touching down is nearly in line with its hip and knee, and what little bend is left points anywhere. The clip's
+				// own bend is kept, and whatever more is asked of it goes the way the joint folds: knees forward, elbows back.
+				const FVector Was = (C - A).GetSafeNormal();
+				Bend = FQuat::FindBetweenNormals(Was, To).RotateVector((B - A) - Was * FVector::DotProduct(B - A, Was));
+				FVector Folds(0.0f, i >= 2 ? 1.0f : -1.0f, 0.0f);
+				Folds = (Folds - To * FVector::DotProduct(Folds, To)).GetSafeNormal();
+				Bend += Folds * FMath::Max(Out - Bend.Size(), 0.0f);
+			}
 			if (!Bend.Normalize())
 			{
 				continue;
 			}
-			const float Along = (LenA * LenA + Dist * Dist - LenB * LenB) / (2.0f * Dist);
-			const float Out   = FMath::Sqrt(FMath::Max(LenA * LenA - Along * Along, 0.0f));
 			const FVector NewB = A + To * Along + Bend * Out;
 			const FVector NewC = A + To * Dist;
 

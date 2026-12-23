@@ -35,6 +35,7 @@ private:
 		float Clear = 0.0f;                       // extra lift for a low forward swing
 		float StepT = -1.0f;                       // 0..1 while the paw is taking a corrective step
 		FVector StepFrom = FVector::ZeroVector;    // world, from the offset it had
+		bool    bHome = false;                     // that step brings a standing cat's paw back under it
 		FVector StepAhead = FVector::ZeroVector;   // world, how far ahead it is being put down
 		FVector LastGoal = FVector::ZeroVector;    // world, where it was put last frame (new gaits)
 		bool    bHasGoal = false;
@@ -64,6 +65,9 @@ private:
 	float MontageFade = 1.0f;
 	float HoldAlpha = 0.0f;    // holding and stepping: off under a montage; keeping out of the floor is not
 	float SpeedChange = 0.0f;  // cm/s per second, smoothed
+	float StoodFor = 0.0f;     // seconds since it last moved or turned
+	// cm from its own hip joint: where a hind paw starts to give way sideways, and how much further it can ever get.
+	static constexpr float SplayFrom = 5.5f, SplayMore = 3.0f, CrossFrom = 2.5f, CrossMore = 2.0f;
 	float SteadyFor = 0.0f;    // seconds since it last changed much: the launch clip is still blending out after it
 	float StepTime = 0.0f, StepLift = 0.0f, GroundSpeed = 0.0f;
 	FVector FloorNormal = FVector::UpVector;   // component space, and a point on that floor

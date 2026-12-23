@@ -7,7 +7,7 @@
 # a pelvis that turns, time in the air. All in cm and in Blender's axes for this rig: forward is -Y, the cat's left is +X, up is +Z.
 #
 # CatMnq_Skeleton throws every authored translation away (docs: movement-feel), so what the body does up, down, forward and
-# sideways, and the shoulder blades' rise, leave as curves (GaitX/Y/Z, ScapL/R, in the component's axes: +Y forward, X flipped)
+# sideways, and the shoulder blades' rise, leave as curves (GaitX/Y/Z, ScapL/R, in the component's axes: +Y forward, +X the cat's left, as here)
 # next to the FBX. FCatAnimProxy puts them back in the game.
 import bpy, json, math, os, sys
 import numpy as np
@@ -250,7 +250,7 @@ def bake(rig, name, c, kit):
             pb.location = Vector(rig.rot[b].T @ sh) if q is None else Vector((D[q] @ rig.rot[b]).T @ np.array([0, 0, scap[b[-1]]])) if b.startswith("Shoulder") else (0, 0, 0)
             pb.keyframe_insert("rotation_quaternion", frame=f + 1)
             if q is None or b.startswith("Shoulder"): pb.keyframe_insert("location", frame=f + 1)
-        for k, v in zip(cur, (-sh[0], -sh[1], sh[2], scap["L"], scap["R"])): cur[k].append(round(float(v), 4))
+        for k, v in zip(cur, (sh[0], -sh[1], sh[2], scap["L"], scap["R"])): cur[k].append(round(float(v), 4))
         track.append({b: [round(float(x), 2) for x in P[b]] for b in P})
     for lay in act.layers:
         for st in lay.strips:
