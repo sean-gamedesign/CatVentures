@@ -44,6 +44,7 @@ private:
 	FLeg Legs[4];
 	TArray<FCompactPoseBoneIndex, TInlineAllocator<8>> Tail;
 	FCompactPoseBoneIndex Root = FCompactPoseBoneIndex(INDEX_NONE);
+	FCompactPoseBoneIndex Hips = FCompactPoseBoneIndex(INDEX_NONE), MidBack = FCompactPoseBoneIndex(INDEX_NONE), Neck = FCompactPoseBoneIndex(INDEX_NONE);
 	uint16 CachedSerial = 0;
 	bool   bBonesCached = false;
 
@@ -66,6 +67,7 @@ private:
 	float HoldMax = 0.0f;
 	float TailRaise = 0.0f;
 	float TailYaw = 0.0f;
+	float Brace = 0.0f;        // a hard reversal: how far the cat has gathered itself
 	float Drop = 0.0f;
 };
 

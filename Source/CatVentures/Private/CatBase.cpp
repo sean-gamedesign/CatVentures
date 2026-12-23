@@ -1094,6 +1094,7 @@ void ACatBase::Move(const FInputActionValue& Value)
 		// Cache the world-space steering direction for the moving pivot. Input events
 		// fire before Tick, so UpdateMovingPivot always sees this frame's steer.
 		const FVector WorldInput = ForwardDirection * MoveInput.Y + RightDirection * MoveInput.X;
+		const bool bFreshPress = PivotInputStaleTime >= 0.15f;
 		if (WorldInput.SizeSquared() > KINDA_SMALL_NUMBER)
 		{
 			PivotLiveInputDir   = WorldInput.GetSafeNormal();
@@ -1160,11 +1161,17 @@ void ACatBase::Move(const FInputActionValue& Value)
 		float InputScale = 1.0f;
 		if (StopReaccelTimer > 0.0f && StopReaccelDuration > KINDA_SMALL_NUMBER)
 		{
-			InputScale = 1.0f - (StopReaccelTimer / StopReaccelDuration);
+			InputScale = RampScale(StopReaccelTimer, StopReaccelDuration);
+		}
+		// Cat Feel (2026-12-22): the ramp starts WITH the press. Armed a tick later it let one full frame through, then shut the
+		// input off and opened it again: a stutter in every start, and a tap whose length hung on the frame rate.
+		if (bFreshPress && CatFeel::IsOn())
+		{
+			InputRampTimer = StartRamp();
 		}
 		if (InputRampTimer > 0.0f && StartInputRampTime > KINDA_SMALL_NUMBER)
 		{
-			InputScale = FMath::Min(InputScale, 1.0f - (InputRampTimer / FMath::Max(FeelDelay(StartInputRampTime), KINDA_SMALL_NUMBER)));
+			InputScale = FMath::Min(InputScale, RampScale(InputRampTimer, FMath::Max(StartRamp(), KINDA_SMALL_NUMBER)));
 		}
 
 		// Wall-bounce rebound window: reaching a wall REQUIRES holding input into it, and
@@ -1938,10 +1945,10 @@ void ACatBase::UpdateWeightyStart()
 			InputRampTimer = 0.0f;
 			EnterStartCoil();
 		}
-		else if (bFreshInputEdge && StartInputRampTime > 0.0f)
+		else if (bFreshInputEdge && StartInputRampTime > 0.0f && !CatFeel::IsOn())   // Cat Feel arms it with the press, in Move()
 		{
 			// M4 input shaping: plain fresh start from idle — ease the input in.
-			InputRampTimer = FeelDelay(StartInputRampTime);
+			InputRampTimer = StartInputRampTime;
 		}
 		return;
 	}
@@ -2258,7 +2265,18 @@ void ACatBase::UpdateTurnInPlace()
 
 	// Cat Feel (2026-12-22): a tap from standing means "face that way", whatever the angle and the frame rate. A tap
 	// that got as far as a step before the key came up finishes its turn on the spot.
-	if (CatFeel::IsOn() && PivotInputStaleTime < 1.5f * DeltaTime)
+	// Only a press made on the ground by a cat free to act is such a tap: one swallowed by a stagger, a climb or a jump is
+	// spent, and must not turn the cat once it has recovered or landed.
+	const bool bFeelFree = MovementStage == ECatMovementStage::OnGround
+		&& (JumpPhase == ECatJumpPhase::None || JumpPhase == ECatJumpPhase::Land) && JumpAnticipationTimer <= 0.0f && !bIsGrabbing
+		&& !(ImpactResponse && ImpactResponse->IsStaggerSuppressing())
+		&& !(Traversal && (Traversal->IsMantling() || Traversal->IsWallAttached() || Traversal->IsWallTransferring()));
+	if (!bFeelFree)
+	{
+		FeelHeldTime = 10.0f;   // a key still down stays spent until it comes up
+		FeelTapLeft = 0.0f;
+	}
+	else if (CatFeel::IsOn() && PivotInputStaleTime < 1.5f * DeltaTime)
 	{
 		FeelHeldTime += DeltaTime;
 		FeelTapLeft = 0.0f;
@@ -2340,6 +2358,10 @@ void ACatBase::UpdateTurnInPlace()
 		{
 			bIsTurnThenGo          = false;
 			bTurnThenGoReleaseEdge = bHandOver && bInputFresh;
+			if (bTurnThenGoReleaseEdge && CatFeel::IsOn())
+			{
+				InputRampTimer = StartRamp();   // the walk starts now, so its ramp does
+			}
 			// Footwork read-out: what the paws were stepping for against what the body turned at.
 			const float FootRate = FMath::Clamp(
 				TurnGoRate() / FMath::Max(TurnFootworkAuthoredDegPerSec, 1.0f),
@@ -2508,6 +2530,23 @@ float ACatBase::TurnGoAngle() const { return CatFeel::IsOn() ? FeelTurnGoAngle :
 float ACatBase::TurnGoExit() const  { return CatFeel::IsOn() ? FeelTurnGoExit : TurnThenGoExitAngle; }
 float ACatBase::TurnGoRate() const  { return CatFeel::IsOn() ? FeelTurnGoRate : TurnThenGoSpeedDegPerSec; }
 float ACatBase::FeelDelay(float Seconds) const { return CatFeel::IsOn() ? Seconds * FeelDelayScale : Seconds; }
+float ACatBase::StartRamp() const { return CatFeel::IsOn() ? FeelStartRampTime : StartInputRampTime; }
+
+float ACatBase::RampScale(float TimeLeft, float Duration) const
+{
+	if (!CatFeel::IsOn())
+	{
+		return 1.0f - TimeLeft / Duration;
+	}
+	const float Dt = GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.0f;
+	const float From = FMath::Clamp(Duration - TimeLeft, 0.0f, Duration);
+	const float To = From + Dt;
+	if (Dt < KINDA_SMALL_NUMBER || To <= Duration)
+	{
+		return 0.5f * (From + To) / Duration;
+	}
+	return ((Duration * Duration - From * From) / (2.0f * Duration) + (To - Duration)) / Dt;
+}
 
 // How the body carries a turn. Everything here is read from the capsule's own yaw, so the owner, the host and every
 // other machine show the same thing and nothing is replicated. All of it eases to nothing with cat.Feel 0.
@@ -2549,9 +2588,14 @@ void ACatBase::UpdateFeelPose(float DeltaTime)
 	{
 		FeelGaitRate = 1.0f;
 		FeelStride = 1.0f;
-		FeelLegAlpha = FeelFloorAlpha = FeelTailAlpha = FeelTailYaw = FeelTailYawVel = 0.0f;
+		FeelLegAlpha = FeelFloorAlpha = FeelTailAlpha = FeelTailYaw = FeelTailYawVel = FeelBrace = 0.0f;
 		return;
 	}
+	// A hard reversal, and nothing else: the tightest corner turns the body at 460 deg/s, a reversal at 720.
+	const float Brace = (bShow && Speed > 60.0f)
+		? FMath::GetMappedRangeValueClamped(FVector2D(470.0f, 640.0f), FVector2D(0.0f, 1.0f), FMath::Abs(Turned) / Dt) : 0.0f;
+	FeelBrace = FMath::FInterpTo(FeelBrace, Brace, Dt, Brace > FeelBrace ? 25.0f : 9.0f);
+
 	// Cadence, then stride: together they cover the ground the cat really covers. The second line is how fast the clips'
 	// planted paws sweep back at that speed, measured from the clips (walk 22, trot 88, run 210 cm/s with their rates).
 	const auto Along = [this](float Creep, float Walk, float Sprint)

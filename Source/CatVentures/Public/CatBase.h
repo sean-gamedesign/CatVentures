@@ -1112,6 +1112,10 @@ protected:
 	float TurnGoExit() const;
 	float TurnGoRate() const;
 	float FeelDelay(float Seconds) const;
+	/** Cat Feel: how much of the input a 0-to-1 ramp lets through over THIS frame: its average, not its value at one end, so
+	 *  a start covers the same ground at 30 and 120 frames a second. */
+	float RampScale(float TimeLeft, float Duration) const;
+	float StartRamp() const;
 	void UpdateFeelPose(float DeltaTime);
 	float FeelPrevYaw = 0.0f, FeelTrailYaw = 0.0f, FeelTrailVel = 0.0f;
 	bool bFeelPoseSeeded = false;
@@ -1867,6 +1871,11 @@ protected:
 	float FeelTailRaise = 0.0f;
 	float FeelTailYaw = 0.0f;
 	float FeelTailYawVel = 0.0f;
+	float FeelBrace = 0.0f;        // 0..1, a moment only: gathered low over the paws in a hard reversal
+
+	/** Cat Feel: how deep the cat gathers itself in a hard reversal: shoulders down, hips tucked under. 0 = it only swings round. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "0.0", ClampMax = "2.0"))
+	float FeelBraceAmount = 1.4f;
 
 	/** Cat Feel: standing turn before a start: where it begins, where the cat walks off, how fast (deg, deg, deg/s). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "20.0", ClampMax = "180.0"))
@@ -1876,7 +1885,11 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "60.0"))
 	float FeelTurnGoRate = 450.0f;
 
-	/** Cat Feel: how much of the start and stop delays is left (input ramp, sprint coil, the wait after a stop). */
+	/** Cat Feel: how long the input takes to come in after a press (s). Shorter = a quicker start and a longer single step. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "0.0", ClampMax = "0.3"))
+	float FeelStartRampTime = 0.07f;
+
+	/** Cat Feel: how much of the start and stop delays is left (sprint coil, the wait after a stop). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float FeelDelayScale = 0.35f;
 

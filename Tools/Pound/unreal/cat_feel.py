@@ -14,6 +14,12 @@ import math
 # film = {"every": 2, "view": "game" | (dx, dy, dz), "size": (w, h), "fov"}: "game" is the player's own camera; an offset
 #   is a camera that travels with the cat. Stills go to Saved/CatFeel/film_<name>/<trial>/.
 # Results: Saved/CatFeel/<name>.json. Done flag: Saved/CatFeel/_done.flag
+#
+# THE START GATE (pass 3): no input goes in until EVERY copy of the cat (its own machine's, the server's, the other
+# machine's) has stood within 2 deg and 5 cm of the asked start, at rest, for 10 frames in a row. The frames before that are
+# kept in "setup" (setup_cols), with every reset. Not there in 3 s = the trial is recorded invalid with no input; three
+# of those end the run. gate=False is the old half-second wait, kept to show the fault it had.
+# rigs: solid boxes put into the play session only (never the map): [{"at": (x, y, z), "size": (x, y, z), "rot": (roll, pitch, yaw)}].
 
 import json
 import os
@@ -32,10 +38,11 @@ _F_VARS = ("speed", "lean_amount", "turn_rate_anim", "speed_type", "go_turn", "g
 _F_EXTRA = ("feel_turn_rate", "feel_hip_yaw", "feel_chest_yaw", "feel_gait_rate")       # the pass's own; absent on the baseline
 
 
-def ft(name, keys, sprint=(), jump=(), cam=(), grab=(), swat=(), start=(0.0, -600.0), yaw=90.0, who="host", tail=0.6, z=24.0, props=None):
-    """props: cat settings for this trial only (put them back in the next one: they stay set)."""
+def ft(name, keys, sprint=(), jump=(), cam=(), grab=(), swat=(), start=(0.0, -600.0), yaw=90.0, who="host", tail=0.6, z=24.0, props=None, throw=()):
+    """props: cat settings for this trial only (put them back in the next one: they stay set).
+    throw: [(t, (dx, dy, dz), (vx, vy, vz), kg)]: a box thrown from that far off the cat (a stagger is a heavy fast one)."""
     return {"name": name, "keys": list(keys), "sprint": list(sprint), "jump": list(jump), "cam": list(cam), "grab": list(grab),
-            "swat": list(swat), "start": (start[0], start[1], z), "yaw": float(yaw), "who": who, "end": keys[-1][0] + tail, "props": props or {}}
+            "swat": list(swat), "start": (start[0], start[1], z), "yaw": float(yaw), "who": who, "end": keys[-1][0] + tail, "props": props or {}, "throw": list(throw)}
 
 
 def _f_engine():
@@ -58,7 +65,7 @@ def _f_val(o, n):
     return round(float(v), 4)
 
 
-def feel_run(trials, name, cvars=None, film=None, fps=60, players=1, map_name="Proto_CatFeel", props=None, speed=4):
+def feel_run(trials, name, cvars=None, film=None, fps=60, players=1, map_name="Proto_CatFeel", props=None, speed=4, gate=True, rigs=()):
     """speed: the session runs this many times faster with the SAME game step (one player, unfilmed runs only)."""
     speed = 1 if (film or players > 1) else speed
     old = getattr(__main__, "_feel", None)
@@ -79,7 +86,7 @@ def feel_run(trials, name, cvars=None, film=None, fps=60, players=1, map_name="P
     st = {"name": name, "i": 0, "t0": None, "cur": None, "out": [], "err": None, "done": False, "handle": None, "ticks": 0,
           "was": (eng.get_editor_property("bUseFixedFrameRate"), eng.get_editor_property("FixedFrameRate"),
                   perf.get_editor_property("bThrottleCPUWhenNotForeground"), play.get_editor_property("PlayNumberOfClients")),
-          "cast": None, "subs": {}, "setup": False, "rt": None, "wait": 0}
+          "cast": None, "subs": {}, "setup": False, "rt": None, "wait": 0, "invalid": 0, "boxes": []}
     eng.set_editor_property("FixedFrameRate", float(fps * speed))
     eng.set_editor_property("bUseFixedFrameRate", True)
     perf.set_editor_property("bThrottleCPUWhenNotForeground", False)
@@ -126,6 +133,55 @@ def feel_run(trials, name, cvars=None, film=None, fps=60, players=1, map_name="P
             q = p.mesh.get_socket_location(b)
             row += [round(q.x, 3), round(q.y, 3), round(q.z, 3)]
         return row
+
+    def net(p):
+        """The move this copy of the cat has got to (the guest's own clock), the server corrections it took, the last one's size."""
+        m = p.character_movement
+        try:
+            return [round(m.get_feel_move_time(), 4), m.get_editor_property("feel_corrections"), round(m.get_editor_property("feel_last_correction"), 2)]
+        except Exception:              # noqa: BLE001   an older build
+            return [None, None, None]
+
+    def put_at_start(tr, who):
+        for p in {id(q): q for q in who}.values():
+            p.character_movement.stop_movement_immediately()
+            p.set_actor_location_and_rotation(unreal.Vector(*tr["start"]), unreal.Rotator(roll=0, pitch=0, yaw=tr["yaw"]), False, True)
+
+    def wrap(d):
+        return (d + 180.0) % 360.0 - 180.0
+
+    def off_start(p, tr):
+        l, v = p.get_actor_location(), p.get_velocity()
+        return [round(wrap(p.get_actor_rotation().yaw - tr["yaw"]), 2),
+                round(((l.x - tr["start"][0]) ** 2 + (l.y - tr["start"][1]) ** 2) ** 0.5, 2), round((v.x ** 2 + v.y ** 2 + v.z ** 2) ** 0.5, 1)]
+
+    def throw_box(world, pc, pawn, q):
+        was = set(_F_GS.get_all_actors_of_class(world, unreal.StaticMeshActor))
+        _F_SL.execute_console_command(world, "summon /Script/Engine.StaticMeshActor", pc)
+        a = [x for x in _F_GS.get_all_actors_of_class(world, unreal.StaticMeshActor) if x not in was][0]
+        c, l = a.static_mesh_component, pawn.get_actor_location()
+        c.set_mobility(unreal.ComponentMobility.MOVABLE)
+        c.set_static_mesh(unreal.load_object(None, "/Engine/BasicShapes/Cube.Cube"))
+        a.set_actor_scale3d(unreal.Vector(0.25, 0.25, 0.25))
+        a.set_actor_location_and_rotation(unreal.Vector(l.x + q[1][0], l.y + q[1][1], l.z + q[1][2]), unreal.Rotator(), False, True)
+        c.set_collision_profile_name("PhysicsActor")
+        c.set_simulate_physics(True)
+        c.set_mass_override_in_kg("None", float(q[3]), True)
+        c.set_physics_linear_velocity(unreal.Vector(*q[2]))
+        st["boxes"].append(a)
+
+    def build_rigs(world, pc):
+        for q in rigs:
+            was = set(_F_GS.get_all_actors_of_class(world, unreal.StaticMeshActor))
+            _F_SL.execute_console_command(world, "summon /Script/Engine.StaticMeshActor", pc)
+            a = [x for x in _F_GS.get_all_actors_of_class(world, unreal.StaticMeshActor) if x not in was][0]
+            c = a.static_mesh_component
+            c.set_mobility(unreal.ComponentMobility.MOVABLE)
+            c.set_static_mesh(unreal.load_object(None, "/Engine/BasicShapes/Cube.Cube"))
+            a.set_actor_scale3d(unreal.Vector(*[x / 100.0 for x in q["size"]]))
+            ro = q.get("rot", (0, 0, 0))
+            a.set_actor_location_and_rotation(unreal.Vector(*q["at"]), unreal.Rotator(roll=ro[0], pitch=ro[1], yaw=ro[2]), False, True)
+            c.set_collision_profile_name("BlockAll")
 
     def shoot(world, pawn, tr, cur):
         k = cur["frames"]
@@ -199,6 +255,7 @@ def feel_run(trials, name, cvars=None, film=None, fps=60, players=1, map_name="P
                 if speed != 1:
                     _F_GS.set_global_time_dilation(hw, float(speed))
                 assert all(st["subs"].values()), "no input subsystem"
+                build_rigs(hw, c["host"][1])
                 return
             now = _F_GS.get_time_seconds(hw)
             if st["i"] >= len(trials):
@@ -211,19 +268,45 @@ def feel_run(trials, name, cvars=None, film=None, fps=60, players=1, map_name="P
             if st["t0"] is None:
                 if now < (1.5 if players == 1 else 4.0):
                     return
-                for p in {id(q): q for q in (pawn, auth)}.values():
-                    p.character_movement.stop_movement_immediately()
-                    p.set_actor_location_and_rotation(unreal.Vector(*tr["start"]), unreal.Rotator(roll=0, pitch=0, yaw=tr["yaw"]), False, True)
+                while st["boxes"]:
+                    st["boxes"].pop().destroy_actor()
+                put_at_start(tr, (pawn, auth))
                 pc.set_control_rotation(unreal.Rotator(roll=0, pitch=-14, yaw=tr["yaw"]))
                 for k, x in tr["props"].items():
                     for p in {id(q): q for q in (pawn, auth, far) if q}.values():
                         (p if hasattr(p, k) else p.character_movement).set_editor_property(k, x)
-                st["t0"] = now + 0.5                       # stand still first
-                st["cur"] = {"spec": tr, "rows": [], "far": [], "frames": 0}
+                st["t0"] = now + (1e6 if gate else 0.5)    # stand still first
+                st["cur"] = {"spec": tr, "rows": [], "far": [], "net": [], "frames": 0, "setup": [], "resets": 1, "valid": None}
+                st["asked"], st["still"], st["again"] = now, 0, 0
                 return
             t = now - st["t0"]
             cur = st["cur"]
             if t < 0:
+                own, srv, oth = off_start(pawn, tr), off_start(auth, tr), off_start(far, tr) if far else None
+                ctl, turning = round(wrap(pc.get_control_rotation().yaw - tr["yaw"]), 2), _f_val(pawn, "go_turn")
+                cur["setup"].append([round(now - st["asked"], 4), own, srv, oth, ctl, turning, cur["resets"]] + net(pawn))
+                if not gate:
+                    return
+
+                def ok(o):
+                    return o is None or (abs(o[0]) <= 2.0 and o[1] <= 5.0 and o[2] <= 3.0)
+                st["still"] = st["still"] + 1 if ok(own) and ok(srv) and ok(oth) and abs(ctl) <= 2.0 and not turning else 0
+                st["again"] += 1
+                if st["still"] >= 10 and now - st["asked"] >= 0.5:
+                    cur["valid"], st["t0"] = True, now     # input starts on the next frame
+                elif now - st["asked"] > 3.0:
+                    cur["valid"] = False
+                    st["out"].append(cur)
+                    st["i"] += 1
+                    st["t0"] = None
+                    st["invalid"] += 1
+                    unreal.log_warning("CatFeel INVALID_SETUP %s %s" % (tr["name"], cur["setup"][-1]))
+                    if st["invalid"] >= 3:
+                        raise RuntimeError("three invalid setups: the harness, not the cat")
+                elif st["again"] >= 6 and not (ok(own) and ok(srv)):
+                    st["again"] = 0
+                    put_at_start(tr, (pawn, auth))
+                    cur["resets"] += 1
                 return
             mv = None
             for until, m in tr["keys"]:
@@ -234,6 +317,10 @@ def feel_run(trials, name, cvars=None, film=None, fps=60, players=1, map_name="P
                 if a <= t < b:
                     r = pc.get_control_rotation()
                     pc.set_control_rotation(unreal.Rotator(roll=0, pitch=r.pitch, yaw=r.yaw + rate / fps))
+            for q in tr["throw"]:
+                if q[0] <= t < q[0] + 1.0 / fps:
+                    throw_box(hw, c["host"][1], auth, q)
+
             def put(k, v):
                 sub.inject_input_vector_for_action(ia[k], v, [], [])
             if mv and (mv[0] or mv[1]):
@@ -253,6 +340,7 @@ def feel_run(trials, name, cvars=None, film=None, fps=60, players=1, map_name="P
                 wish = pc.get_control_rotation().yaw + unreal.MathLibrary.atan2(mv[0], mv[1]) * 57.29578
             cur["rows"].append([round(t, 4), None if wish is None else round(wish, 2)] + pose(pawn)
                                + [_f_val(pawn, v) for v in _F_VARS + _F_EXTRA] + [round(pc.get_control_rotation().yaw, 2)])
+            cur["net"].append(net(pawn) + (net(auth) if players > 1 else []))
             if far:
                 cur["far"].append(pose(far) + [_f_val(far, v) for v in _F_VARS + _F_EXTRA])
             if film:
@@ -267,11 +355,51 @@ def feel_run(trials, name, cvars=None, film=None, fps=60, players=1, map_name="P
             open(flag, "w").write("ERROR")
 
     st["handle"] = unreal.register_slate_post_tick_callback(tick)
-    st["cvars"], st["fps"] = cvars, fps
+    st["cvars"], st["fps"], st["gate"], st["rigs"] = cvars, fps, gate, list(rigs)
     __main__._feel = st
     r = unreal.ToolsetRegistry.execute_tool("EditorToolset.EditorAppToolset", "StartPIE",
         json.dumps({"options": {"bSimulate": False, "playMode": "PlayMode_InViewPort", "warmupSeconds": 0}}))
     print("STARTED", name, len(trials), "trials,", round(sum(t["end"] + 0.6 for t in trials)), "s", r.error or "")
+
+
+def feel_queue(jobs):
+    """Runs one after another without a call in between: [{"trials": .., "name": .., ...feel_run's own}]. Done: Saved/CatFeel/_queue.flag"""
+    old = getattr(__main__, "_feelq", None)
+    assert not (old and old["handle"] is not None), "a queue is still going"
+    flag = os.path.join(_F_OUT, "_queue.flag")
+    if os.path.exists(flag):
+        os.remove(flag)
+    q = {"jobs": list(jobs), "handle": None, "rest": 0, "going": False, "log": []}
+
+    def end(msg):
+        unreal.unregister_slate_post_tick_callback(q["handle"])
+        q["handle"] = None
+        open(flag, "w").write(msg)
+
+    def step(_dt):
+        try:
+            if q["going"]:
+                if __main__._feel["done"]:
+                    err = __main__._feel["err"]
+                    feel_finish()
+                    q["log"].append((__main__._feel["name"], "ERROR " + err[-300:] if err else "ok"))
+                    q["going"], q["rest"] = False, 0
+                return
+            q["rest"] += 1
+            if q["rest"] < 5 or _F_LES.is_in_play_in_editor() or _F_UES.get_game_world():
+                return
+            if not q["jobs"]:
+                end("\n".join("%s: %s" % x for x in q["log"]))
+                return
+            feel_run(**q["jobs"].pop(0))
+            q["going"] = True
+        except Exception:                  # noqa: BLE001
+            import traceback
+            end("QUEUE ERROR " + traceback.format_exc())
+
+    q["handle"] = unreal.register_slate_post_tick_callback(step)
+    __main__._feelq = q
+    print("QUEUED", [j["name"] for j in q["jobs"]])
 
 
 def feel_status():
@@ -293,7 +421,9 @@ def feel_finish():
         unreal.ToolsetRegistry.execute_tool("EditorToolset.EditorAppToolset", "StopPIE", "{}")
     path = os.path.join(_F_OUT, st["name"] + ".json")
     cols = ["t", "wish", "x", "y", "z", "yaw", "vx", "vy", "vz"] + [b + a for b in _F_BONES for a in ("_x", "_y", "_z")] + list(_F_VARS + _F_EXTRA) + ["cam"]
-    json.dump({"name": st["name"], "cvars": st["cvars"], "fps": st["fps"], "cols": cols, "far_cols": cols[2:-1], "error": st["err"], "trials": st["out"]}, open(path, "w"))
+    json.dump({"name": st["name"], "cvars": st["cvars"], "fps": st["fps"], "cols": cols, "far_cols": cols[2:-1],
+               "setup_cols": ["t", "own yaw/pos/speed off", "server off", "other machine off", "control yaw off", "go_turn", "resets", "move_time", "corrections", "last_cm"],
+               "net_cols": ["move_time", "corrections", "last_cm", "server_move_time"], "gate": st["gate"], "rigs": st["rigs"], "error": st["err"], "trials": st["out"]}, open(path, "w"))
     print("WROTE", path, feel_status())
 
 
@@ -365,3 +495,83 @@ def feel_pound():
             ft("stairs_down", [(2.4, (0, 1))], start=(3190, 2805), z=270.0, yaw=180.0),
             ft("ramp_down", [(2.2, (0, 1)), (3.6, (0, -1))], start=(8480, 450), z=30.0, yaw=180.0),
             ft("ramp_across", [(0.8, (0, 1)), (1.4, (1, 0)), (2.0, (-1, 0))], start=(8200, 450), z=-90.0, yaw=180.0)]
+
+
+def feel_reverse(sprint=False, yaws=(90.0,), angles=(169, -169, 171, -171, 174, -174, 178, -178, 180), start=(0.0, -600.0), who="host"):
+    """Pass 3: reversals a little to one side of straight back (+ = right), at several headings."""
+    a = lambda d: (math.sin(math.radians(d)), math.cos(math.radians(d)))
+    t = 1.6 if sprint else 1.2
+    return [ft("%srev%+d_h%d" % ("s_" if sprint else "", d, y), [(t, (0, 1)), (t + 1.0, a(d))], sprint=[(0.0, 99.0)] if sprint else (),
+               start=start, yaw=y, who=who, tail=0.4) for y in yaws for d in angles]
+
+
+def feel_guest(reps=4, x=250.0):
+    """Pass 3: the guest's starts, taps, corners and sprint reversals, repeated (facing faults under lag are intermittent)."""
+    s = [(0.0, 99.0)]
+    T = []
+    for r in range(reps):
+        d = r * 0.037
+        T += [ft("start_180_%d" % r, [(1.4 + d, (0, -1))], start=(x, -300), who="client", tail=1.0),
+              ft("start_90_%d" % r, [(1.2 + d, (1, 0))], start=(x, -600), who="client", tail=1.0),
+              ft("tap90_%d" % r, [(0.1, (1, 0))], start=(x, -600), who="client", tail=1.4),
+              ft("tap180_%d" % r, [(0.1, (0, -1))], start=(x, -600), who="client", tail=1.4),
+              ft("s_corner_L_%d" % r, [(1.6 + d, (0, 1)), (3.0 + d, (-1, 0))], sprint=s, start=(x, -1300), who="client", tail=1.0),
+              ft("s_reverse_%d" % r, [(1.6 + d, (0, 1)), (3.0 + d, (0, -1))], sprint=s, start=(x, -1300), who="client", tail=1.0),
+              ft("s_rev-174_%d" % r, [(1.6 + d, (0, 1)), (3.0 + d, (-.105, -1))], sprint=s, start=(x, -1300), who="client", tail=1.0)]
+    return T
+
+
+_F_LANES = {"wall_right": -1300, "wall_left": -1000, "steep_right": -700, "prop_right": -400, "step_right": -100,
+            "edge_right": 250, "edge_left": 550, "alley": 850, "steep_left": 1200}
+
+
+def feel_obstacles():
+    """Pass 3: lanes run north (+Y; the cat's right is -X) from y -600, with something beside the place where it turns back (about y -330)."""
+    L, y, R = _F_LANES, -250.0, []
+
+    def box(x0, x1, y0, y1, z0, z1):
+        R.append({"at": ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), "size": (x1 - x0, y1 - y0, z1 - z0)})
+    x = L["wall_right"]; box(x - 32, x - 22, -650, 150, 0, 100)
+    x = L["wall_left"]; box(x + 22, x + 32, -650, 150, 0, 100)
+    x = L["alley"]; box(x - 32, x - 22, -650, 150, 0, 100); box(x + 22, x + 32, -650, 150, 0, 100)
+    for k, s in (("steep_right", -1), ("steep_left", 1)):      # a 60 deg face, its foot 18 from the cat's line: solid, not a floor
+        R.append({"at": (L[k] + s * (18 + 50), y, 86.6), "size": (200, 800, 6), "rot": (0, s * 60, 0)})
+    x = L["prop_right"]; box(x - 47, x - 22, -345, -320, 0, 25)
+    x = L["step_right"]; box(x - 118, x - 18, -650, 150, 0, 8)            # low enough to walk up
+    x = L["edge_right"]; box(x - 15, x + 75, -650, 150, 0, 45)            # a platform, 45 high, the cat walks near one side
+    x = L["edge_left"]; box(x - 75, x + 15, -650, 150, 0, 45)
+    return R
+
+
+def feel_blocked(sprint=False, angles=(180, 174, -174)):
+    a = lambda d: (math.sin(math.radians(d)), math.cos(math.radians(d)))
+    t = 0.75 if sprint else 1.2
+    T = [ft("%s%s%+d" % ("s_" if sprint else "", k, d), [(t, (0, 1)), (t + 0.6, a(d))], sprint=[(0.0, 99.0)] if sprint else (),
+            start=(x, -600.0), z=24.0 + (45.0 if "edge" in k else 0.0), tail=0.5) for k, x in _F_LANES.items() for d in angles]
+    if not sprint:                                              # the map's own beams, walked off centre: 30 wide, then 15
+        T += [ft("beam30_y%+d_%+d" % (o, d), [(1.0, (0, 1)), (1.3, a(d))], start=(925, 500 + o), yaw=0.0, z=70.0, tail=0.5)
+              for o in (-9, 0, 9) for d in angles]
+        T += [ft("beam15_%+d" % d, [(1.0, (0, 1)), (1.3, a(d))], start=(925, 652.5), yaw=0.0, z=70.0, tail=0.5) for d in angles]
+    return T
+
+
+_F_EDGES = [15 + 6.37 * i for i in range(10)]          # how much floor there is on the right of the cat's line; 18 on the left
+
+
+def feel_edge_rigs():
+    return [{"at": (-1300 + 270 * i + (18 - e) / 2, -250, 22.5), "size": (18 + e, 800, 45)} for i, e in enumerate(_F_EDGES)]
+
+
+def feel_edges(sprint=False, angles=(180, 176, -176)):
+    """Turn back on a narrow platform, 45 high, of every width: it may run round or brake, it must never go off."""
+    a = lambda d: (math.sin(math.radians(d)), math.cos(math.radians(d)))
+    t = 0.75 if sprint else 1.0
+    return [ft("%sw%02d_%+d" % ("s_" if sprint else "", e, d), [(t, (0, 1)), (t + 0.45, a(d))], sprint=[(0.0, 99.0)] if sprint else (),
+               start=(-1300 + 270 * i, -600.0), z=69.0, tail=0.3) for i, e in enumerate(_F_EDGES) for d in angles]
+
+
+def feel_hits():
+    """A real stagger (a 100 kg box), with a side tap begun and ended inside it, or forward held all through."""
+    hit = [(0.2, (90, 0, 6), (-700, 0, 60), 100.0)]
+    return [ft("hit_tap_%.2f" % t, [(t, None), (t + 0.1, (1, 0))], throw=hit, tail=1.8 - t) for t in (0.4, 0.5, 0.6, 0.7, 0.8, 1.0)] \
+        + [ft("hit_hold", [(0.05, None), (1.8, (0, 1))], throw=hit)]

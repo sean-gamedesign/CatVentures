@@ -20,32 +20,97 @@ bool UCatMovementComponent::OwnsSteering() const
 		&& !HasAnimRootMotion() && !CurrentRootMotion.HasOverrideVelocity();
 }
 
-float UCatMovementComponent::SteerAngle() const
+float UCatMovementComponent::SteerAngle(bool& bOutRunRound) const
 {
 	const float Off = FRotator::NormalizeAxis(Acceleration.ToOrientationRotator().Yaw - Velocity.ToOrientationRotator().Yaw);
-	return (Off < -170.0f) ? Off + 360.0f : Off;
+	bOutRunRound = false;
+	if (FMath::Abs(Off) <= SteerMaxAngle)
+	{
+		return Off;
+	}
+	if (FMath::Abs(Off) < 180.0f - ReverseTie)
+	{
+		bOutRunRound = CanRunRound(Off);   // the player's side or none: blocked, the cat brakes in a straight line
+		return Off;
+	}
+	const float Right = Off > 0.0f ? Off : Off + 360.0f;
+	bOutRunRound = CanRunRound(Right);
+	if (!bOutRunRound && CanRunRound(Right - 360.0f))
+	{
+		bOutRunRound = true;
+		return Right - 360.0f;
+	}
+	return Right;
+}
+
+float UCatMovementComponent::SteerRate(float AtSpeed) const
+{
+	// The gaits' own top speeds, not MaxWalkSpeed: a boost or a slope must not move the corners.
+	return AtSpeed < 240.0f
+		? FMath::GetMappedRangeValueClamped(FVector2D(60.0f, 240.0f), FVector2D(SteerRateSlow, SteerRateWalk), AtSpeed)
+		: FMath::GetMappedRangeValueClamped(FVector2D(240.0f, 390.0f), FVector2D(SteerRateWalk, SteerRateSprint), AtSpeed);
 }
 
 bool UCatMovementComponent::CanRunRound(float Off) const
 {
-	if (Velocity.SizeSquared2D() < FMath::Square(60.0f) || !UpdatedComponent || !GetWorld())
+	float Pace = Velocity.Size2D();
+	if (Pace < 60.0f || !UpdatedComponent || !GetWorld() || !CharacterOwner)
 	{
 		return false;
 	}
-	const FVector Dir = Velocity.GetSafeNormal2D();
-	const FVector Side = FVector(-Dir.Y, Dir.X, 0.0f) * FMath::Sign(Off);
-	const FVector Feet = UpdatedComponent->GetComponentLocation();
-	const float Half = CharacterOwner ? CharacterOwner->GetSimpleCollisionHalfHeight() : 22.0f;
+	const float Turn = FMath::Sign(Off);
+	const float Half = CharacterOwner->GetSimpleCollisionHalfHeight();
+	const FVector Ahead = Velocity.GetSafeNormal2D();
+	const FVector Outward = FVector(-Ahead.Y, Ahead.X, 0.0f) * Turn * 6.0f;    // floor to spare on the outside
+	// The body without its lowest step: what the cat would simply walk up is not in the way.
+	const float Body = 0.5f * (2.0f * Half - MaxStepHeight);
+	const FVector Lift(0.0f, 0.0f, Half - Body);
+	const FCollisionShape Shape = FCollisionShape::MakeCapsule(FMath::Min(CharacterOwner->GetSimpleCollisionRadius() - 1.0f, Body), Body);
+	const ECollisionChannel Channel = UpdatedComponent->GetCollisionObjectType();
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(CatRunRound), false, CharacterOwner);
-	for (const FVector& Out : { Side * 24.0f, Side * 24.0f + Dir * 20.0f })
+	FCollisionResponseParams Response;
+	InitCollisionParams(Params, Response);
+
+	// The same laws CalcVelocity runs, a frame at a time, looked at every third one, until the turn is as good as done.
+	constexpr float Dt = 1.0f / 60.0f;
+	FVector Dir = Ahead;
+	FVector At = UpdatedComponent->GetComponentLocation();
+	FVector From = At;
+	float Left = FMath::Abs(Off);
+	for (int32 i = 1; i <= 30 && Left > 25.0f; ++i)
 	{
-		FHitResult Hit;
-		const FVector From = Feet + Out;
-		if (!GetWorld()->LineTraceSingleByChannel(Hit, From, From - FVector(0.0f, 0.0f, Half + MaxStepHeight + 5.0f),
-			UpdatedComponent->GetCollisionObjectType(), Params))
+		float Step;
+		if (Left > SteerMaxAngle)
+		{
+			Pace = FMath::FInterpConstantTo(Pace, FMath::Min(ReverseSpeed, Pace), Dt, ReverseBrake);
+			Step = ReverseRate * Dt;
+		}
+		else
+		{
+			Step = FMath::Min(SteerRate(Pace) * Dt, Left * (1.0f - FMath::Exp(-SteerSettle * Dt)));
+		}
+		Left -= Step;
+		Dir = Dir.RotateAngleAxis(Turn * Step, FVector::UpVector);
+		At += Dir * Pace * Dt;
+		if (i % 3 != 0 && Left > 25.0f)
+		{
+			continue;
+		}
+		FHitResult Floor;
+		const FVector Over = At + Outward;
+		if (!GetWorld()->LineTraceSingleByChannel(Floor, Over, Over - FVector(0.0f, 0.0f, Half + MaxStepHeight + 5.0f), Channel, Params, Response)
+			|| !IsWalkable(Floor))
 		{
 			return false;
 		}
+		At.Z = Floor.ImpactPoint.Z + Half + 2.0f;       // up and down a slope with it
+		FHitResult Hit;
+		if (GetWorld()->SweepSingleByChannel(Hit, From + Lift, At + Lift, FQuat::Identity, Channel, Shape, Params, Response)
+			&& (Hit.bStartPenetrating || !IsWalkable(Hit)))
+		{
+			return false;
+		}
+		From = At;
 	}
 	return true;
 }
@@ -68,8 +133,9 @@ void UCatMovementComponent::CalcVelocity(float DeltaTime, float Friction, bool b
 	if (OwnsSteering() && DeltaTime >= MIN_TICK_TIME && SpeedNow > 1.0f && Acceleration.SizeSquared2D() > 1.0f
 		&& CharacterOwner && CharacterOwner->GetLocalRole() != ROLE_SimulatedProxy)
 	{
-		const float Off = SteerAngle();
-		if (FMath::Abs(Off) > SteerMaxAngle && CanRunRound(Off))
+		bool bRunRound = false;
+		const float Off = SteerAngle(bRunRound);
+		if (bRunRound)
 		{
 			// A reversal: brake into it and keep running round. No dead stop, no turning on the spot.
 			const float NewSpeed = FMath::FInterpConstantTo(SpeedNow, FMath::Min(ReverseSpeed, SpeedNow), DeltaTime, ReverseBrake);
@@ -78,10 +144,7 @@ void UCatMovementComponent::CalcVelocity(float DeltaTime, float Friction, bool b
 		}
 		if (FMath::Abs(Off) <= SteerMaxAngle)
 		{
-			// The gaits' own top speeds, not MaxWalkSpeed: a boost or a slope must not move the corners.
-			const float Rate = (SpeedNow < 240.0f)
-				? FMath::GetMappedRangeValueClamped(FVector2D(60.0f, 240.0f), FVector2D(SteerRateSlow, SteerRateWalk), SpeedNow)
-				: FMath::GetMappedRangeValueClamped(FVector2D(240.0f, 390.0f), FVector2D(SteerRateWalk, SteerRateSprint), SpeedNow);
+			const float Rate = SteerRate(SpeedNow);
 			const float Eased = Off * (1.0f - FMath::Exp(-SteerSettle * DeltaTime));
 			const float Step = FMath::Clamp(Eased, -Rate * DeltaTime, Rate * DeltaTime);
 			Velocity = Velocity.RotateAngleAxis(Step, FVector::UpVector);
@@ -111,8 +174,9 @@ void UCatMovementComponent::PhysicsRotation(float DeltaTime)
 	if (Velocity.SizeSquared2D() > FMath::Square(40.0f))
 	{
 		const float TravelYaw = Velocity.ToOrientationRotator().Yaw;
-		const float Off = SteerAngle();
-		if (FMath::Abs(Off) <= SteerMaxAngle || CanRunRound(Off))
+		bool bRunRound = false;
+		const float Off = SteerAngle(bRunRound);
+		if (bRunRound || FMath::Abs(Off) <= SteerMaxAngle)
 		{
 			Want = TravelYaw + FMath::Clamp(Off * BodyLead, -BodyLeadMax, BodyLeadMax);
 		}
@@ -125,4 +189,30 @@ void UCatMovementComponent::PhysicsRotation(float DeltaTime)
 	{
 		MoveUpdatedComponent(FVector::ZeroVector, FRotator(0.0f, Now.Yaw + Step, 0.0f), /*bSweep*/ false);
 	}
+}
+
+float UCatMovementComponent::GetFeelMoveTime() const
+{
+	if (!CharacterOwner)
+	{
+		return 0.0f;
+	}
+	if (CharacterOwner->GetLocalRole() == ROLE_AutonomousProxy)
+	{
+		return HasPredictionData_Client() ? GetPredictionData_Client_Character()->CurrentTimeStamp : 0.0f;
+	}
+	return (CharacterOwner->GetRemoteRole() == ROLE_AutonomousProxy && HasPredictionData_Server())
+		? GetPredictionData_Server_Character()->CurrentClientTimeStamp : 0.0f;
+}
+
+bool UCatMovementComponent::ClientUpdatePositionAfterServerUpdate()
+{
+	const FNetworkPredictionData_Client_Character* Data = HasPredictionData_Client() ? GetPredictionData_Client_Character() : nullptr;
+	if (Data && Data->bUpdatePosition && UpdatedComponent)
+	{
+		++FeelCorrections;
+		FeelLastCorrection = Data->LastAckedMove.IsValid()
+			? FVector::Dist(Data->LastAckedMove->SavedLocation, UpdatedComponent->GetComponentLocation()) : 0.0f;
+	}
+	return Super::ClientUpdatePositionAfterServerUpdate();
 }

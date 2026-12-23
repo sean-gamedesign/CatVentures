@@ -52,6 +52,7 @@ void FCatAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
 	GroundSpeed = NowSpeed;
 	TailRaise = Cat->FeelTailRaise;
 	TailYaw   = Cat->FeelTailYaw;
+	Brace     = Cat->FeelBrace * Cat->FeelBraceAmount;
 
 	FVector Travel = ToWorld.InverseTransformVectorNoScale(Cat->GetVelocity());
 	Travel.Z = 0.0f;
@@ -83,6 +84,9 @@ void FCatAnimProxy::CacheBoneIndices(const FBoneContainer& Bones)
 		Legs[i].Paw   = Find(Names[i][2]);
 	}
 	Root = Find(TEXT("Root"));
+	Hips = Find(TEXT("Spine"));
+	MidBack = Find(TEXT("Spine_2"));
+	Neck = Find(TEXT("Neck"));
 	Tail.Reset();
 	for (const FName& Name : TailNames)
 	{
@@ -225,11 +229,26 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 
 		// A long stride sinks the body a little so the planted leg can reach.
 		Drop = FMath::FInterpTo(Drop, FMath::Clamp(NeedDrop, 0.0f, 3.5f), Step, 12.0f);
-		if (Drop > 0.01f)
+		const float Gather = Brace * HoldAlpha;
+		if (Drop > 0.01f || Gather > 0.01f)
 		{
 			FTransform T = Pose.GetComponentSpaceTransform(Root);
-			T.AddToTranslation(FVector(0.0f, 0.0f, -Drop * HoldAlpha));
+			T.AddToTranslation(FVector(0.0f, 0.0f, -(Drop * HoldAlpha + 2.5f * Gather)));
 			Pose.LocalBlendCSBoneTransforms({ FBoneTransform(Root, T) }, 1.0f);
+		}
+		if (Gather > 0.01f && Hips.IsValid() && MidBack.IsValid() && Neck.IsValid())
+		{
+			// Hips tucked under, the back rounded over them, the shoulders down, the head kept up. The paws were placed above
+			// and stay where they are: the legs fold to it.
+			const auto Tip = [&Pose, Gather](FCompactPoseBoneIndex Bone, float NoseUp)
+			{
+				FTransform T = Pose.GetComponentSpaceTransform(Bone);
+				T.SetRotation((FQuat(FVector::XAxisVector, FMath::DegreesToRadians(NoseUp * Gather)) * T.GetRotation()).GetNormalized());
+				Pose.LocalBlendCSBoneTransforms({ FBoneTransform(Bone, T) }, 1.0f);
+			};
+			Tip(Hips, 10.0f);
+			Tip(MidBack, -26.0f);
+			Tip(Neck, 14.0f);
 		}
 
 		for (int32 i = 0; i < 4; ++i)

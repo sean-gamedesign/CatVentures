@@ -495,7 +495,7 @@ void UCatImpactResponseComponent::EndStaggerWindow(bool bAbort)
 	// other restores consult.
 	if (!bAbort && Cat && Cat->IsLocallyControlled())
 	{
-		Cat->InputRampTimer = Cat->StartInputRampTime;
+		Cat->InputRampTimer = Cat->StartRamp();   // the same length Move() reads it against
 	}
 }
 
