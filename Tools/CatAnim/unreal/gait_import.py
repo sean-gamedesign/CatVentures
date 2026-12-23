@@ -93,6 +93,41 @@ def gait_blendspace(rows):
 _G_ROWS = (("Day_Creep", 40.0), ("Day_Walk", 90.0), ("Day_Brisk", 160.0), ("Day_Trot", 240.0), ("Day_Canter", 315.0), ("Day_Gallop", 390.0))
 
 
+def gait_steady_paths():
+    """The steady body (cat.Body 1) has a folder and a blendspace of its own; Day's stay as they were for cat.Body 0."""
+    global _G_DIR, _G_BS
+    _G_DIR = "/Game/CatAnim/Steady"
+    _G_BS = _G_DIR + "/BS2_Cat_SteadyGait"
+
+
+def gait_steady_import():
+    gait_steady_paths()
+    gait_import(["Steady_" + n[4:] + e for n, _ in _G_ROWS[:-1] for e in ("", "_L", "_R")])
+
+
+def gait_steady_layout():
+    """In a later call than gait_steady_import. Day's blendspace with every clip but the idle and the sprint swapped for its steady one."""
+    gait_steady_paths()
+    gait_finish()
+    E = unreal.EditorAssetLibrary
+    if not E.does_asset_exist(_G_BS):
+        E.duplicate_asset("/Game/CatAnim/Day/BS2_Cat_DayGait", _G_BS)
+    b, out = unreal.load_asset(_G_BS), []
+    for s in unreal.load_asset("/Game/CatAnim/Day/BS2_Cat_DayGait").get_editor_property("sample_data"):
+        a = s.get_editor_property("animation")
+        p = _G_DIR + "/A_Steady_" + a.get_name()[6:]
+        q = unreal.BlendSample()
+        q.set_editor_property("animation", unreal.load_asset(p) if a.get_name().startswith("A_Day_") and E.does_asset_exist(p) else a)
+        q.set_editor_property("sample_value", s.get_editor_property("sample_value"))
+        q.set_editor_property("rate_scale", s.get_editor_property("rate_scale"))
+        out.append(q)
+    b.modify()
+    b.set_editor_property("sample_data", out)
+    unreal.CatAnimInstance.rebuild_blend_space(b)
+    E.save_loaded_asset(b)
+    print([s.get_editor_property("animation").get_name() for s in b.get_editor_property("sample_data")])
+
+
 def gait_layout():
     """Every gait at its own speed, straight on and turning hard left (-1) and right (1)."""
     gait_blendspace([(n + e, x, v) for n, v in _G_ROWS for e, x in (("_L", -1.0), ("", 0.0), ("_R", 1.0))])

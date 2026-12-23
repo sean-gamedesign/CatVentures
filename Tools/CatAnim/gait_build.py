@@ -175,6 +175,17 @@ def pose(rig, c, kit, t):
     D["Neck"] = look(0.35) @ calm(0.55) @ rx(neck) @ kit["Neck"]
     D["Neck_1"] = look(0.7) @ calm(0.3) @ rx(neck) @ kit["Neck_1"]
     D["Head"] = look(1.0) @ calm(0.1) @ rx((B["head"] + w(B["nod_f"], B["nod"], B["nod_at"])) * D2R) @ kit["Head"]
+    hold = B.get("head_line", 0.0)                             # 1 = the neck bends so the head stays on the line the cat goes, whatever the shoulders do
+    if hold:
+        def head_at(turn):
+            q = P["Spine_3"] + D["Spine_3"] @ (H["Neck"] - H["Spine_3"])
+            q = q + yaw_left(turn) @ D["Neck"] @ (H["Neck_1"] - H["Neck"])
+            return (q + yaw_left(turn) @ D["Neck_1"] @ (H["Head"] - H["Neck_1"]))[0]
+        still = dict(c, body=dict(B, head_line=0.0, sway=0.0, hip_roll=0.0, hip_yaw=0.0, chest_roll=0.0, chest_yaw=0.0))
+        goal = head_at(0.0) + hold * (pose(rig, still, kit, t)[1]["Head"][0] - head_at(0.0))
+        turn = 0.0
+        for _ in range(6): turn += (goal - head_at(turn)) / max((head_at(turn + 0.01) - head_at(turn - 0.01)) / 0.02, 1.0)
+        D["Neck"], D["Neck_1"] = yaw_left(turn) @ D["Neck"], yaw_left(turn) @ D["Neck_1"]
 
     scap, over, info = {}, 0.0, {}
     for s in "LR":

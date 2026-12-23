@@ -157,6 +157,19 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Life")
 	float LifeEarTurn = 32.0f;
 
+	/** The walk, trot and sprint with a steady body (cat.Body 1), and the same gaits as they were before it (cat.Body 0). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cat Body")
+	TObjectPtr<class UBlendSpace> SteadyGait;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cat Body")
+	TObjectPtr<class UBlendSpace> SwayingGait;
+
+	/** Whichever of the two is on: the AnimBP's gait player plays this one. */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "Cat Body")
+	TObjectPtr<class UBlendSpace> GaitSpace;
+
+	virtual void NativeInitializeAnimation() override;
+	virtual void NativeUpdateAnimation(float DeltaSeconds) override;
+
 protected:
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override { return new FCatAnimProxy(this); }
 };

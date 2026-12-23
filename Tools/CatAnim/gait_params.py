@@ -5,6 +5,7 @@ import copy
 
 def clip(**k):
     k["body"].setdefault("turn", dict(hip_roll=4, chest_roll=8, hip_yaw=-3, chest_yaw=9, lean_in=1.6, sink=0.9, head_yaw=20, head_roll=4))
+    k["body"].setdefault("head_line", 0.0)
     return k
 
 
@@ -111,3 +112,21 @@ GALLOP["body"]["turn"] = dict(hip_roll=9, chest_roll=12, hip_yaw=-4, chest_yaw=9
 
 CLIPS = {"Day_Creep": CREEP, "Day_Walk": WALK, "Day_Brisk": _duty(mix(WALK, TROT, 0.5, speed=160.0, T=0.47), 0.41, 0.43),
          "Day_Trot": TROT, "Day_Canter": CANTER, "Day_Gallop": GALLOP}
+
+
+# ---- the steady body: the same steps, but the cat no longer slides from side to side over them. (2026-12-23)
+# From behind, the trot's slide and its bend (hips and chest turned opposite ways) threw rump, shoulders and head to the same side
+# together, 2.6 times a second. Now each end works about the line the cat goes, and the neck keeps the head on it.
+def steady(name, trot, walk):
+    t, w = copy.deepcopy(TROT), copy.deepcopy(WALK)
+    t["body"].update(trot); w["body"].update(walk)
+    creep = copy.deepcopy(CREEP); creep["body"].update(walk)
+    canter = _duty(mix(t, GALLOP, 0.5, speed=315.0, T=0.40), 0.25, 0.27); canter["fore"]["td"] = dict(CANTER["fore"]["td"])
+    new = {"Creep": creep, "Walk": w, "Brisk": _duty(mix(w, t, 0.5, speed=160.0, T=0.47), 0.41, 0.43), "Trot": t, "Canter": canter}
+    CLIPS.update({name + "_" + k: v for k, v in new.items()})
+
+
+# The sprint has no such slide and stays Day_Gallop. Tried and left out: the trot with its hip and chest turn cut to 4.5 and 3 (looked the
+# same from behind, with less hip and shoulder in it), and half the slide (the rump still swung more than twice as far on screen).
+steady("Steady", dict(sway=0.0, head_line=0.8),
+       dict(sway=0.4, sway_at=0.27, hip_yaw=4.0, chest_yaw=3.0, head_line=0.85))

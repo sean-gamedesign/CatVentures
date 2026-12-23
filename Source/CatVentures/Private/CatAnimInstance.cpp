@@ -16,6 +16,23 @@ static TAutoConsoleVariable<int32> CVarCatLife(
 	TEXT("Cat Life: 2 = a relaxed tail, and ears, head and breath that answer what the cat passes. 1 = the tail only. 0 = the cat of 1187b74."),
 	ECVF_Default);
 
+static TAutoConsoleVariable<int32> CVarCatBody(
+	TEXT("cat.Body"), 1,
+	TEXT("1 = the body keeps to its line in a walk and a trot. 0 = it slides from side to side with every step, as in 2581f0b."),
+	ECVF_Default);
+
+void UCatAnimInstance::NativeInitializeAnimation()
+{
+	Super::NativeInitializeAnimation();
+	NativeUpdateAnimation(0.0f);
+}
+
+void UCatAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
+{
+	Super::NativeUpdateAnimation(DeltaSeconds);
+	GaitSpace = CVarCatBody.GetValueOnGameThread() != 0 && SteadyGait ? SteadyGait : SwayingGait;
+}
+
 #if WITH_EDITOR
 void UCatAnimInstance::RebuildBlendSpace(UBlendSpace* BlendSpace)
 {
