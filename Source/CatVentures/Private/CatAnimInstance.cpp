@@ -240,11 +240,15 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 				const bool bSettled = LegAlpha > 0.5f && SteadyFor > 0.25f;
 				// A sprint's stop lowers the whole cat, so there the hind paws are judged by the floor itself. They brake in turn: one
 				// is planted and the body passes over it while the other steps ahead under the hips; what is left over is a short skid.
+				// One found still on its way forward goes straight on into its braking step, unless the other is in the middle of its own.
 				const float Brake = i >= 2 ? Braking : 0.0f;
 				const float Hold = FMath::Lerp(HoldMax, 8.0f, Brake);
 				const float Lead = FMath::Lerp(FMath::Min(GroundSpeed * 0.05f, HoldMax * 0.8f), FMath::Min(GroundSpeed * 0.085f, 16.0f), Brake);
 				const float OverFloor = Paw.Z - FloorPoint.Z + (FloorNormal.X * (Paw.X - FloorPoint.X) + FloorNormal.Y * (Paw.Y - FloorPoint.Y)) / FloorNormal.Z;
-				const bool bDown = Brake > 0.5f ? HoldAlpha > 0.3f && OverFloor < 4.5f : (bSettled || StepTime <= 0.0f)
+				const FLeg& Partner = Legs[i ^ 1];
+				const bool bOnward = Brake > 0.5f && !Leg.bPlanted && Leg.StepT < 0.0f && Back < -150.0f;
+				const bool bFree = Partner.StepT < 0.0f || Partner.StepT > 0.5f;
+				const bool bDown = Brake > 0.5f ? HoldAlpha > 0.3f && OverFloor < 4.5f && (!bOnward || bFree) : (bSettled || StepTime <= 0.0f)
 					? LegAlpha > 0.5f && Back > 25.0f && Paw.Z < Leg.LowestZ + 2.8f
 					: HoldAlpha > 0.3f && Back > -60.0f && Paw.Z < Leg.LowestZ + 2.0f;
 				// ...and a paw swinging forward along the floor is picked up, not scuffed.
@@ -252,6 +256,13 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 				// A small tap ends while a paw is still up: it is put down at once, it does not hang and sink.
 				Leg.Clear = FMath::FInterpTo(Leg.Clear, bScuff ? 0.7f * StepLift : 0.0f, Step, !bScuff && bNewGait && GroundSpeed < 60.0f ? 60.0f : 25.0f);
 				const FVector World = ToWorld.TransformPosition(Goal[i]);
+				if (bDown && bOnward)
+				{
+					Leg.StepT = 0.0f;
+					Leg.StepFrom = Leg.Offset;
+					Leg.StepAhead = FVector::ZeroVector;
+					Leg.bHome = false;
+				}
 				if (Leg.StepT >= 0.0f)
 				{
 					// A corrective step: up, over to a little ahead of where the clip has the paw, and down.
@@ -284,18 +295,17 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 					const float May = FMath::Max(1.0f, bNewGait ? FMath::Min(Strain(Leg.Offset, Hold), 2.0f) - 7.0f * Step : 0.0f);
 					Leg.Offset = Far > May ? Off * (May / Far) : Off;
 					Leg.Held = World + Leg.Offset;
-					const FLeg& Partner = Legs[i ^ 1];
-					if (StepTime > 0.0f && Far > 1.0f && (Brake < 0.5f || FVector::DotProduct(Off, ToWorld.TransformVectorNoScale(TravelDir)) < 0.0f) && (Partner.StepT < 0.0f || Partner.StepT > 0.5f))
+					if (StepTime > 0.0f && Far > 1.0f && (Brake < 0.5f || FVector::DotProduct(Off, ToWorld.TransformVectorNoScale(TravelDir)) < 0.0f) && bFree)
 					{
 						Leg.StepT = 0.0f;
 						Leg.StepFrom = Leg.Offset;
 						Leg.StepAhead = FVector::ZeroVector;
 						Leg.bHome = false;
 					}
-					else if (bNewGait && StepTime > 0.0f && StoodFor > 0.12f && Leg.Offset.SizeSquared2D() > 4.0f
+					else if (bNewGait && StepTime > 0.0f && StoodFor > 0.12f && Strain(Leg.Offset, 5.5f) > 1.0f
 						&& Legs[0].StepT < 0.0f && Legs[1].StepT < 0.0f && Legs[2].StepT < 0.0f && Legs[3].StepT < 0.0f)
 					{
-						// Standing: a paw left out of place is brought back under the cat, one at a time.
+						// Standing: a paw left out to the side is brought back under the cat, one at a time. One a little ahead or behind stays.
 						Leg.StepT = 0.0f;
 						Leg.StepFrom = Leg.Offset;
 						Leg.StepAhead = FVector::ZeroVector;
@@ -326,7 +336,7 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 			if (i >= 2 && Braking > 0.0f && Leg.StepT > 0.0f)
 			{
 				// The skid's crouch puts the clip's paw under the floor, which would swallow the braking step's lift.
-				Goal[i].Z = FMath::Max(Goal[i].Z, Floor + 3.5f * Braking * HoldAlpha * FMath::Sin(PI * FMath::Min(Leg.StepT, 1.0f)));
+				Goal[i].Z = FMath::Max(Goal[i].Z, Floor + 4.5f * Braking * HoldAlpha * FMath::Sin(PI * FMath::Min(Leg.StepT, 1.0f)));
 			}
 
 			// The new gaits put a paw down at different moments, so while the cat gathers or loses speed the blend, and a held
@@ -338,10 +348,12 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 				Leg.LastGoal = Now;
 				Leg.bHasGoal = true;
 				const bool bChanging = LegAlpha > 0.5f && SteadyFor < 0.6f && Over < 1500.0f;
-				const float High = bChanging ? 4.0f * FMath::Clamp((Over - 90.0f) / 220.0f, 0.0f, 1.0f) : 0.0f;
+				// In a turn on the spot, a tap or a change of mind a paw drawn along after the body is carried too, but low.
+				const bool bDrawn = LegAlpha <= 0.5f && HoldAlpha > 0.3f && Braking < 0.3f && Over < 1500.0f;
+				const float High = (bChanging ? 4.0f : bDrawn ? 3.0f : 0.0f) * FMath::Clamp((Over - 90.0f) / 220.0f, 0.0f, 1.0f);
 				Leg.Carry = FMath::FInterpTo(Leg.Carry, FMath::Max(High - (Goal[i].Z - Floor), 0.0f), Step, 45.0f);
 			}
-			Goal[i].Z += bNewGait ? Leg.Carry * LegAlpha : 0.0f;
+			Goal[i].Z += bNewGait ? Leg.Carry * FMath::Max(LegAlpha, HoldAlpha) : 0.0f;
 
 			if (Leg.bPlanted && !bCarry)   // in a carry the body, and the mouth on it, stay where they are
 			{
