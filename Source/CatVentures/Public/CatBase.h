@@ -1822,11 +1822,11 @@ protected:
 
 	/** Cat Feel: standing turn before a start: where it begins, where the cat walks off, how fast (deg, deg, deg/s). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "20.0", ClampMax = "180.0"))
-	float FeelTurnGoAngle = 55.0f;
+	float FeelTurnGoAngle = 70.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "5.0", ClampMax = "90.0"))
-	float FeelTurnGoExit = 40.0f;
+	float FeelTurnGoExit = 52.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "60.0"))
-	float FeelTurnGoRate = 420.0f;
+	float FeelTurnGoRate = 450.0f;
 
 	/** Cat Feel: how much of the start and stop delays is left (input ramp, sprint coil, the wait after a stop). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "0.0", ClampMax = "1.0"))

@@ -963,11 +963,8 @@ void ACatBase::Tick(float DeltaTime)
 		{
 			if (UAnimInstance* AnimInst = MeshComp->GetAnimInstance())
 			{
-				static int32 LocoMachineIdx = INDEX_NONE;
-				if (LocoMachineIdx == INDEX_NONE)
-				{
-					LocoMachineIdx = AnimInst->GetStateMachineIndex(FName(TEXT("Locomotion_v2")));
-				}
+				// Looked up every time: a kept index goes stale when the AnimBP is recompiled, and reading it crashes.
+				const int32 LocoMachineIdx = AnimInst->GetStateMachineIndex(FName(TEXT("Locomotion_v2")));
 				if (LocoMachineIdx != INDEX_NONE)
 				{
 					static const FName StateNames[] = {
