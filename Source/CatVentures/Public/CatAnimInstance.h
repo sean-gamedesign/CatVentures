@@ -32,6 +32,9 @@ private:
 		FVector Held    = FVector::ZeroVector;   // world, where the planted paw stays
 		FVector Offset  = FVector::ZeroVector;   // world, how far it is being held from the clip
 		float   LowestZ = 100.0f;
+		float Clear = 0.0f;                       // extra lift for a low forward swing
+		float StepT = -1.0f;                       // 0..1 while the paw is taking a corrective step
+		FVector StepFrom = FVector::ZeroVector;    // world, from the offset it had
 		bool    bPlanted = false;
 		bool    bSeeded  = false;
 	};
@@ -52,7 +55,13 @@ private:
 	float LegAlpha = 0.0f;
 	float TailAlpha = 0.0f;
 	float FloorAlpha = 0.0f;
-	FVector FloorNormal = FVector::UpVector;   // component space
+	float MontageFade = 1.0f;
+	float HoldAlpha = 0.0f;    // holding and stepping: off under a montage; keeping out of the floor is not
+	float SpeedChange = 0.0f;  // cm/s per second, smoothed
+	float SteadyFor = 0.0f;    // seconds since it last changed much: the launch clip is still blending out after it
+	float StepTime = 0.0f, StepLift = 0.0f, GroundSpeed = 0.0f;
+	FVector FloorNormal = FVector::UpVector;   // component space, and a point on that floor
+	FVector FloorPoint = FVector::ZeroVector;
 	float Stride = 1.0f;
 	float HoldMax = 0.0f;
 	float TailRaise = 0.0f;

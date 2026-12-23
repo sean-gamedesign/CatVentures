@@ -1841,6 +1841,14 @@ protected:
 	float FeelStrideMax = 2.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "0.0", ClampMax = "20.0"))
 	float FeelPawHoldMax = 9.0f;
+
+	/** A paw left further behind than that lifts and steps, over this many seconds, instead of sliding. 0 = it slides. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "0.0", ClampMax = "20.0"))
+	float FeelPawStepTime = 0.1f;
+
+	/** How high such a step lifts the paw (cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "0.0", ClampMax = "20.0"))
+	float FeelPawStepLift = 4.0f;
 	/** Cat Feel: tail carriage, degrees up from the clip: standing, walking, sprinting. And how far it swings out in a turn. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel")
 	float FeelTailStand = 25.0f;

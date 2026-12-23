@@ -13,21 +13,26 @@ void FCatAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
 	const USkeletalMeshComponent* Mesh = InAnimInstance ? InAnimInstance->GetSkelMeshComponent() : nullptr;
 	if (!Cat || !Mesh)
 	{
-		LegAlpha = TailAlpha = FloorAlpha = 0.0f;
+		LegAlpha = TailAlpha = FloorAlpha = HoldAlpha = 0.0f;
 		return;
 	}
 	Dt = DeltaSeconds;
 	bFreshUpdate = true;
 	ToWorld   = Mesh->GetComponentTransform();
-	LegAlpha  = InAnimInstance->IsAnyMontagePlaying() ? 0.0f : Cat->FeelLegAlpha;
+	MontageFade = FMath::FInterpConstantTo(MontageFade, InAnimInstance->IsAnyMontagePlaying() ? 0.0f : 1.0f, DeltaSeconds, 12.0f);
+	LegAlpha  = MontageFade * Cat->FeelLegAlpha;
 	TailAlpha = Cat->FeelTailAlpha;
-	FloorAlpha = InAnimInstance->IsAnyMontagePlaying() ? 0.0f : Cat->FeelFloorAlpha;
+	FloorAlpha = Cat->FeelFloorAlpha;
+	HoldAlpha = MontageFade * FloorAlpha;
 	FloorNormal = FVector::UpVector;
+	FloorPoint = FVector::ZeroVector;
 	if (const UCharacterMovementComponent* Move = Cat->GetCharacterMovement())
 	{
 		if (Move->CurrentFloor.IsWalkableFloor())
 		{
+			// From the floor itself, not the mesh: a stop and a landing lower the whole mesh, and the paws must stay on top.
 			FloorNormal = ToWorld.InverseTransformVectorNoScale(Move->CurrentFloor.HitResult.ImpactNormal);
+			FloorPoint = ToWorld.InverseTransformPosition(Move->CurrentFloor.HitResult.ImpactPoint);
 			if (FloorNormal.Z < 0.6f)
 			{
 				FloorNormal = FVector::UpVector;   // the lip of a step, not a slope
@@ -36,6 +41,15 @@ void FCatAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
 	}
 	Stride    = Cat->FeelStride;
 	HoldMax   = Cat->FeelPawHoldMax;
+	StepTime  = Cat->FeelPawStepTime;
+	StepLift  = Cat->FeelPawStepLift;
+	const float NowSpeed = Cat->GetVelocity().Size2D();
+	if (DeltaSeconds > KINDA_SMALL_NUMBER)
+	{
+		SpeedChange = FMath::FInterpTo(SpeedChange, (NowSpeed - GroundSpeed) / DeltaSeconds, DeltaSeconds, 20.0f);
+		SteadyFor = FMath::Abs(SpeedChange) < 150.0f ? SteadyFor + DeltaSeconds : 0.0f;
+	}
+	GroundSpeed = NowSpeed;
 	TailRaise = Cat->FeelTailRaise;
 	TailYaw   = Cat->FeelTailYaw;
 
@@ -89,6 +103,8 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 		for (FLeg& Leg : Legs)
 		{
 			Leg.bPlanted = Leg.bSeeded = false;
+			Leg.StepT = -1.0f;
+			Leg.Clear = 0.0f;
 			Leg.Offset = FVector::ZeroVector;
 		}
 		Drop = 0.0f;
@@ -141,10 +157,31 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 				const float Back = -FVector::DotProduct(Paw - Leg.LastPaw, TravelDir) / Step;
 				Leg.LastPaw = Paw;
 				Leg.LowestZ = FMath::Min(Paw.Z, Leg.LowestZ + 4.0f * Step);
-				const bool bDown = Back > 25.0f && Paw.Z < Leg.LowestZ + 2.8f && LegAlpha > 0.5f;
-				if (bDown)
+				// In the stride the clip says which paw is down. In a launch, a stop or a turn on the spot the clips let
+				// loaded paws ride along with the body, so there any paw resting on the floor counts.
+				const bool bSettled = LegAlpha > 0.5f && SteadyFor > 0.25f;
+				const bool bDown = (bSettled || StepTime <= 0.0f)
+					? LegAlpha > 0.5f && Back > 25.0f && Paw.Z < Leg.LowestZ + 2.8f
+					: HoldAlpha > 0.3f && Back > -60.0f && Paw.Z < Leg.LowestZ + 2.0f;
+				// ...and a paw swinging forward along the floor is picked up, not scuffed.
+				const bool bScuff = !bSettled && StepTime > 0.0f && Back < -60.0f && Paw.Z < Leg.LowestZ + StepLift;
+				Leg.Clear = FMath::FInterpTo(Leg.Clear, bScuff ? 0.7f * StepLift : 0.0f, Step, 25.0f);
+				const FVector World = ToWorld.TransformPosition(Goal[i]);
+				if (Leg.StepT >= 0.0f)
 				{
-					const FVector World = ToWorld.TransformPosition(Goal[i]);
+					// A corrective step: up, over to a little ahead of where the clip has the paw, and down.
+					Leg.StepT += Step / FMath::Max(StepTime, 0.02f);
+					const float T = FMath::Clamp(Leg.StepT, 0.0f, 1.0f);
+					const FVector Ahead = bDown ? ToWorld.TransformVectorNoScale(TravelDir) * FMath::Min(GroundSpeed * 0.05f, HoldMax * 0.8f) : FVector::ZeroVector;
+					Leg.Offset = FMath::Lerp(Leg.StepFrom, Ahead, FMath::SmoothStep(0.0f, 1.0f, T));
+					Leg.Held = World + Leg.Offset;
+					if (Leg.StepT >= 1.0f)
+					{
+						Leg.StepT = -1.0f;
+					}
+				}
+				else if (bDown)
+				{
 					if (!Leg.bPlanted)
 					{
 						Leg.Held = World + Leg.Offset;
@@ -152,7 +189,13 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 					FVector Off = Leg.Held - World;
 					Off.Z = 0.0f;
 					Leg.Offset = Off.GetClampedToMaxSize(HoldMax);
-					Leg.Held = World + Leg.Offset;   // past its limit the paw is dragged, never stretched
+					Leg.Held = World + Leg.Offset;
+					const FLeg& Partner = Legs[i ^ 1];
+					if (StepTime > 0.0f && Off.SizeSquared2D() > HoldMax * HoldMax && (Partner.StepT < 0.0f || Partner.StepT > 0.5f))
+					{
+						Leg.StepT = 0.0f;
+						Leg.StepFrom = Leg.Offset;
+					}
 				}
 				else
 				{
@@ -160,10 +203,11 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 				}
 				Leg.bPlanted = bDown;
 			}
-			Goal[i] += ToWorld.InverseTransformVectorNoScale(Leg.Offset) * LegAlpha;
+			Goal[i] += ToWorld.InverseTransformVectorNoScale(Leg.Offset) * HoldAlpha;
+			Goal[i].Z += HoldAlpha * FMath::Max(Leg.Clear, Leg.StepT > 0.0f ? StepLift * FMath::Sin(PI * Leg.StepT) : 0.0f);
 
 			// The chest dips into a launch and a stop; the paws under it must not go into the floor with it.
-			const float Floor = 1.0f - (FloorNormal.X * Goal[i].X + FloorNormal.Y * Goal[i].Y) / FloorNormal.Z;
+			const float Floor = FloorPoint.Z + 1.0f - (FloorNormal.X * (Goal[i].X - FloorPoint.X) + FloorNormal.Y * (Goal[i].Y - FloorPoint.Y)) / FloorNormal.Z;
 			Goal[i].Z += FMath::Max(Floor - Goal[i].Z, 0.0f) * FloorAlpha;
 
 			if (Leg.bPlanted)
@@ -172,7 +216,10 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 				const float Len  = 0.985f * ((Knee - Hip).Size() + (Paw - Knee).Size());
 				const float Flat = FVector::Dist2D(Goal[i], Hip);
 				const float High = FMath::Sqrt(FMath::Max(Len * Len - Flat * Flat, 0.0f));
-				NeedDrop = FMath::Max(NeedDrop, (Hip.Z - Goal[i].Z) - High);
+				if (FVector::DistSquared2D(Goal[i], Paw) > 1.0f)
+				{
+					NeedDrop = FMath::Max(NeedDrop, (Hip.Z - Goal[i].Z) - High);
+				}
 			}
 		}
 
@@ -181,7 +228,7 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 		if (Drop > 0.01f)
 		{
 			FTransform T = Pose.GetComponentSpaceTransform(Root);
-			T.AddToTranslation(FVector(0.0f, 0.0f, -Drop * LegAlpha));
+			T.AddToTranslation(FVector(0.0f, 0.0f, -Drop * HoldAlpha));
 			Pose.LocalBlendCSBoneTransforms({ FBoneTransform(Root, T) }, 1.0f);
 		}
 
