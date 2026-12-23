@@ -60,6 +60,9 @@ void FCatAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
 	{
 		TravelDir = Travel;
 	}
+	CarrySign = Cat->FeelCarrySign;
+	bCarry = Cat->bFeelCarryStride;
+	SwingDir = bCarry && LegAlpha > 0.0f ? FMath::VInterpTo(SwingDir, TravelDir * CarrySign, DeltaSeconds, 12.0f) : TravelDir * CarrySign;
 }
 
 void FCatAnimProxy::CacheBoneIndices(const FBoneContainer& Bones)
@@ -146,8 +149,10 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 			const FVector Paw = Pose.GetComponentSpaceTransform(Leg.Paw).GetLocation();
 
 			// Longer strides: the paw's reach fore and aft of its own hip, along the way the cat is going.
-			const float Reach = FVector::DotProduct(Paw - Hip, TravelDir);
-			Goal[i] = Paw + TravelDir * (Reach * (Stride - 1.0f) * LegAlpha);
+			// In a carry the clip still swings them along the body, so that swing is turned to the way the cat is going.
+			const FVector Swing = bCarry ? FVector(0.0f, 1.0f, 0.0f) : TravelDir;
+			const float Reach = FVector::DotProduct(Paw - Hip, Swing);
+			Goal[i] = Paw + (bCarry ? SwingDir * Stride - Swing : TravelDir * (Stride - 1.0f)) * (Reach * LegAlpha);
 
 			// Planted: low, and swinging back under the cat.
 			if (!Leg.bSeeded)
@@ -158,7 +163,7 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 			}
 			if (Step > KINDA_SMALL_NUMBER)
 			{
-				const float Back = -FVector::DotProduct(Paw - Leg.LastPaw, TravelDir) / Step;
+				const float Back = -FVector::DotProduct(Paw - Leg.LastPaw, bCarry ? Swing * CarrySign : TravelDir) / Step;
 				Leg.LastPaw = Paw;
 				Leg.LowestZ = FMath::Min(Paw.Z, Leg.LowestZ + 4.0f * Step);
 				// In the stride the clip says which paw is down. In a launch, a stop or a turn on the spot the clips let
@@ -214,7 +219,7 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 			const float Floor = FloorPoint.Z + 1.0f - (FloorNormal.X * (Goal[i].X - FloorPoint.X) + FloorNormal.Y * (Goal[i].Y - FloorPoint.Y)) / FloorNormal.Z;
 			Goal[i].Z += FMath::Max(Floor - Goal[i].Z, 0.0f) * FloorAlpha;
 
-			if (Leg.bPlanted)
+			if (Leg.bPlanted && !bCarry)   // in a carry the body, and the mouth on it, stay where they are
 			{
 				const FVector Knee = Pose.GetComponentSpaceTransform(Leg.Lower).GetLocation();
 				const float Len  = 0.985f * ((Knee - Hip).Size() + (Paw - Knee).Size());

@@ -1855,6 +1855,12 @@ protected:
 	/** How high such a step lifts the paw (cm). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "0.0", ClampMax = "20.0"))
 	float FeelPawStepLift = 4.0f;
+	/** Cat Feel: the paws walk the way a carrying cat really goes (it backs up, and goes sideways). Off = they keep the forward walk. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel")
+	bool bFeelCarryFeet = true;
+	/** Cat Feel: how much quicker, and so shorter, the steps of a carry straight sideways are. 0 = as long as walking: the legs splay. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "0.0", ClampMax = "1.5"))
+	float FeelCarrySideStep = 0.7f;
 	/** Cat Feel: tail carriage, degrees up from the clip: standing, walking, sprinting. And how far it swings out in a turn. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel")
 	float FeelTailStand = 25.0f;
@@ -1870,6 +1876,9 @@ protected:
 	float FeelTailAlpha = 0.0f;
 	float FeelFloorAlpha = 0.0f;   // how firmly the paws are kept out of the floor
 	float FeelStride = 1.0f;
+	bool  bFeelCarryStride = false;  // the legs are set for a carry: they swing along the travel, the body is left alone
+	float FeelCarrySign = 1.0f;      // -1 = the walk plays backwards
+	float FeelCarrySide = 0.0f;      // 0..1, eased: how much of the way is sideways
 	float FeelTailRaise = 0.0f;
 	float FeelTailYaw = 0.0f;
 	float FeelTailYawVel = 0.0f;

@@ -2606,6 +2606,9 @@ void ACatBase::UpdateFeelPose(float DeltaTime)
 	{
 		FeelGaitRate = 1.0f;
 		FeelStride = 1.0f;
+		bFeelCarryStride = false;
+		FeelCarrySign = 1.0f;
+		FeelCarrySide = 0.0f;
 		FeelLegAlpha = FeelFloorAlpha = FeelTailAlpha = FeelTailYaw = FeelTailYawVel = FeelBrace = 0.0f;
 		return;
 	}
@@ -2625,15 +2628,36 @@ void ACatBase::UpdateFeelPose(float DeltaTime)
 	// A cat turning hard takes quicker steps, most of all when it is going slowly.
 	FeelGaitRate = Along(FeelCreepClipRate, FeelWalkClipRate, FeelSprintClipRate)
 		* (1.0f + Along(0.7f, 0.15f, 0.0f) * FMath::Clamp(FMath::Abs(FeelTurnRate) / 500.0f, 0.0f, 1.0f));
+	// A cat holding something keeps facing it, so it backs up and goes sideways, and there are only forward walks. Going back
+	// the walk plays backwards; UCatAnimInstance turns the legs' swing to the way it is going. The feet only: the head and the
+	// grip stay with the AnimBP.
+	const bool bCarryFeet = bFeelCarryFeet && bIsGrabbing && bIsOnGround && !bTakeover;
+	if (!bCarryFeet)
+	{
+		FeelCarrySign = 1.0f;
+		FeelCarrySide = 0.0f;
+	}
+	else if (Speed > 5.0f)
+	{
+		const float Ahead = FVector::DotProduct(GetVelocity().GetSafeNormal2D(), GetActorForwardVector());
+		FeelCarrySign = Ahead < -0.2f ? -1.0f : Ahead > 0.2f ? 1.0f : FeelCarrySign;   // straight sideways: as it was
+		FeelCarrySide = FMath::FInterpTo(FeelCarrySide, 1.0f - Ahead * Ahead, Dt, 12.0f);
+	}
+	FeelGaitRate *= 1.0f + FeelCarrySideStep * FeelCarrySide;
 	const float ClipSweep = Along(22.0f, 88.0f, 210.0f) * FMath::Min(Speed / 90.0f, 1.0f) * FeelGaitRate;
 	FeelStride = FMath::Clamp(Speed / FMath::Max(ClipSweep, 1.0f), 1.0f, FeelStrideMax);
+	FeelGaitRate *= FeelCarrySign;
 
-	// Only a cat walking on its own feet: the launch clip, a turn on the spot, a jump and a carry keep their own paws.
-	const bool bStriding = bShow && !bGoStartStep && !bGoPivot && !bGoSkid && SpeedType != ECatMoveType::Turn;
+	if (FeelLegAlpha <= 0.0f)
+	{
+		bFeelCarryStride = bCarryFeet;   // changes over only while the legs are the clip's own
+	}
+	// Only a cat walking on its own feet: the launch clip, a turn on the spot and a jump keep their own paws.
+	const bool bStriding = (bShow || bCarryFeet) && bFeelCarryStride == bCarryFeet && !bGoStartStep && !bGoPivot && !bGoSkid && SpeedType != ECatMoveType::Turn;
 	const float WantLegs = bStriding ? FMath::GetMappedRangeValueClamped(FVector2D(15.0f, 60.0f), FVector2D(0.0f, 1.0f), Speed) : 0.0f;
 	FeelLegAlpha = FMath::FInterpConstantTo(FeelLegAlpha, WantLegs, Dt, bIsOnGround ? 8.0f : 16.0f);
 
-	FeelFloorAlpha = FMath::FInterpConstantTo(FeelFloorAlpha, bShow ? 1.0f : 0.0f, Dt, bIsOnGround ? 8.0f : 16.0f);
+	FeelFloorAlpha = FMath::FInterpConstantTo(FeelFloorAlpha, (bShow || bCarryFeet) ? 1.0f : 0.0f, Dt, bIsOnGround ? 8.0f : 16.0f);
 
 	// The tail is up at a walk and streams out at a sprint; in a turn it swings wide and comes back late.
 	FeelTailAlpha = FMath::FInterpConstantTo(FeelTailAlpha, bShow ? 1.0f : 0.0f, Dt, 5.0f);

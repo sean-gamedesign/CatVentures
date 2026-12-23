@@ -12,7 +12,7 @@ import math
 # ft(name, keys, sprint=[(t0, t1)], jump=[(t, hold)], cam=[(t0, t1, deg_per_s)], grab=[(t0, t1)], swat=[t], start, yaw, who)
 #   keys = [(until, (right, forward))], camera-relative, times in seconds from the trial's start; None = no key.
 # film = {"every": 2, "view": "game" | (dx, dy, dz), "size": (w, h), "fov"}: "game" is the player's own camera; an offset
-#   is a camera that travels with the cat. Stills go to Saved/CatFeel/film_<name>/<trial>/.
+#   is a camera that travels with the cat; ((x, y, z), (x, y, z)) = one that stands still, and what it looks at. Stills go to Saved/CatFeel/film_<name>/<trial>/.
 # Results: Saved/CatFeel/<name>.json. Done flag: Saved/CatFeel/_done.flag
 #
 # THE START GATE (pass 3): no input goes in until EVERY copy of the cat (its own machine's, the server's, the other
@@ -20,6 +20,9 @@ import math
 # kept in "setup" (setup_cols), with every reset. Not there in 2.5 s more than "rest" = the trial is recorded invalid with no input; three
 # of those end the run. gate=False is the old half-second wait, kept to show the fault it had.
 # rigs: solid boxes put into the play session only (never the map): [{"at": (x, y, z), "size": (x, y, z), "rot": (roll, pitch, yaw)}].
+#   "mark": True = paint only: no collision, bright (feel_marks).
+# A trial with a grab also keeps "held": the mouth and the loose prop nearest the start, on the cat's own machine and on the
+#   server (held_cols). A trial does not put the prop back: for matched carries start a new session for each (feel_carry_jobs).
 
 import json
 import os
@@ -137,6 +140,15 @@ def feel_run(trials, name, cvars=None, film=None, fps=60, players=1, map_name="P
             row += [round(q.x, 3), round(q.y, 3), round(q.z, 3)]
         return row
 
+    def held(p, prop):
+        q, g = p.mesh.get_socket_location("socket_mouth"), prop.body.get_root_current_transform()
+        a, w = g.translation, g.rotation
+        return [round(v, 3) for v in (q.x, q.y, q.z, a.x, a.y, a.z)] + [round(v, 5) for v in (w.x, w.y, w.z, w.w)]
+
+    def nearest(world, at):
+        P = _F_GS.get_all_actors_of_class(world, unreal.CatLooseProp)
+        return min(P, key=lambda o: o.body.get_root_current_transform().translation.distance(unreal.Vector(*at))) if P else None
+
     def net(p):
         """The move this copy of the cat has got to (the guest's own clock), the server corrections it took, the last one's size."""
         m = p.character_movement
@@ -184,7 +196,10 @@ def feel_run(trials, name, cvars=None, film=None, fps=60, players=1, map_name="P
             a.set_actor_scale3d(unreal.Vector(*[x / 100.0 for x in q["size"]]))
             ro = q.get("rot", (0, 0, 0))
             a.set_actor_location_and_rotation(unreal.Vector(*q["at"]), unreal.Rotator(roll=ro[0], pitch=ro[1], yaw=ro[2]), False, True)
-            c.set_collision_profile_name("BlockAll")
+            c.set_collision_profile_name("NoCollision" if q.get("mark") else "BlockAll")
+            if q.get("mark"):
+                c.set_cast_shadow(False)
+                c.set_material(0, unreal.load_object(None, "/Game/Pound/Materials/MI_Pound_SafetyYellow.MI_Pound_SafetyYellow"))
 
     def shoot(world, pawn, tr, cur):
         k = cur["frames"]
@@ -213,7 +228,10 @@ def feel_run(trials, name, cvars=None, film=None, fps=60, players=1, map_name="P
             c.set_editor_property("capture_source", unreal.SceneCaptureSource.SCS_FINAL_COLOR_LDR)
             c.set_editor_property("always_persist_rendering_state", True)
         view = film.get("view", "game")
-        if view == "game":
+        if view != "game" and isinstance(view[0], (tuple, list)):
+            loc = unreal.Vector(*view[0])
+            rot, fov = unreal.MathLibrary.find_look_at_rotation(loc, unreal.Vector(*view[1])), film.get("fov", 40.0)
+        elif view == "game":
             loc, rot, fov = pcm.get_camera_location(), pcm.get_camera_rotation(), pcm.get_fov_angle()
         else:
             l = pawn.get_actor_location()
@@ -297,6 +315,8 @@ def feel_run(trials, name, cvars=None, film=None, fps=60, players=1, map_name="P
                 st["again"] += 1
                 if st["still"] >= 10 and now - st["asked"] >= rest:
                     cur["valid"], st["t0"] = True, now     # input starts on the next frame
+                    st["props"] = [nearest(w, tr["start"]) for w in (world, hw)] if tr["grab"] else None
+                    cur["held"] = []
                 elif now - st["asked"] > 2.5 + rest:
                     cur["valid"] = False
                     st["out"].append(cur)
@@ -344,6 +364,8 @@ def feel_run(trials, name, cvars=None, film=None, fps=60, players=1, map_name="P
             cur["rows"].append([round(t, 4), None if wish is None else round(wish, 2)] + pose(pawn)
                                + [_f_val(pawn, v) for v in _F_VARS + _F_EXTRA] + [round(pc.get_control_rotation().yaw, 2)])
             cur["net"].append(net(pawn) + (net(auth) if players > 1 else []))
+            if st.get("props") and all(st["props"]):
+                cur["held"].append(held(pawn, st["props"][0]) + (held(auth, st["props"][1]) if players > 1 else []))
             if far:
                 cur["far"].append(pose(far) + [_f_val(far, v) for v in _F_VARS + _F_EXTRA])
             if film:
@@ -426,6 +448,7 @@ def feel_finish():
     cols = ["t", "wish", "x", "y", "z", "yaw", "vx", "vy", "vz"] + [b + a for b in _F_BONES for a in ("_x", "_y", "_z")] + list(_F_VARS + _F_EXTRA) + ["cam"]
     json.dump({"name": st["name"], "cvars": st["cvars"], "fps": st["fps"], "cols": cols, "far_cols": cols[2:-1],
                "setup_cols": ["t", "own yaw/pos/speed off", "server off", "other machine off", "control yaw off", "go_turn", "resets", "move_time", "corrections", "last_cm"],
+               "held_cols": ["mouth_x", "mouth_y", "mouth_z", "prop_x", "prop_y", "prop_z", "qx", "qy", "qz", "qw", "(then the server's)"],
                "net_cols": ["move_time", "corrections", "last_cm", "server_move_time"], "gate": st["gate"], "rest": st["rest"], "rigs": st["rigs"], "error": st["err"], "trials": st["out"]}, open(path, "w"))
     print("WROTE", path, feel_status())
 
@@ -578,3 +601,29 @@ def feel_hits():
     hit = [(0.2, (90, 0, 6), (-700, 0, 60), 100.0)]
     return [ft("hit_tap_%.2f" % t, [(t, None), (t + 0.1, (1, 0))], throw=hit, tail=1.8 - t) for t in (0.4, 0.5, 0.6, 0.7, 0.8, 1.0)] \
         + [ft("hit_hold", [(0.05, None), (1.8, (0, 1))], throw=hit)]
+
+
+def feel_marks(x0, x1, y0, y1, step=10.0):
+    """Paint on the floor for the play session: a line across every step cm of y (every tenth one thick), to see a paw slide against."""
+    return [{"at": ((x0 + x1) / 2, y0 + i * step, 0.0), "size": (x1 - x0, 3.0 if i % 10 == 0 else 1.0, 0.3), "mark": True}
+            for i in range(int(round((y1 - y0) / step)) + 1)]
+
+
+# The loose things of Proto_CatFeel stand on y 1000, 130 apart; the cat starts at y 955, facing them.
+_F_PROPS = {"bucket": -1500, "box_a": -1370, "box_b": -1240, "bowl": -1110, "tub": -980, "bottle": -850}
+
+
+def feel_carry(prop="box_b", who="host"):
+    """A carry backwards, diagonally and sideways; placing by short taps, then letting go and walking off."""
+    k = dict(start=(_F_PROPS[prop], 955), yaw=90.0, who=who)
+    T = [ft(n, [(0.8, None), (2.4, m)], grab=[(0.1, 2.9)], tail=0.9, **k)
+         for n, m in (("back", (0, -1)), ("diag_R", (1, -1)), ("diag_L", (-1, -1)), ("side_R", (1, 0)))]
+    T += [ft("place", [(0.8, None), (1.6, (0, -1)), (2.1, None), (2.2, (0, 1)), (2.6, None), (2.7, (0, 1)), (3.1, None), (3.2, (0, 1)),
+                       (3.6, None), (3.7, (1, 0)), (4.4, None), (5.6, (0, -1))], grab=[(0.1, 4.1)], tail=0.5, **k),
+          ft("walk", [(0.8, None), (1.6, (0, -1)), (2.2, (0, 1))], grab=[(0.1, 2.4)], tail=0.8, **k)]
+    return T
+
+
+def feel_carry_jobs(name, prop="box_b", who="host", only=None, **run):
+    """feel_queue's jobs: every carry in a session of its own, so the prop starts where the map has it. Files: <name>_<trial>."""
+    return [dict(trials=[t], name="%s_%s" % (name, t["name"]), **run) for t in feel_carry(prop, who) if not only or t["name"] in only]

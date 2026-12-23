@@ -64,6 +64,9 @@ private:
 	FVector FloorNormal = FVector::UpVector;   // component space, and a point on that floor
 	FVector FloorPoint = FVector::ZeroVector;
 	float Stride = 1.0f;
+	bool  bCarry = false;      // holding something: facing it, whichever way the cat goes
+	float CarrySign = 1.0f;    // -1 = the walk is playing backwards
+	FVector SwingDir = FVector(0.0f, 1.0f, 0.0f);   // component space: where a carry turns the clip's forward swing to
 	float HoldMax = 0.0f;
 	float TailRaise = 0.0f;
 	float TailYaw = 0.0f;
