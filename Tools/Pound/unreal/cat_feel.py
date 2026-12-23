@@ -31,9 +31,10 @@ _F_VARS = ("speed", "lean_amount", "turn_rate_anim", "speed_type", "go_turn", "g
 _F_EXTRA = ("feel_turn_rate", "feel_hip_yaw", "feel_chest_yaw", "feel_gait_rate")       # the pass's own; absent on the baseline
 
 
-def ft(name, keys, sprint=(), jump=(), cam=(), grab=(), swat=(), start=(0.0, -600.0), yaw=90.0, who="host", tail=0.6, z=24.0):
+def ft(name, keys, sprint=(), jump=(), cam=(), grab=(), swat=(), start=(0.0, -600.0), yaw=90.0, who="host", tail=0.6, z=24.0, props=None):
+    """props: cat settings for this trial only (put them back in the next one: they stay set)."""
     return {"name": name, "keys": list(keys), "sprint": list(sprint), "jump": list(jump), "cam": list(cam), "grab": list(grab),
-            "swat": list(swat), "start": (start[0], start[1], z), "yaw": float(yaw), "who": who, "end": keys[-1][0] + tail}
+            "swat": list(swat), "start": (start[0], start[1], z), "yaw": float(yaw), "who": who, "end": keys[-1][0] + tail, "props": props or {}}
 
 
 def _f_engine():
@@ -202,6 +203,9 @@ def feel_run(trials, name, cvars=None, film=None, fps=60, players=1, map_name="P
                     p.character_movement.stop_movement_immediately()
                     p.set_actor_location_and_rotation(unreal.Vector(*tr["start"]), unreal.Rotator(roll=0, pitch=0, yaw=tr["yaw"]), False, True)
                 pc.set_control_rotation(unreal.Rotator(roll=0, pitch=-14, yaw=tr["yaw"]))
+                for k, x in tr["props"].items():
+                    for p in {id(q): q for q in (pawn, auth, far) if q}.values():
+                        (p if hasattr(p, k) else p.character_movement).set_editor_property(k, x)
                 st["t0"] = now + 0.5                       # stand still first
                 st["cur"] = {"spec": tr, "rows": [], "far": [], "frames": 0}
                 return
@@ -312,3 +316,16 @@ def feel_set(reps=1):
           ft("stop", [(1.4, (0, 1))], tail=0.9), ft("s_stop", [(1.8, (0, 1))], sprint=s, start=(0, -1300), tail=1.0),
           ft("jump_midturn", [(1.2, (0, 1)), (2.6, (1, 0))], jump=[(1.35, 0.05)])]
     return T
+
+
+def feel_checks():
+    """The regression list: the square bends, a beam, jump and landing, a mantle, grab-carry-release, a swat, weaving posts."""
+    s = [(0.0, 99.0)]
+    return [ft("bends", [(1.75, (1, 0)), (3.6, (0, 1)), (5.6, (1, 0))], start=(-250, 545), yaw=0.0, cam=[], tail=0.6),
+            ft("beam_thin", [(2.6, (0, 1))], start=(925, 652.5), yaw=0.0, z=70.0),
+            ft("posts", [(0.35, (0, 1)), (0.75, (1, 1)), (1.35, (-1, 1)), (1.95, (1, 1)), (2.55, (-1, 1)), (3.1, (1, 1))], start=(-1560, 465), yaw=0.0),
+            ft("jump_run", [(2.4, (0, 1))], jump=[(1.0, 0.25)]), ft("jump_stand", [(0.05, None)], jump=[(0.3, 0.25)], tail=1.6),
+            ft("s_jump", [(2.6, (0, 1))], sprint=s, jump=[(1.3, 0.25)], start=(0, -1300)),
+            ft("mantle", [(3.0, (0, 1))], jump=[(1.0, 0.25)], start=(1625, 620), yaw=90.0),
+            ft("carry", [(0.3, None), (2.0, (0, -1)), (2.8, (1, -1)), (3.4, None)], grab=[(0.1, 3.2)], start=(-1240, 955), yaw=90.0),
+            ft("swat", [(0.6, None), (1.6, (0, 1))], swat=[0.2, 1.0], start=(-1500, 965), yaw=90.0)]

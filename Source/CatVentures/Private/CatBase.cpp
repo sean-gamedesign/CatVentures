@@ -1409,7 +1409,8 @@ void ACatBase::UpdateMovingPivot()
 		const float PivotKeepArmedMinSpeed = PivotMinSpeed * (100.0f / 240.0f);   // cm/s
 		const float RequiredSpeed = (PivotSustainTimer > 0.0f) ? PivotKeepArmedMinSpeed : PivotMinSpeed;
 
-		const bool bEligible = bEnableMovingPivot
+		// Cat Feel (2026-12-22): travel can now be steered round, so nothing needs the cat to plant, stand and turn first.
+		const bool bEligible = bEnableMovingPivot && !CatFeel::IsOn()
 			&& PivotCooldownTimer <= 0.0f
 			&& !bPivotRollout
 			&& !bIsGrabbing
@@ -2505,6 +2506,10 @@ void ACatBase::UpdateFeelPose(float DeltaTime)
 	FeelTrailYaw = FMath::Clamp(FeelTrailYaw, -4.0f * Limit, 4.0f * Limit);
 	FeelHipYaw   = Limit * FMath::Tanh(FeelTrailYaw / Limit);   // never a hard stop at the limit
 	FeelChestYaw = -FeelHipYaw;
+
+	FeelGaitRate = CatFeel::IsOn()
+		? FMath::GetMappedRangeValueClamped(FVector2D(240.0f, 390.0f), FVector2D(FeelWalkClipRate, FeelSprintClipRate), Speed)
+		: 1.0f;
 }
 
 void ACatBase::BeginSwatTrace(USkeletalMeshComponent* MeshComp, FName SocketName)

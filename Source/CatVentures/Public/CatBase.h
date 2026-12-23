@@ -1820,6 +1820,12 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "1.0"))
 	float FeelHipSpring = 14.0f;
 
+	/** Cat Feel: the walking clips' playback rate, so the paws step nearer to the ground they cover. 1 = as before. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "0.5", ClampMax = "2.5"))
+	float FeelWalkClipRate = 1.3f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "0.5", ClampMax = "2.5"))
+	float FeelSprintClipRate = 1.5f;
+
 	/** Cat Feel: standing turn before a start: where it begins, where the cat walks off, how fast (deg, deg, deg/s). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cat Feel", meta = (ClampMin = "20.0", ClampMax = "180.0"))
 	float FeelTurnGoAngle = 70.0f;

@@ -111,7 +111,7 @@ sl.light_component.set_editor_property("real_time_capture", True)
 pp = common(spawn(unreal.PostProcessVolume, 0, 0, 0), "Exposure")
 pp.set_editor_property("unbound", True)
 s = pp.get_editor_property("settings")
-for k, v in {"auto_exposure_method": unreal.AutoExposureMethod.AEM_MANUAL, "auto_exposure_bias": 0.3,
+for k, v in {"auto_exposure_method": unreal.AutoExposureMethod.AEM_MANUAL, "auto_exposure_bias": 1.6,
              "auto_exposure_apply_physical_camera_exposure": False, "motion_blur_amount": 0.0}.items():
     s.set_editor_property("override_" + k, True)
     s.set_editor_property(k, v)
