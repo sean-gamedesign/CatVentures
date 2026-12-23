@@ -40,6 +40,13 @@
 #include "HAL/IConsoleManager.h"
 #include "GameFramework/GameStateBase.h"
 
+// M0 (2026-12-22), for Sean's comparison: see HandleSwatHit. Read on the server at every hit.
+static TAutoConsoleVariable<int32> CVarCatSwatFromProp(
+	TEXT("cat.Swat.FromProp"), 1,
+	TEXT("Host: which way a swat pushes a loose object. 1 = away from the cat, level, from where the object is now. ")
+	TEXT("0 = the old way: from where the map first placed it (RV-14)."),
+	ECVF_Default);
+
 // Fix 2 (2026-12-19), development comparison: 1 = the grab is decided by the cat's body (see
 // GrabMouthOffset); 0 = the old grab aimed along the animated socket_mouth. Read on the SERVER when a
 // grab starts; the choice travels in Multicast_Grab, so every machine builds the same kind of joint.
@@ -2511,7 +2518,19 @@ void ACatBase::HandleSwatHit(const FHitResult& HitResult)
 	AActor* HitActor = HitResult.GetActor();
 	if (!HitActor) return;
 
-	const FVector ImpulseDir = (HitActor->GetActorLocation() - GetActorLocation()).GetSafeNormal();
+	FVector ImpulseDir = (HitActor->GetActorLocation() - GetActorLocation()).GetSafeNormal();
+
+	// A loose object's actor never leaves the spot the map gave it (GetPropWorldLocation), so once it had been moved
+	// the line above pushed it towards that spot, whichever side it was struck from (RV-14). Its body's middle, and
+	// level: small things are lower than the cat's middle and were pressed into the floor. Cats, and anything that
+	// does not simulate, keep the line above.
+	if (const UPrimitiveComponent* Struck = HitResult.GetComponent();
+		Struck && Struck->IsSimulatingPhysics() && !HitActor->IsA<ACatBase>() && CVarCatSwatFromProp.GetValueOnGameThread() != 0)
+	{
+		FVector Away = Struck->Bounds.Origin - GetActorLocation();
+		Away.Z = 0.0f;
+		ImpulseDir = Away.IsNearlyZero(1.0f) ? GetActorForwardVector() : Away.GetSafeNormal();
+	}
 
 	// Apply impulse to physics objects
 	if (UPrimitiveComponent* HitComp = HitResult.GetComponent())

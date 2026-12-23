@@ -45,7 +45,8 @@ struct FCatPropRecoveryMap
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditAnywhere, Category = "Prop Recovery")
+	// Untracked: a line here must not pull its map into a package (Proto_ToyBench); MapsToCook decides that.
+	UPROPERTY(EditAnywhere, Category = "Prop Recovery", meta = (Untracked))
 	TSoftObjectPtr<UWorld> Map;
 
 	/** World height (cm). An intact prop whose physics root goes below this has left the playable
@@ -142,8 +143,9 @@ public:
 	static bool IsRecovering(const UGeometryCollectionComponent* GCC);
 
 	/** Authority: put every loose prop that is not where the map placed it back there, the way a lost one is put back
-	 *  (each waits for its place to be free). For the puzzle reset and the replay of the opening. Returns how many. */
-	static int32 ReturnAllHome(const UWorld* World);
+	 *  (each waits for its place to be free). For the puzzle reset and the replay of the opening. Returns how many.
+	 *  OnlyTagged: just the props with this actor tag (a toy bay's own, CatToyBench.h). */
+	static int32 ReturnAllHome(const UWorld* World, FName OnlyTagged = NAME_None);
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 

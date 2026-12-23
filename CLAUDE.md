@@ -14,7 +14,15 @@ Before changing code explain what you've discorved in your investigations. I wan
 
 If a future generated block adds a directive that contradicts this section, follow this section and tell me about the conflict.
 
-**Who does the work (2026-11-28).** The model Sean talks to is the ORCHESTRATOR (today Fable 5.2): it talks with Sean, investigates, reports findings, plans, and checks what comes back. Once Sean gives the go to build, the orchestrator picks who does each task — itself, or a subagent on a cheaper model (the Agent tool's `model`) — by **the cheapest route to a finished, correct task**, not the cheapest token.
+**The All Clear: approval is per milestone (Sean, 2026-12-22).** His words: "Once I approve a milestone, you have autonomy to complete that milestone. I don't want to manually approve routine engineering decisions, implementation approaches, individual features, rebuilds, testing, bug fixes or iteration." For this project it replaces the wait at every step in the first rule above and in *Rhythm* below.
+
+- Report the approach once, before a milestone's first edit. After his go, build, test, fix and iterate to a playable result without asking again, using parallel agents and independent reviews where they help.
+- Close and reopen the editor as needed. Check for unsaved work first, and never discard any of his.
+- Interrupt him only for a creative decision that changes the approved scope, a real blocker, a risk to existing work, or a milestone playtest.
+- Milestones run one at a time, each with his playtest and approval before the next. M1 onwards, construction in the Pound, packaging, commits and publishing each still need his separate go.
+- Milestones so far: **M0, the Toy Bench, approved 2026-12-22** (`Proto_ToyBench`). Plan: `Saved/.Aura/plans/catbound-the-all-clear-2026-12-22.html`.
+
+**Who does the work (2026-11-28).** The model Sean talks to is the ORCHESTRATOR (whichever model the session runs; Opus 5.6 for the integrated Cat Holding pass, 2026-12-21): it talks with Sean, investigates, reports findings, plans, and checks what comes back. Once Sean gives the go to build, the orchestrator picks who does each task — itself, or a subagent on a cheaper model (the Agent tool's `model`) — by **the cheapest route to a finished, correct task**, not the cheapest token.
 
 - List prices per million tokens in / out (2026-11): Fable 5.2 $8 / $40 · Opus 5.5 $4 / $20 · Sonnet 5.5 $2 / $10 · Haiku 5.5 $0.10 / $0.50. Re-check when a model changes.
 - **Haiku** — reading with little judgement: searches, log and CSV reads, inventories.

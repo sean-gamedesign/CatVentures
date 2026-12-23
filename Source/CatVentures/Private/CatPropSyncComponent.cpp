@@ -717,7 +717,7 @@ bool UCatPropSyncComponent::BeginRecovery(FTracked& T, AActor* Prop, const FTran
 	return true;
 }
 
-int32 UCatPropSyncComponent::ReturnAllHome(const UWorld* World)
+int32 UCatPropSyncComponent::ReturnAllHome(const UWorld* World, FName OnlyTagged)
 {
 	UCatPropSyncComponent* Sync = Get(World);
 	if (!Sync || !Sync->GetOwner()->HasAuthority()) return 0;
@@ -729,6 +729,7 @@ int32 UCatPropSyncComponent::ReturnAllHome(const UWorld* World)
 		AActor* Prop = It.Key().Get();
 		UGeometryCollectionComponent* GCC = T.GCC.Get();
 		if (!Prop || !GCC || GCC->IsRootBroken() || T.RecoverStep != 0 || T.AdoptStep != 0) continue;
+		if (!OnlyTagged.IsNone() && !Prop->ActorHasTag(OnlyTagged)) continue;
 		const FTransform Root = GCC->GetRootCurrentTransform();
 		if (FVector::Dist(Root.GetLocation(), T.SpawnPose.GetLocation()) < 2.0f && Root.GetRotation().AngularDistance(T.SpawnPose.GetRotation()) < 0.05f) continue;
 		T.LastRecovered = -1000.0;   // asked for, not lost: it does not count towards a place that keeps losing its prop
