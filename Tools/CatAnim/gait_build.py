@@ -141,6 +141,7 @@ def pose(rig, c, kit, t):
     cr, cy = w(1, B["chest_roll"], B["chest_roll_at"]) * D2R, w(1, B["chest_yaw"], B["chest_yaw_at"]) * D2R
     k = c.get("turn", 0.0); R = B["turn"]                      # 1 = a hard left: the ribs bend, the body leans in over its paws, the head leads
     pr += k * R["hip_roll"] * D2R; cr += k * R["chest_roll"] * D2R; py += k * R["hip_yaw"] * D2R; cy += k * R["chest_yaw"] * D2R
+    hz -= abs(k) * R["sink"]; cz -= abs(k) * R["sink"]           # and it sits lower, so the outer legs can still bend
     share = {"Spine": -0.55, "Spine_1": -0.15, "Spine_2": 0.35, "Spine_3": 0.6}
     mix = {"Spine": 0.0, "Spine_1": 0.35, "Spine_2": 0.72, "Spine_3": 1.0}
     joint_h = 0.5 * (H["Thigh_L"] + H["Thigh_R"]); joint_c = H["Spine_3"]

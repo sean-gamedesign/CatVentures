@@ -126,7 +126,8 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 	{
 		for (FLeg& Leg : Legs)
 		{
-			Leg.bPlanted = Leg.bSeeded = false;
+			Leg.bPlanted = Leg.bSeeded = Leg.bHasGoal = false;
+			Leg.Carry = 0.0f;
 			Leg.StepT = -1.0f;
 			Leg.Clear = 0.0f;
 			Leg.Offset = FVector::ZeroVector;
@@ -231,7 +232,9 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 					Leg.StepT += Step / FMath::Max(StepTime, 0.02f);
 					const float T = FMath::Clamp(Leg.StepT, 0.0f, 1.0f);
 					const FVector Ahead = bDown ? ToWorld.TransformVectorNoScale(TravelDir) * FMath::Min(GroundSpeed * 0.05f, HoldMax * 0.8f) : FVector::ZeroVector;
-					Leg.Offset = FMath::Lerp(Leg.StepFrom, Ahead, FMath::SmoothStep(0.0f, 1.0f, T));
+					// A paw can be found down halfway through its step: what it is put ahead by must grow, not appear.
+					Leg.StepAhead = bNewGait ? FMath::VInterpTo(Leg.StepAhead, Ahead, Step, 25.0f) : Ahead;
+					Leg.Offset = FMath::Lerp(Leg.StepFrom, Leg.StepAhead, FMath::SmoothStep(0.0f, 1.0f, T));
 					Leg.Held = World + Leg.Offset;
 					if (Leg.StepT >= 1.0f)
 					{
@@ -253,6 +256,7 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 					{
 						Leg.StepT = 0.0f;
 						Leg.StepFrom = Leg.Offset;
+						Leg.StepAhead = FVector::ZeroVector;
 					}
 				}
 				else
@@ -267,6 +271,20 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 			// The chest dips into a launch and a stop; the paws under it must not go into the floor with it.
 			const float Floor = FloorPoint.Z + 1.0f - (FloorNormal.X * (Goal[i].X - FloorPoint.X) + FloorNormal.Y * (Goal[i].Y - FloorPoint.Y)) / FloorNormal.Z;
 			Goal[i].Z += FMath::Max(Floor - Goal[i].Z, 0.0f) * FloorAlpha;
+
+			// The new gaits put a paw down at different moments, so while the cat gathers or loses speed the blend, and a held
+			// paw let go, can skim one along the floor. The faster a paw really crosses the floor, the higher it is carried.
+			if (bNewGait && Step > KINDA_SMALL_NUMBER)
+			{
+				const FVector Now = ToWorld.TransformPosition(Goal[i]);
+				const float Over = Leg.bHasGoal ? FVector::Dist2D(Now, Leg.LastGoal) / Step : 0.0f;
+				Leg.LastGoal = Now;
+				Leg.bHasGoal = true;
+				const bool bChanging = LegAlpha > 0.5f && SteadyFor < 0.6f && Over < 1500.0f;
+				const float High = bChanging ? 4.0f * FMath::Clamp((Over - 90.0f) / 220.0f, 0.0f, 1.0f) : 0.0f;
+				Leg.Carry = FMath::FInterpTo(Leg.Carry, FMath::Max(High - (Goal[i].Z - Floor), 0.0f), Step, 45.0f);
+			}
+			Goal[i].Z += bNewGait ? Leg.Carry * LegAlpha : 0.0f;
 
 			if (Leg.bPlanted && !bCarry)   // in a carry the body, and the mouth on it, stay where they are
 			{

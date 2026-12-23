@@ -35,6 +35,10 @@ private:
 		float Clear = 0.0f;                       // extra lift for a low forward swing
 		float StepT = -1.0f;                       // 0..1 while the paw is taking a corrective step
 		FVector StepFrom = FVector::ZeroVector;    // world, from the offset it had
+		FVector StepAhead = FVector::ZeroVector;   // world, how far ahead it is being put down
+		FVector LastGoal = FVector::ZeroVector;    // world, where it was put last frame (new gaits)
+		bool    bHasGoal = false;
+		float   Carry = 0.0f;                      // cm it is held up while it crosses the floor
 		bool    bPlanted = false;
 		bool    bSeeded  = false;
 	};

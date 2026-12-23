@@ -8,6 +8,14 @@ def gait_trials():
             ft("change", [(1.0, (0, .375)), (2.2, (0, 1)), (3.6, (0, 1)), (4.6, (0, 1)), (5.2, None)], sprint=[(2.2, 3.6)], start=(0, -1300))]
 
 
+
+def gait_long(who="host", x=-300):
+    """A steady trot into and out of two turns, and the walk's and the sprint's own changes of pace."""
+    return [ft("trot_long", [(3.0, (0, 1)), (4.2, (1, 0)), (6.2, (0, 1)), (7.4, (-1, 0)), (8.8, (0, 1))], start=(x, -1100), who=who),
+            ft("walk_change", [(1.8, (0, .375)), (3.2, (0, 1)), (5.0, (0, .375)), (5.6, None)], start=(x, -1000), who=who),
+            ft("sprint_change", [(1.0, (0, 1)), (3.0, (0, 1)), (4.2, (0, 1)), (4.8, None)], sprint=[(1.0, 3.0)], start=(x, -1300), who=who)]
+
+
 def gait_jobs(name, gait=1, films=("trot", "sprint"), views=("side", "game"), measure=True):
     T = gait_trials()
     F = [t for t in T if t["name"] in films]
