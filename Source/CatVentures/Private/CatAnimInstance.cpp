@@ -302,10 +302,10 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 						Leg.StepAhead = FVector::ZeroVector;
 						Leg.bHome = false;
 					}
-					else if (bNewGait && StepTime > 0.0f && StoodFor > 0.12f && Strain(Leg.Offset, 5.5f) > 1.0f
-						&& Legs[0].StepT < 0.0f && Legs[1].StepT < 0.0f && Legs[2].StepT < 0.0f && Legs[3].StepT < 0.0f)
+					else if (bNewGait && i >= 2 && StepTime > 0.0f && StoodFor > 0.05f && Strain(Leg.Offset, 5.5f) > 1.0f && bFree)
 					{
-						// Standing: a paw left out to the side is brought back under the cat, one at a time. One a little ahead or behind stays.
+						// Standing: a hind paw left out to the side is brought back under the hips as the last of the movement. One a little
+						// ahead or behind stays, and so do the forepaws: all of them stepping home in turn reads as a shuffle.
 						Leg.StepT = 0.0f;
 						Leg.StepFrom = Leg.Offset;
 						Leg.StepAhead = FVector::ZeroVector;
@@ -328,7 +328,7 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 					: Side < -CrossFrom ? -CrossFrom - CrossMore * (1.0f - FMath::Exp((Side + CrossFrom) / CrossMore)) : Side;
 				Goal[i].X += Outward * (Eased - Side) * HoldAlpha;
 			}
-			Goal[i].Z += HoldAlpha * FMath::Max(Leg.Clear, Leg.StepT > 0.0f ? StepLift * (Leg.bHome ? 0.6f : 1.0f) * FMath::Sin(PI * Leg.StepT) : 0.0f);
+			Goal[i].Z += HoldAlpha * FMath::Max(Leg.Clear, Leg.StepT > 0.0f ? StepLift * (Leg.bHome ? FMath::Clamp(Leg.StepFrom.Size2D() / 10.0f, 0.2f, 0.6f) : 1.0f) * FMath::Sin(PI * Leg.StepT) : 0.0f);
 
 			// The chest dips into a launch and a stop; the paws under it must not go into the floor with it.
 			const float Floor = FloorPoint.Z + 1.0f - (FloorNormal.X * (Goal[i].X - FloorPoint.X) + FloorNormal.Y * (Goal[i].Y - FloorPoint.Y)) / FloorNormal.Z;
@@ -349,7 +349,7 @@ bool FCatAnimProxy::Evaluate(FPoseContext& Output)
 				Leg.bHasGoal = true;
 				const bool bChanging = LegAlpha > 0.5f && SteadyFor < 0.6f && Over < 1500.0f;
 				// In a turn on the spot, a tap or a change of mind a paw drawn along after the body is carried too, but low.
-				const bool bDrawn = LegAlpha <= 0.5f && HoldAlpha > 0.3f && Braking < 0.3f && Over < 1500.0f;
+				const bool bDrawn = LegAlpha <= 0.5f && HoldAlpha > 0.3f && Braking < 0.3f && Over < 1500.0f && !(Leg.bHome && Leg.StepT >= 0.0f);
 				const float High = (bChanging ? 4.0f : bDrawn ? 3.0f : 0.0f) * FMath::Clamp((Over - 90.0f) / 220.0f, 0.0f, 1.0f);
 				Leg.Carry = FMath::FInterpTo(Leg.Carry, FMath::Max(High - (Goal[i].Z - Floor), 0.0f), Step, 45.0f);
 			}
