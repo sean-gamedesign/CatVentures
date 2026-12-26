@@ -900,6 +900,338 @@ FString ACatToyTank::Describe() const
 }
 
 // ══════════════════════════════════════════════════════════════════════════
+// ACatToyBoiler — X from the ledges over the pump to the tank, Y towards the loading shelf.
+// ══════════════════════════════════════════════════════════════════════════
+
+namespace
+{
+	/** Lay a cylinder or a box from one point to another. */
+	void Span(UStaticMeshComponent* C, const FVector& A, const FVector& B, float Thick)
+	{
+		const FVector D = B - A;
+		C->SetRelativeLocationAndRotation((A + B) * 0.5f, FRotationMatrix::MakeFromZ(D.GetSafeNormal(KINDA_SMALL_NUMBER, FVector::UpVector)).Rotator());
+		C->SetRelativeScale3D(FVector(Thick / 100.0f, Thick / 100.0f, FMath::Max(float(D.Size()), 0.5f) / 100.0f));
+	}
+}
+
+ACatToyBoiler::ACatToyBoiler()
+{
+	constexpr float T = 8.0f;
+	const FLinearColor Foam(0.40f, 0.72f, 1.0f), Copper(0.42f, 0.13f, 0.04f);     // told apart from the pale floor, and from the yellow drum
+	// The pump. The yellow plate sinks under a cat; what carries the cat is a low slab that never moves.
+	Plate = Part(TEXT("Plate"), Root, CubeMesh, FVector(0.0f, 10.0f, PadTop * 0.5f), FVector(224.0f, 384.0f, PadTop), Dark, true);
+	Pad = Part(TEXT("Pad"), Root, CubeMesh, FVector(0.0f, 10.0f, PadUp * 0.5f), FVector(216.0f, 376.0f, PadUp), Yellow, false);
+	Part(TEXT("Well"), Root, CubeMesh, FVector(212.0f, 15.0f, PadTop * 0.5f), FVector(190.0f, 190.0f, PadTop), Dark, true);
+
+	// The tank: low enough to hop in and out of. The sides towards the pump and the room are glass: a rail and a sill are
+	// drawn, the pane is only felt.
+	Part(TEXT("Floor"), Root, CubeMesh, FVector(TankX, 0.0f, 2.0f), FVector(2 * HalfX, 2 * HalfY, 4.0f), Dark, true);
+	Part(TEXT("Back"), Root, CubeMesh, FVector(TankX, HalfY + T / 2, WallTop / 2), FVector(2 * HalfX + 2 * T, T, WallTop), Steel, true);
+	Part(TEXT("EndR"), Root, CubeMesh, FVector(TankX + HalfX + T / 2, 0.0f, WallTop / 2), FVector(T, 2 * HalfY, WallTop), Steel, true);
+	const FVector PaneAt[2] = { FVector(TankX, -HalfY - T / 2, 0.0f), FVector(TankX - HalfX - T / 2, 0.0f, 0.0f) };
+	const FVector PaneSize[2] = { FVector(2 * HalfX + 2 * T, T, 0.0f), FVector(T, 2 * HalfY + 2 * T, 0.0f) };
+	for (int32 i = 0; i < 2; ++i)
+	{
+		const FVector Up(0.0f, 0.0f, 1.0f);
+		const float Top = i == 0 ? FrontTop : WallTop;
+		Part(*FString::Printf(TEXT("Pane%d"), i), Root, CubeMesh, PaneAt[i] + Up * Top / 2, PaneSize[i] + Up * Top, Pale, true)->SetVisibility(false);
+		Part(*FString::Printf(TEXT("Rail%d"), i), Root, CubeMesh, PaneAt[i] + Up * (Top - 2.0f), PaneSize[i] + Up * 4.0f, Steel, false);
+		Part(*FString::Printf(TEXT("Sill%d"), i), Root, CubeMesh, PaneAt[i] + Up * 5.0f, PaneSize[i] + Up * 10.0f, Steel, false);
+	}
+	WaterBox = Part(TEXT("Water"), Root, CubeMesh, FVector(TankX, 0.0f, 10.0f), FVector(2 * HalfX - 2, 2 * HalfY - 2, WaterBase), WaterColor, false);
+	WaterBox->SetCastShadow(false);
+
+	// The gauge stands across the way a landing cat looks, turned so the front of the bay sees it too. X = away from the
+	// pipe along the socket's rail. Nothing here is solid: a cat or a drum cannot jam it.
+	Gauge = CreateDefaultSubobject<USceneComponent>(TEXT("Gauge"));
+	Gauge->SetupAttachment(Root);
+	Gauge->SetRelativeLocation(FVector(GaugeX, GaugeY, 0.0f));
+	Gauge->SetRelativeRotation(FRotator(0.0f, 45.0f, 0.0f));
+	Part(TEXT("Foot"), Gauge, CylinderMesh, FVector(0.0f, 0.0f, 10.0f), FVector(34.0f, 34.0f, 20.0f), Dark, false);
+	Riser = Part(TEXT("Riser"), Gauge, CylinderMesh, FVector(0.0f, 0.0f, 15.0f), FVector(20.0f, 20.0f, 26.0f), WaterColor, false);
+	Pipe = Part(TEXT("Pipe"), Gauge, CylinderMesh, FVector(0.0f, 0.0f, LipRest), FVector(26.0f, 26.0f, 5.0f), Pale, false);
+
+	// The rail, the stop at its upper end, and the socket that rides it. The rail stands behind the socket for a cat on the pad.
+	const FVector Behind(8.0f, -24.0f, BellTall * 0.5f);
+	const FVector Low = BellAt(-0.18f) + Behind, High = BellAt(1.22f) + Behind;
+	UStaticMeshComponent* Guide = Part(TEXT("Guide"), Gauge, CubeMesh, FVector::ZeroVector, FVector(7.0f), Steel, false);
+	Span(Guide, Low, High, 7.0f);
+	Part(TEXT("GuideLegLow"), Gauge, CubeMesh, FVector(Low.X - 6.0f, Low.Y, 0.5f * Low.Z), FVector(7.0f, 7.0f, Low.Z), Dark, false);
+	Part(TEXT("GuideLegHigh"), Gauge, CubeMesh, FVector(High.X, High.Y, 0.5f * High.Z), FVector(7.0f, 7.0f, High.Z), Dark, false);
+	Part(TEXT("Stop"), Gauge, CubeMesh, High, FVector(12.0f, 26.0f, 26.0f), Red, false);
+	Shoe = Part(TEXT("Shoe"), Gauge, CubeMesh, BellAt(0.0f) + Behind, FVector(20.0f, 26.0f, 16.0f), Dark, false);
+	Mouth = Part(TEXT("Mouth"), Gauge, CylinderMesh, BellAt(0.0f), FVector(38.0f, 38.0f, BellTall), Copper, false);
+	Throat = Part(TEXT("Throat"), Gauge, CylinderMesh, BellAt(0.0f), FVector(30.0f, 30.0f, 2.0f), Dark, false);
+	Collar = Part(TEXT("Collar"), Gauge, CylinderMesh, BellAt(0.0f), FVector(48.0f, 48.0f, 11.0f), Steel, false);
+	Lamp = Part(TEXT("Lamp"), Gauge, CylinderMesh, BellAt(0.0f), FVector(18.0f, 18.0f, 12.0f), Red, false);
+	// A flow wheel on the rail's post, facing the pad: still until water runs through.
+	Part(TEXT("Axle"), Root, CubeMesh, FVector(200.0f, -17.0f, 58.0f), FVector(5.0f, 26.0f, 5.0f), Dark, false);
+	Wheel = Part(TEXT("Wheel"), Root, CubeMesh, FVector(195.0f, -29.0f, 58.0f), FVector(4.0f, 36.0f, 8.0f), Copper, false);
+	Wheel2 = Part(TEXT("Wheel2"), Root, CubeMesh, FVector(195.0f, -29.0f, 58.0f), FVector(4.0f, 8.0f, 36.0f), Copper, false);
+
+	// The float, and the strut by which it pushes the socket along the rail.
+	FloatBall = Part(TEXT("Float"), Root, CylinderMesh, FVector(345.0f, 62.0f, WaterBase), FVector(46.0f, 46.0f, 18.0f), Red, false);
+	Sleeve = Part(TEXT("Sleeve"), Root, CylinderMesh, FVector::ZeroVector, FVector(9.0f), Dark, false);
+	Ram = Part(TEXT("Ram"), Root, CylinderMesh, FVector::ZeroVector, FVector(5.0f), Pale, false);
+
+	for (int32 i = 0; i < JetParts; ++i)
+	{
+		Jet.Add(Part(*FString::Printf(TEXT("Jet%d"), i), Root, CylinderMesh, FVector::ZeroVector, FVector(12.0f), Foam, false));
+		Drops.Add(Part(*FString::Printf(TEXT("Drop%d"), i), Root, CylinderMesh, FVector::ZeroVector, FVector(9.0f), Foam, false));
+		Jet[i]->SetVisibility(false);
+		Drops[i]->SetVisibility(false);
+	}
+	Puddle = Part(TEXT("Puddle"), Root, CylinderMesh, FVector::ZeroVector, FVector(10.0f, 10.0f, 1.5f), Foam, false);
+	Puddle->SetVisibility(false);
+}
+
+void ACatToyBoiler::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ACatToyBoiler, Surge);
+	DOREPLIFETIME(ACatToyBoiler, Units);
+	DOREPLIFETIME(ACatToyBoiler, bCaught);
+}
+
+void ACatToyBoiler::ServerReset()
+{
+	Surge    = FCatToySurge();
+	bCaught  = false;
+	bPeakDue = false;
+	StrayFor = 0.0f;
+}
+
+bool ACatToyBoiler::Inside(const FVector& World) const
+{
+	const FVector L = GetActorTransform().InverseTransformPosition(World);
+	return FMath::Abs(L.X - TankX) < HalfX && FMath::Abs(L.Y) < HalfY && L.Z > -10.0f && L.Z < WallTop + 4.0f;
+}
+
+bool ACatToyBoiler::AnyoneOnPad() const
+{
+	// Each machine looks at the cats it sees: nothing to send, and a guest's own paws press at once.
+	for (TActorIterator<ACatBase> It(GetWorld()); It; ++It)
+	{
+		const FVector L = GetActorTransform().InverseTransformPosition(FVector(It->GetActorLocation().X, It->GetActorLocation().Y, FeetZ(*It)));
+		if (FMath::Abs(L.X) < 112.0f && FMath::Abs(L.Y - 10.0f) < 192.0f && L.Z < PadTop + 6.0f) return true;
+	}
+	return false;
+}
+
+float ACatToyBoiler::LipPeak() const
+{
+	// Below the full stroke the pipe rises with the fall and stops well under the socket: 401 cm, the most the lower
+	// ledge gives, leaves 18 cm of air. From FullFall on it goes all the way, however high the cat came from.
+	return Surge.Result == ECatToySurge::Short ? LipHeld + 0.075f * FMath::Min(Surge.Fall, 400.0f) : Surge.Result == ECatToySurge::Caught ? LipHome : LipFull;
+}
+
+float ACatToyBoiler::LipNow() const
+{
+	const float Rest = FMath::Lerp(LipRest, LipHeld, Pressed);
+	const float T = float(ServerNow() - Surge.At);
+	const float Hang = Surge.Result == ECatToySurge::Over ? VentTime : HangTime;
+	if (Surge.Result != ECatToySurge::None && T >= 0.0f && T < RiseTime) return FMath::Lerp(Surge.From, LipPeak(), FMath::Sin(T / RiseTime * HALF_PI));
+	if (bCaught || Surge.Result == ECatToySurge::Caught) return LipHome;
+	if (Surge.Result == ECatToySurge::None || T < 0.0f || T > RiseTime + Hang + SinkTime) return Rest;
+	return FMath::Lerp(LipPeak(), Rest, Ease((T - RiseTime - Hang) / SinkTime));
+}
+
+void ACatToyBoiler::ServerLanded(ACatBase* Cat, float Height)
+{
+	if (Height < 30.0f || bCaught) return;
+	const double Now = ServerNow();
+	if (bPeakDue)
+	{
+		if (Height <= Surge.Fall) return;      // two at once: the better jump counts, they do not add up
+	}
+	else
+	{
+		if (Now - Surge.At < RiseTime + (Surge.Result == ECatToySurge::Over ? VentTime : HangTime)) return;      // one landing, one answer
+		Surge.From = Lip;
+		Surge.At   = Now;
+	}
+	// Home only if the socket is at its stop, or will be by the time the pipe gets there, and is being held there.
+	const bool bOver = Units >= 0.95f && Slide > 1.0f - 0.6f * RiseTime / SlideTime;
+	Surge.Fall   = Height;
+	Surge.Result = Height < FullFall ? ECatToySurge::Short : bOver ? ECatToySurge::Caught : ECatToySurge::Over;
+	bPeakDue     = true;
+	ForceNetUpdate();
+	UE_LOG(LogCatVentures, Log, TEXT("[Toy] SRV boiler: '%s' lands from %.0f, %.2f in the water, socket %.2f: %s"), *Cat->GetName(), Height, Units, Slide,
+		Surge.Result == ECatToySurge::Short ? TEXT("falls short") : Surge.Result == ECatToySurge::Caught ? TEXT("CAUGHT") : TEXT("goes past and sprays"));
+}
+
+void ACatToyBoiler::ServerFloat(float DeltaTime, const TArray<ACatLooseProp*>& InTank)
+{
+	// As the drum tank does it: a few pushes a frame on the server's copies.
+	const float Dt = FMath::Min(DeltaTime, 0.05f);
+	const float Surface = GetActorLocation().Z + WaterAt(Units);
+	for (const ACatLooseProp* P : InTank)
+	{
+		float& R = HalfHeight.FindOrAdd(P, 0.0f);
+		if (R <= 0.0f) R = FMath::Clamp(float(P->GetBody()->Bounds.BoxExtent.GetMin()), 5.0f, 40.0f);
+		const float In = FMath::Clamp((Surface - (P->GetBodyCentre().Z - R)) / (2.0f * R), 0.0f, 1.0f);
+		if (In <= 0.0f) continue;
+		PushProp(P, (FVector(0.0f, 0.0f, 980.0f * 1.7f * In) - P->GetBody()->GetPhysicsLinearVelocity() * (4.0f * In)) * Dt);
+	}
+}
+
+void ACatToyBoiler::ServerFetchStray(float DeltaTime, const TArray<ACatLooseProp*>& Free)
+{
+	// The bay's own drum lying about on the floor, where a cat could not lift it back: home after a while, sooner when
+	// nobody is playing with it.
+	static const FName DrumTag(TEXT("HybridDrum"));
+	const ACatLooseProp* Stray = nullptr;
+	for (const ACatLooseProp* P : Free)
+	{
+		if (!P->ActorHasTag(DrumTag) || Inside(P->GetBodyCentre())) continue;
+		if (GetActorTransform().InverseTransformPosition(P->GetBodyCentre()).Z < WallTop) Stray = P;
+	}
+	if (!Stray) { StrayFor = 0.0f; return; }
+	bool bNear = false;
+	for (TActorIterator<ACatBase> It(GetWorld()); It; ++It) bNear |= FVector::Dist(It->GetActorLocation(), Stray->GetBodyCentre()) < 150.0f;
+	// Moving beside a cat, it is being played with. Moving alone, it is only rolling to a stop.
+	if (bNear && Stray->GetBody()->GetPhysicsLinearVelocity().Size() > 20.0f) { StrayFor = 0.0f; return; }
+	StrayFor += FMath::Min(DeltaTime, 0.1f);
+	if (StrayFor > (bNear ? 15.0f : 5.0f))
+	{
+		StrayFor = 0.0f;
+		UCatPropSyncComponent::ReturnAllHome(GetWorld(), DrumTag);
+		UE_LOG(LogCatVentures, Log, TEXT("[Toy] SRV boiler: the stray drum goes back to its shelf"));
+	}
+}
+
+void ACatToyBoiler::ShowJet(float Age)
+{
+	// Out of the open pipe, over the side of the pad the socket is not on, and on to the floor.
+	const bool bOn = Age >= 0.0f && Age < VentTime + 0.35f;
+	for (int32 i = 0; i < JetParts; ++i)
+	{
+		Jet[i]->SetVisibility(bOn);
+		Drops[i]->SetVisibility(bOn && Age > 0.25f);
+	}
+	Puddle->SetVisibility(bOn && Age > 0.25f);
+	if (!bOn) return;
+	const FVector From(GaugeX, GaugeY, LipFull), To(152.0f, -104.0f, 2.0f);
+	auto Arc = [&](float U) { return FMath::Lerp(From, To, U) + FVector(0.0f, 0.0f, 4.0f * 34.0f * U * (1.0f - U)); };
+	const float Head = FMath::Clamp(Age / 0.25f, 0.02f, 1.0f), Tail = FMath::Clamp((Age - VentTime) / 0.35f, 0.0f, 0.98f);
+	for (int32 i = 0; i < JetParts; ++i)
+	{
+		const float A = FMath::Lerp(FMath::Min(Tail, Head), Head, float(i) / JetParts), B = FMath::Lerp(FMath::Min(Tail, Head), Head, float(i + 1) / JetParts);
+		Span(Jet[i], Arc(A), Arc(B), 11.0f + 9.0f * B + 2.0f * FMath::Sin(Age * 40.0f + i));
+		// Splashes leap up round the place it lands.
+		const float P = FMath::Frac(Age * 2.6f + i * 0.37f), Way = i * 2.0f * PI / JetParts;
+		Drops[i]->SetRelativeLocation(To + FVector(FMath::Cos(Way), FMath::Sin(Way), 0.0f) * (12.0f + 42.0f * P) + FVector(0.0f, 0.0f, 4.0f * 34.0f * P * (1.0f - P) + 3.0f));
+		Drops[i]->SetRelativeScale3D(FVector(0.13f * (1.0f - 0.6f * P)));
+	}
+	const float Wide = 1.05f * FMath::Clamp((Age - 0.25f) / 0.4f, 0.05f, 1.0f) * (1.0f - 0.9f * Tail);
+	Puddle->SetRelativeLocation(To);
+	Puddle->SetRelativeScale3D(FVector(Wide, Wide, 0.02f));
+}
+
+void ACatToyBoiler::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	if (HasAuthority())
+	{
+		TArray<ACatLooseProp*> Free, InTank;
+		FreeProps(Free);
+		float Sum = 0.0f;
+		for (ACatLooseProp* P : Free) if (Inside(P->GetBodyCentre())) { InTank.Add(P); Sum += P->Weight; }
+		for (TActorIterator<ACatBase> It(GetWorld()); It; ++It) if (Inside(It->GetActorLocation())) Sum += 1.0f;
+		Units = Sum;
+		ServerFloat(DeltaTime, InTank);
+		ServerFetchStray(DeltaTime, Free);
+
+		const float Floor = GetActorLocation().Z + PadTop;
+		for (TActorIterator<ACatBase> It(GetWorld()); It; ++It)
+		{
+			ACatBase* Cat = *It;
+			FAir& A = Air.FindOrAdd(Cat);
+			const float Z = FeetZ(Cat);
+			if (Climbing(Cat))
+			{
+				A.Apex = Z;      // a climb is not a fall
+				A.bAir = true;
+			}
+			else if (!OnGround(Cat))
+			{
+				A.Apex = A.bAir ? FMath::Max(A.Apex, Z) : Z;
+				A.bAir = true;
+			}
+			else
+			{
+				if (A.bAir && Cat->GetMovementBaseObject() == Plate) ServerLanded(Cat, FMath::Max(A.Apex - Floor, 0.0f));
+				A.bAir = false;
+				A.Apex = Z;
+			}
+		}
+		if (bPeakDue && ServerNow() - Surge.At >= RiseTime)
+		{
+			bPeakDue = false;
+			bCaught  = Surge.Result == ECatToySurge::Caught;
+			ForceNetUpdate();
+		}
+	}
+
+	// ── What every machine works out for itself from those three ──
+	// The socket: only the water moves it, at one speed, and the stop ends it. Once caught it is held.
+	const bool bHeld = bCaught || Surge.Result == ECatToySurge::Caught;
+	const float Want = bHeld ? 1.0f : FMath::Clamp(Units, 0.0f, 1.0f);
+	if (!bSlideSet) { bSlideSet = true; Slide = Want; ShownLevel = WaterAt(Units); }
+	Slide = FMath::FInterpConstantTo(Slide, Want, DeltaTime, 1.0f / FMath::Max(SlideTime, 0.1f));
+	ShownLevel = FMath::FInterpTo(ShownLevel, WaterAt(Units), DeltaTime, 4.0f);
+	WaterBox->SetRelativeLocation(FVector(TankX, 0.0f, ShownLevel * 0.5f));
+	WaterBox->SetRelativeScale3D(FVector((2 * HalfX - 2) / 100.0f, (2 * HalfY - 2) / 100.0f, ShownLevel / 100.0f));
+
+	const FVector Bell = BellAt(Slide), Behind(8.0f, -24.0f, BellTall * 0.5f);
+	Mouth->SetRelativeLocation(Bell + FVector(0.0f, 0.0f, BellTall * 0.5f));
+	Throat->SetRelativeLocation(Bell + FVector(0.0f, 0.0f, -0.4f));
+	Shoe->SetRelativeLocation(Bell + Behind);
+	Lamp->SetRelativeLocation(Bell + FVector(0.0f, 0.0f, BellTall + 6.0f));
+	CollarShown = FMath::FInterpTo(CollarShown, bCaught ? 1.0f : 0.0f, DeltaTime, 10.0f);
+	Collar->SetRelativeLocation(Bell + FVector(0.0f, 0.0f, FMath::Lerp(BellTall - 8.0f, -1.0f, CollarShown)));
+
+	const float Bob = 0.8f * FMath::Sin(float(GetWorld()->GetTimeSeconds()) * 2.3f);
+	const FVector FloatTop(345.0f, 62.0f, ShownLevel + 12.0f + Bob);
+	FloatBall->SetRelativeLocation(FloatTop - FVector(0.0f, 0.0f, 7.0f));
+	const FVector Pin = Gauge->GetRelativeTransform().TransformPosition(Bell + Behind);
+	Span(Sleeve, FloatTop, FloatTop + (Pin - FloatTop).GetSafeNormal() * 78.0f, 9.0f);
+	Span(Ram, FloatTop, Pin, 5.0f);
+
+	// The pump: the yellow plate sinks for as long as somebody is on it, however many they are.
+	Pressed = FMath::FInterpTo(Pressed, AnyoneOnPad() ? 1.0f : 0.0f, DeltaTime, AnyoneOnPad() ? 22.0f : 8.0f);
+	const float PadZ = FMath::Lerp(PadUp, PadHeld, Pressed);
+	Pad->SetRelativeLocation(FVector(0.0f, 10.0f, PadZ * 0.5f));
+	Pad->SetRelativeScale3D(FVector(2.16f, 3.76f, PadZ / 100.0f));
+
+	Lip = FMath::FInterpTo(Lip, LipNow(), DeltaTime, 30.0f);
+	Riser->SetRelativeLocation(FVector(0.0f, 0.0f, 0.5f * (Lip + 2.0f)));
+	Riser->SetRelativeScale3D(FVector(0.20f, 0.20f, (Lip - 2.0f) / 100.0f));
+	Pipe->SetRelativeLocation(FVector(0.0f, 0.0f, Lip - 1.0f));
+
+	ShowJet(Surge.Result == ECatToySurge::Over ? float(ServerNow() - Surge.At) - 0.7f * RiseTime : -1.0f);
+
+	// Caught, water runs through and the wheel turns for good.
+	if (bCaught) WheelTurn = FMath::Fmod(WheelTurn + 220.0f * DeltaTime, 360.0f);
+	Wheel->SetRelativeRotation(FRotator(0.0f, 0.0f, WheelTurn));
+	Wheel2->SetRelativeRotation(FRotator(0.0f, 0.0f, WheelTurn));
+
+	if (int8(bCaught) != LampShown)
+	{
+		LampShown = bCaught;
+		Recolor(Lamp, bCaught ? Green : Red, 1.5f);
+		Recolor(Collar, bCaught ? Green : Steel, bCaught ? 1.0f : 0.0f);
+	}
+}
+
+FString ACatToyBoiler::Describe() const
+{
+	return FString::Printf(TEXT("%.2f in the water, socket %.2f of its way, last fall %.0f, result %d, %s, lip %.0f, pad %.2f down"), Units, Slide, Surge.Fall,
+		int32(Surge.Result), bCaught ? TEXT("caught") : TEXT("open"), Lip, Pressed);
+}
+
+// ══════════════════════════════════════════════════════════════════════════
 // ACatToyRing
 // ══════════════════════════════════════════════════════════════════════════
 
@@ -1240,14 +1572,14 @@ void ACatToyButton::Tick(float DeltaTime)
 // ══════════════════════════════════════════════════════════════════════════
 
 static FAutoConsoleCommandWithWorldAndArgs GCatToyReset(TEXT("cat.Toy.Reset"),
-	TEXT("Host: put a toy bay back as it was placed. cat.Toy.Reset <Swat|Slab|Lift|Striker|Tank|Launcher>; no name = all of them."),
+	TEXT("Host: put a toy bay back as it was placed. cat.Toy.Reset <Swat|Slab|Lift|Striker|Tank|Launcher|Hybrid>; no name = all of them."),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
 		ACatToy::ResetBay(World, Args.Num() ? FName(*Args[0]) : NAME_None);
 	}));
 
 static FAutoConsoleCommandWithWorldAndArgs GCatToyGo(TEXT("cat.Toy.Go"),
-	TEXT("Host: put your cat in front of a toy bay. cat.Toy.Go <Swat|Slab|Lift|Striker|Tank|Launcher>."),
+	TEXT("Host: put your cat in front of a toy bay. cat.Toy.Go <Swat|Slab|Lift|Striker|Tank|Launcher|Hybrid>."),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
 		APlayerController* PC = World && World->GetNetMode() != NM_Client ? World->GetFirstPlayerController() : nullptr;

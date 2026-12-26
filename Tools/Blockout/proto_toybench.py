@@ -1,7 +1,7 @@
 # Proto_ToyBench: M0 of The All Clear, the Toy Bench.  (2026-12-22)
 #
-# Six bays side by side, plain shapes: the swat yard, two sliding slabs, the basket lift, the High Striker, the drum
-# tank, and Fetch. The toys are C++ (CatToyBench.h). The map was made once with LevelEditorSubsystem.new_level.
+# Eight bays side by side, plain shapes: the swat yard, two sliding slabs, the basket lift, the High Striker, the drum
+# tank, Fetch, and (2026-12-23) the boiler room and its flume. The toys are C++ (CatToyBench.h, CatToyFlume.h). The map was made once with LevelEditorSubsystem.new_level.
 #
 #   import unreal; exec(open(r"C:\Projects\CatVentures\Tools\Blockout\proto_toybench.py").read())
 #
@@ -24,7 +24,7 @@ MAT = {k: unreal.load_object(None, "/Game/Pound/Materials/MI_Pound_%s.MI_Pound_%
        {"floor": "Concrete", "wall": "Steel", "yellow": "SafetyYellow"}.items()}
 print("materials:", {k: bool(v) for k, v in MAT.items()})
 CLS = {n: unreal.load_class(None, "/Script/CatVentures." + n) for n in
-       ("CatToySlab", "CatToyLift", "CatToyStriker", "CatToyTank", "CatToyRing", "CatToyLauncher", "CatToyButton", "CatLooseProp")}
+       ("CatToySlab", "CatToyLift", "CatToyStriker", "CatToyTank", "CatToyBoiler", "CatToyFlume", "CatToyRing", "CatToyLauncher", "CatToyButton", "CatLooseProp")}
 GM = unreal.load_class(None, "/Game/Core/GM_PoundAdventure.GM_PoundAdventure_C")
 assert all(CLS.values()) and GM, CLS
 
@@ -106,7 +106,8 @@ def toy(cls, label, bay, x, y, z=0.0, yaw=0.0, **props):
 
 def bay_front(bay, title, how, cx):
     sign(title, bay, cx, DEPTH - 2, 330, 70)
-    sign(how, bay, cx, DEPTH - 2, 285, 32, (255, 220, 120))
+    if how:
+        sign(how, bay, cx, DEPTH - 2, 285, 32, (255, 220, 120))
     toy("CatToyButton", "Reset_" + bay, bay, cx - 560, 60, 0, -90)
     common(spawn(unreal.TargetPoint, cx, -160, 40, 90), "Go_" + bay, bay, ("ToyGo_" + bay,))
 
@@ -119,7 +120,7 @@ print("DELETED: %d" % removed)
 
 # ---------------------------------------------------------------- the hall
 W, DEPTH, FRONT = 1440, 1500, -900
-BAYS = ["Swat", "Slab", "Lift", "Striker", "Tank", "Launcher"]
+BAYS = ["Swat", "Slab", "Lift", "Striker", "Tank", "Launcher", "Hybrid", "Flume"]
 CX = {b: W * i + W / 2.0 for i, b in enumerate(BAYS)}
 XE = W * len(BAYS)
 box("Floor", "Hall", -30, XE + 30, FRONT - 30, DEPTH + 30, -30, 0)
@@ -128,7 +129,7 @@ box("Wall_S", "Hall", -30, XE + 30, FRONT - 30, FRONT, 0, 640, "wall")
 box("Wall_W", "Hall", -30, 0, FRONT, DEPTH, 0, 640, "wall")
 box("Wall_E", "Hall", XE, XE + 30, FRONT, DEPTH, 0, 640, "wall")
 for i in range(1, len(BAYS)):
-    box("Divider_%d" % i, "Hall", W * i - 10, W * i + 10, 0, DEPTH, 0, 260, "wall")
+    box("Divider_%d" % i, "Hall", W * i - 10, W * i + 10, 0, DEPTH, 0, 640 if i >= 6 else 260, "wall")   # bay 6 keeps the full wall it had: no ball flies into 7
 
 # ---------------------------------------------------------------- 1. the swat yard
 b, cx = "Swat", CX["Swat"]
@@ -208,6 +209,85 @@ ring = toy("CatToyRing", "Ring", b, cx, 1180, 0, 90)
 toy("CatToyLauncher", "Launcher", b, cx, 300, 0, 90, ring=ring)
 for i, (dx, y) in enumerate(((-170, 220), (-200, 300), (170, 220), (200, 300))):
     loose("Ball", "Fetch_Ball_%d" % (i + 1), b, cx + dx, y, 0, tags=("Ball",))
+
+# ---------------------------------------------------------------- 7. the boiler room: ballast and a landing in one machine
+b, cx = "Hybrid", CX["Hybrid"]
+bay_front(b, "7  BOILER ROOM", "", cx)
+hx, hy = cx - 240, 650
+toy("CatToyBoiler", "Boiler", b, hx, hy)
+box("Hybrid_Low", b, hx - 330, hx - 130, hy - 170, hy - 5, 146, 160)
+box("Hybrid_Low_leg", b, hx - 330, hx - 316, hy - 170, hy - 5, 0, 146, "wall")
+box("Hybrid_High", b, hx - 330, hx - 130, hy + 45, hy + 215, 326, 340)   # 180 above the low ledge: a full jump clears it with 60 to spare
+box("Hybrid_High_leg", b, hx - 330, hx - 316, hy + 45, hy + 215, 0, 326, "wall")
+# the loading shelf, level with the tank's rim; walls at its back and ends stop a drum that comes flying
+box("Hybrid_Shelf", b, hx + 307, hx + 543, hy + 108, hy + 320, 0, 64)
+box("Hybrid_Shelf_back", b, hx + 295, hx + 555, hy + 320, hy + 332, 0, 124, "wall")
+box("Hybrid_Shelf_endL", b, hx + 295, hx + 307, hy + 108, hy + 320, 0, 64, "wall")
+# glass above it, as the tank has: whoever swats the drum in sees the socket ride up behind it
+glass = box("Hybrid_Shelf_glassL", b, hx + 295, hx + 307, hy + 108, hy + 320, 64, 92, "wall")
+glass.static_mesh_component.set_visibility(False)
+glass.static_mesh_component.set_collision_response_to_channel(unreal.CollisionChannel.ECC_CAMERA, unreal.CollisionResponseType.ECR_IGNORE)
+box("Hybrid_Shelf_railL", b, hx + 299, hx + 303, hy + 108, hy + 320, 88, 92, "wall")
+box("Hybrid_Shelf_endR", b, hx + 543, hx + 555, hy + 108, hy + 320, 0, 124, "wall")
+drum = loose("DrumSmall", "Hybrid_Drum", b, hx + 425, hy + 185, 64, tags=("HybridDrum",))
+# scaled evenly: a drum stretched one way misses its place when it is put back lying down, and is taken out of the game
+drum.set_actor_scale3d(V(0.45, 0.45, 0.45))
+drum.set_actor_location(V(hx + 425, hy + 185, 64 + 22.5 + 0.5), False, False)
+drum.get_editor_property("body").set_material(0, unreal.load_object(None, SHAPES["DrumLarge"][4]))   # orange: seen against the water
+
+# ---------------------------------------------------------------- 8. the flume, in a room of the Boiler's own size
+# Tools/Pound/facility_plan.py, room "Boiler": 4 x 4 modules of 225, 870 clear, 450 high. North is +Y, west is +X.
+# South door in the third cell from the west, east door in the north cell; 225 stays clear between them along both walls.
+b, cx = "Flume", CX["Flume"]
+fx, fy = cx, 650
+CLEAR, OUT, CEIL, DOOR_H, HALF = 435, 465, 450, 307.5, 67.5
+S_DOOR, E_DOOR = -112.5, 337.5
+def rbox(label, x0, x1, y0, y1, z0, z1, mat="wall"):
+    return box("Flume_" + label, b, fx + x0, fx + x1, fy + y0, fy + y1, z0, z1, mat)
+rbox("Wall_N", -OUT, OUT, CLEAR, OUT, 0, CEIL)
+rbox("Wall_W", CLEAR, OUT, -CLEAR, CLEAR, 0, CEIL)
+rbox("Wall_S1", -OUT, S_DOOR - HALF, -OUT, -CLEAR, 0, CEIL)
+rbox("Wall_S2", S_DOOR + HALF, OUT, -OUT, -CLEAR, 0, CEIL)
+rbox("Wall_S3", S_DOOR - HALF, S_DOOR + HALF, -OUT, -CLEAR, DOOR_H, CEIL)
+rbox("Wall_E1", -OUT, -CLEAR, -CLEAR, E_DOOR - HALF, 0, CEIL)
+rbox("Wall_E2", -OUT, -CLEAR, E_DOOR + HALF, CLEAR, 0, CEIL)
+rbox("Wall_E3", -OUT, -CLEAR, E_DOOR - HALF, E_DOOR + HALF, DOOR_H, CEIL)
+rbox("Ceiling", -OUT, OUT, -OUT, OUT, CEIL, CEIL + 30, "floor")
+for i, (px, py) in enumerate(((-1, -1), (-1, 1), (1, -1), (1, 1))):
+    rbox("Post_%d" % i, min(px * 427.5, px * CLEAR), max(px * 427.5, px * CLEAR), min(py * 427.5, py * CLEAR), max(py * 427.5, py * CLEAR), 0, CEIL, "floor")
+toy("CatToyFlume", "Flume", b, fx, fy)
+# the take-offs are plant: a condensate chest, and the casing beside it that staff load the channel from
+rbox("Chest", 62, 250, -195, -81, 0, 45, "yellow")
+# open frames: from the door the water and its barrels are seen going by under them
+rbox("Bench", 90, 250, -75, 150, 145, 155, "yellow")
+for i, (px, py) in enumerate(((90, -75), (242, -75), (90, 142), (242, 142))):
+    rbox("Bench_leg%d" % i, px, px + 8, py, py + 8, 0, 145)
+rbox("Shelf", 250, 331, 0, 256, 145, 155)
+for i, py in enumerate((0, 248)):
+    rbox("Shelf_leg%d" % i, 256, 264, py, py + 8, 0, 145)
+def barrel(label, broad, x, y, z, *tags):
+    a = loose("DrumSmall", "Flume_" + label, b, fx + x, fy + y, 0, tags=("FlumeBarrel",) + tags)
+    s = 0.56 if broad else 0.40
+    a.set_actor_scale3d(V(s, s, s))
+    a.set_actor_location(V(fx + x, fy + y, z + s * 50.0 + 0.5), False, False)
+    a.set_editor_property("weight", 2.0 if broad else 1.0)      # the machine paints them red when play starts
+for i, broad in enumerate((False, False, True)):
+    barrel("Queue_%d" % (i + 1), broad, 379, -248 - 54 * i, 142 + 9 * i, "FlumeRack")
+for i, broad in enumerate((False, True, False)):
+    barrel("Spare_%d" % (i + 1), broad, 296, 26 + 51 * i, 155)
+sign("8  FLUME", b, fx + 180, fy - OUT - 2, 350, 60)
+toy("CatToyButton", "Reset_Flume", b, cx - 560, 60, 0, -90)
+common(spawn(unreal.TargetPoint, fx + S_DOOR, -160, 40, 90), "Go_Flume", b, ("ToyGo_Flume",))
+for i, (px, py) in enumerate(((-180, -180), (200, -200), (-160, 230), (210, 210))):
+    lamp = spawn(unreal.PointLight, fx + px, fy + py, 375)
+    lc = lamp.get_component_by_class(unreal.PointLightComponent)
+    lc.set_mobility(unreal.ComponentMobility.MOVABLE)
+    lc.set_editor_property("intensity_units", unreal.LightUnits.CANDELAS)
+    lc.set_editor_property("intensity", 14.0)
+    lc.set_editor_property("attenuation_radius", 900.0)
+    lc.set_editor_property("light_color", unreal.Color(r=255, g=244, b=228, a=255))
+    lc.set_editor_property("cast_shadows", i == 0)
+    common(lamp, "Flume_Lamp_%d" % i, b)
 
 # ---------------------------------------------------------------- spawns, light, world
 for i in range(4):

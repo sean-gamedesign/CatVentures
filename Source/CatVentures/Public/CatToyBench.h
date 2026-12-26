@@ -9,6 +9,7 @@
 //   ACatToyLift      — basket and cradle on one rope: get into the high one and the low one comes up. Finishes and stays.
 //   ACatToyStriker   — the High Striker: the water jumps as high as you fell from. Too high blows the lid.
 //   ACatToyTank      — drums in a tank raise the water; a pedal throws one back out.
+//   ACatToyBoiler    — both at once: ballast lifts the float pipe, a landing on the pump throws it further (2026-12-23).
 //   ACatToyLauncher  — swat it round, drop a ball in the dish. ACatToyRing is what it is aimed at.
 //   ACatToyButton    — swat it: resets its bay, or switches the swat between old and new.
 //
@@ -334,6 +335,118 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Mouth;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Collar;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Lamp;
+};
+
+// ══════════════════════════════════════════════════════════════════════════
+// Pressure 3: the boiler room. Ballast puts the socket in the way of the pipe; a landing drives the pipe (2026-12-23)
+// ══════════════════════════════════════════════════════════════════════════
+
+UENUM()
+enum class ECatToySurge : uint8 { None, Short, Caught, Over };
+
+USTRUCT()
+struct FCatToySurge
+{
+	GENERATED_BODY()
+
+	UPROPERTY() float  From   = 0.0f;      // where the pipe's lip was when the cat landed
+	UPROPERTY() float  Fall   = 0.0f;      // how far the cat fell, cm
+	UPROPERTY() double At     = -100.0;    // server time of the landing
+	UPROPERTY() ECatToySurge Result = ECatToySurge::None;
+};
+
+/**
+ * X runs from the ledges over the pump to the tank, so that whoever lands is looking at the pipe.
+ * Two things and nothing else: only the pump moves the blue pipe, only what is in the water moves the brass socket.
+ * Dry, the socket hangs low and to the side, and a strong stroke goes up past it and sprays out. With a drum or a
+ * friend in the tank it stands over the pipe, and the same stroke goes home.
+ */
+UCLASS()
+class CATVENTURES_API ACatToyBoiler : public ACatToy
+{
+	GENERATED_BODY()
+
+public:
+	ACatToyBoiler();
+	virtual void Tick(float DeltaTime) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	virtual void ServerReset() override;
+	virtual FString Describe() const override;
+
+	/** A fall of this many cm gives the pipe its whole stroke. The upper ledge does (a small hop is enough), the lower does not. */
+	UPROPERTY(EditAnywhere, Category = "Toy") float FullFall = 430.0f;
+	/** Seconds the socket takes from one end of its rail to the other. */
+	UPROPERTY(EditAnywhere, Category = "Toy") float SlideTime = 1.3f;
+
+	static constexpr float PadTop   = 4.0f;        // what is stood on; the yellow plate above it is only seen, so nothing trips
+	static constexpr float PadUp    = 12.0f;
+	static constexpr float PadHeld  = 5.0f;
+	static constexpr float RiseTime = 0.35f;
+	static constexpr float HangTime = 0.45f;
+	static constexpr float VentTime = 1.10f;       // a miss at full stroke hangs and sprays for this long
+	static constexpr float SinkTime = 0.70f;
+	static constexpr float GaugeX = 195.0f;        // all of it inside what a cat sees on landing
+	static constexpr float GaugeY = 20.0f;
+	static constexpr float LipRest  = 20.0f;       // heights of the blue pipe's lip
+	static constexpr float LipHeld  = 32.0f;       // somebody stands on the pad
+	static constexpr float LipFull  = 104.0f;
+	static constexpr float LipHome  = 90.0f;      // inside the socket
+	static constexpr float BellTall = 32.0f;
+	static constexpr float TankX = 425.0f;
+	static constexpr float HalfX = 110.0f;
+	static constexpr float HalfY = 100.0f;
+	static constexpr float WallTop = 62.0f;
+	static constexpr float FrontTop = 130.0f;      // the front glass: a swatted drum meets it and drops in
+	static constexpr float WaterBase = 12.0f;
+	static constexpr float WaterPerUnit = 28.0f;
+
+private:
+	/** The socket's opening, in the gauge's own space: 0 = dry, low and aside; 1 = at the stop, over the pipe. */
+	static FVector BellAt(float Slide) { return FMath::Lerp(FVector(95.0f, 0.0f, 34.0f), FVector(0.0f, 0.0f, 80.0f), Slide); }
+	static float   WaterAt(float InUnits) { return WaterBase + WaterPerUnit * FMath::Min(InUnits, 1.0f); }
+	float LipPeak() const;
+	float LipNow() const;
+	bool  Inside(const FVector& World) const;
+	bool  AnyoneOnPad() const;
+	void  ServerLanded(ACatBase* Cat, float Height);
+	void  ServerFloat(float DeltaTime, const TArray<ACatLooseProp*>& InTank);
+	void  ServerFetchStray(float DeltaTime, const TArray<ACatLooseProp*>& Free);
+	void  ShowJet(float Age);
+
+	UPROPERTY(Replicated) FCatToySurge Surge;
+	UPROPERTY(Replicated) float Units = 0.0f;
+	UPROPERTY(Replicated) bool  bCaught = false;
+
+	struct FAir { float Apex = 0.0f; bool bAir = false; };
+	TMap<TWeakObjectPtr<ACatBase>, FAir> Air;
+	TMap<TWeakObjectPtr<const ACatLooseProp>, float> HalfHeight;
+	bool  bPeakDue   = false;
+	bool  bSlideSet  = false;      // a machine that joins shows the socket where it is, without the ride
+	float StrayFor   = 0.0f;
+
+	float Slide = 0.0f, ShownLevel = WaterBase, Lip = LipRest, Pressed = 0.0f, CollarShown = 0.0f, WheelTurn = 0.0f;
+	int8  LampShown  = -1;
+
+	static constexpr int32 JetParts = 7;
+	UPROPERTY(Transient) TObjectPtr<USceneComponent> Gauge;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Plate;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Pad;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> WaterBox;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Riser;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Pipe;       // the pale lip on top of it
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Mouth;      // the brass socket, open below
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Throat;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Collar;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Lamp;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Shoe;       // rides the rail behind the socket
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> FloatBall;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Sleeve;     // the strut from the float to the socket
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Ram;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Wheel;      // two crossed vanes
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Wheel2;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Puddle;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Jet;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Drops;
 };
 
 // ══════════════════════════════════════════════════════════════════════════
